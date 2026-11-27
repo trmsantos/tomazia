@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { contraste } from "../src/testes/contraste";
+import { horarioPadrao } from "../src/testes/visita-nos";
 import {
   ID_DA_PASSWORD,
   ID_DO_DESTINO_DO_SALTO,
@@ -131,6 +132,51 @@ test.describe("as duas camadas, a 390", () => {
         "nenhum deles vê isto.",
     ).toBeGreaterThanOrEqual(topo.y + topo.height - PIXEL);
     await expect(tituloDaEmenta(page)).toBeInViewport({ ratio: 1 });
+  });
+
+  /**
+   * R-02, secção 6: com o cartão de cima entre o cabeçalho e a ementa, a
+   * ementa continua a ver-se sem um toque (F3-02). Na primeira pintura, sem
+   * deslizar, a barra de chips e o primeiro cartão de produto estão inteiros
+   * na janela de 390 × 844.
+   *
+   * Com horário no `/info`, para a cápsula do estado estar lá (é o caso mais
+   * alto). Guarda (regra 10): a barra, o produto e a cápsula existem antes de
+   * se medir — sem eles, «cabe» não provava nada.
+   */
+  test("R-02: na primeira pintura, a barra e o primeiro produto cabem nos 844 px", async ({
+    page,
+  }) => {
+    await abrirAPaginaPublica(page, { ...INFO_COM_WIFI, horario: horarioPadrao() });
+
+    const produto = page.locator("#lista-da-ementa section li").first();
+    await expect
+      .poll(() => barra(page).count(), { message: "guarda: não encontrei a barra de chips" })
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() => page.locator("#lista-da-ementa section li").count(), {
+        message: "guarda: não encontrei nenhum produto na ementa",
+      })
+      .toBeGreaterThan(0);
+    await expect(
+      page.locator(".min-h-capsula > p"),
+      "guarda: a cápsula do estado tem de estar lá, senão a conta é a mais baixa",
+    ).toHaveCount(1);
+
+    expect(page.viewportSize(), "guarda: a janela é a de 390 × 844").toEqual({
+      width: 390,
+      height: 844,
+    });
+    const posicao = await page.evaluate(() => window.scrollY);
+    expect(posicao, "guarda: esta asserção só vale com a página por deslizar").toBe(0);
+
+    const fundoDaBarra = await barra(page).evaluate((el) => el.getBoundingClientRect().bottom);
+    const fundoDoProduto = await produto.evaluate((el) => el.getBoundingClientRect().bottom);
+
+    expect(fundoDaBarra, "a barra de chips inteira na janela (R-02, 6)").toBeLessThanOrEqual(844);
+    expect(fundoDoProduto, "o primeiro produto inteiro na janela (R-02, 6)").toBeLessThanOrEqual(
+      844,
+    );
   });
 
   /**
@@ -562,31 +608,28 @@ test.describe("a ligação de salto, com teclado", () => {
    * ligação mais estreita do que o nome deixa a cauda dele a espreitar por
    * trás.
    */
-  test("com foco, alinha com o nome do bar e tapa-o todo", async ({ page }) => {
+  /*
+   * R-02, D4: o `<h1>` saiu do cabeçalho para o cartão de cima. O que a
+   * ligação tapa no cabeçalho é o logótipo, e é com ele que se mede.
+   */
+  test("com foco, alinha com o logótipo e tapa-o todo", async ({ page }) => {
     await abrirAPaginaPublica(page);
     await page.locator("body").press("Tab");
 
+    const logotipo = cabecalho(page).locator("img");
+    await expect(logotipo, "guarda: não encontrei o logótipo no cabeçalho").toHaveCount(1);
+
     const ligacao = await caixa(ligacaoDeSalto(page));
-    const nome = await caixa(page.getByRole("heading", { level: 1 }));
+    const nome = await caixa(logotipo);
 
-    expect(
-      ligacao.x,
-      "alinha com o «B» de «Bar da Tomazia», que é o `px-4` da coluna (5.3)",
-    ).toBeCloseTo(nome.x, 0);
-
-    // A tinta do nome, e não a caixa do `<h1>`: ele é um item de flex e a
-    // caixa dele é maior do que as letras. O que tem de ficar tapado são as
-    // letras.
-    const tinta = await page.getByRole("heading", { level: 1 }).evaluate((elemento) => {
-      const intervalo = document.createRange();
-      intervalo.selectNodeContents(elemento);
-      return intervalo.getBoundingClientRect().right;
-    });
-
+    expect(ligacao.x, "alinha com o logótipo, que é o `px-4` da coluna (5.3)").toBeCloseTo(
+      nome.x,
+      0,
+    );
     expect(
       ligacao.x + ligacao.width,
-      "com `px-4` a cauda do nome espreitava por trás da ligação (5.3)",
-    ).toBeGreaterThanOrEqual(tinta - PIXEL);
+      "a ligação tapa o logótipo todo (5.3)",
+    ).toBeGreaterThanOrEqual(nome.x + nome.width - PIXEL);
   });
 });
 
@@ -918,15 +961,12 @@ test.describe("Q-03: o axe nas camadas novas", () => {
    * **Prova:** um `h1` só, e continua a ser o nome do bar (14).
    *
    * Em jsdom isto já se prova (`App.test.tsx`); aqui prova-se no documento
-   * que o browser montou, depois de o cabeçalho ter mudado de sítio.
+   * que o browser montou.
    *
-   * **Atualizado na F3-08, de propósito.** Esta asserção lia o `textContent`
-   * do `<h1>` e esperava "Bar da Tomazia". Desde a F3-08 o logótipo
-   * **substitui o texto** (`docs/ecras/F3-08.md`, secção 2): o `<h1>` não leva
-   * texto nem `aria-label`, e o nome é o `alt` do `<img>`. O `textContent` é
-   * agora "" e a asserção antiga seria falsa por desenho. O que se prova é o
-   * mesmo — um só `h1`, com o nome do bar — lido onde agora vive: o nome
-   * acessível (`getByRole`) e o `alt`.
+   * **Atualizado no R-02 (D4), de propósito.** Na F3-08 o `<h1>` era o
+   * logótipo, sem texto, com o nome no `alt`. Desde o R-02 o `<h1>` é o texto
+   * «Bar da Tomazia» do cartão de cima, fora do cabeçalho, e o logótipo é
+   * decorativo (`alt=""`).
    */
   test("um `h1` só, e é o nome do bar", async ({ page }) => {
     await abrirAPaginaPublica(page);
@@ -934,14 +974,43 @@ test.describe("Q-03: o axe nas camadas novas", () => {
     const titulos = await page.evaluate(() =>
       [...document.querySelectorAll("h1")].map((titulo) => ({
         texto: (titulo.textContent ?? "").trim(),
-        alts: [...titulo.querySelectorAll("img")].map((img) => img.getAttribute("alt")),
+        imagens: titulo.querySelectorAll("img").length,
+        noCabecalho: titulo.closest("header") !== null,
       })),
     );
 
-    expect(titulos).toEqual([{ texto: "", alts: ["Bar da Tomazia"] }]);
+    expect(titulos).toEqual([{ texto: "Bar da Tomazia", imagens: 0, noCabecalho: false }]);
     await expect(
       page.getByRole("heading", { level: 1, name: "Bar da Tomazia", exact: true }),
     ).toHaveCount(1);
+  });
+});
+
+test.describe("a 360 × 740", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  /**
+   * R-02, 3.3 e critério 4: «Bar da Tomazia» cabe numa linha a 360 px (é por
+   * isso que o cartão destaque leva `px-4` e não `p-6`, R-01.md 6.9). Uma
+   * linha é altura ≤ 1,5 × a `line-height` computada; duas dariam 2 ×.
+   */
+  test("R-02: o `<h1>` do cartão de cima fica numa linha", async ({ page }) => {
+    await abrirAPaginaPublica(page);
+    const titulo = page.getByRole("heading", { level: 1, name: "Bar da Tomazia", exact: true });
+    await expect(titulo, "guarda: não encontrei o <h1>").toHaveCount(1);
+
+    const medida = await titulo.evaluate((el) => ({
+      altura: el.getBoundingClientRect().height,
+      entrelinha: Number.parseFloat(getComputedStyle(el).lineHeight),
+    }));
+    expect(
+      medida.entrelinha,
+      "guarda: não consegui ler a line-height em píxeis (veio NaN ou 0)",
+    ).toBeGreaterThan(0);
+    expect(medida.altura, "guarda: o <h1> tem altura").toBeGreaterThan(0);
+    expect(medida.altura, "o nome partiu em duas linhas").toBeLessThanOrEqual(
+      1.5 * medida.entrelinha,
+    );
   });
 });
 
@@ -964,7 +1033,8 @@ test.describe("a 1024 px", () => {
     const medida = await caixa(cabecalho(page));
     expect(medida.width, "o fundo e o fio vão de ponta a ponta").toBeCloseTo(janela, 0);
 
-    const nome = await caixa(page.getByRole("heading", { level: 1 }));
+    // R-02, D4: o `<h1>` saiu do cabeçalho; o que alinha lá é o logótipo.
+    const nome = await caixa(cabecalho(page).locator("img"));
     const cartao = await caixa(page.locator('section[id^="ementa-"]').first());
 
     expect(nome.x, "o logótipo, os chips e os cartões alinham na mesma coluna (11)").toBeCloseTo(

@@ -252,6 +252,8 @@ export default {
         // `h`: a reserva é de uma linha, mas com o tamanho de letra do sistema
         // no dobro a frase passa a duas e tem de poder crescer.
         contagem: "var(--altura-contagem)",
+        // O lugar da cápsula do estado no cartão de cima (R-02, 3.3).
+        capsula: "var(--altura-capsula)",
       },
       minWidth: {
         toque: "var(--alvo-toque)",

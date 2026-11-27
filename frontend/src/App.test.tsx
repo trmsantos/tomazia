@@ -14,8 +14,11 @@
  * `src/pages/publico/Ementa.test.tsx` trata disso. E a ordem visual, que em
  * jsdom não existe.
  *
- * Desde a F3-03 o `<h1>` vive dentro do cabeçalho fixo, e é de lá que ele
- * chega a esta árvore. Continua a ser um só e continua a ser o nome do bar.
+ * Desde o R-02 (D4) o `<h1>` é o texto «Bar da Tomazia» do cartão de cima,
+ * primeiro filho do `<main>`; o logótipo do cabeçalho passou a decorativo.
+ * Continua a ser um só, continua a ser o nome do bar, e vem antes do
+ * `<h2> Ementa` (o teste «de 1 a 3 sem saltar» exige que a página comece no
+ * `h1`).
  */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -86,6 +89,18 @@ describe("a página pública", () => {
     expect(screen.getByRole("heading", { name: NOME_DO_BAR, level: 1 })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 
+    // R-02, D4: o `<h1>` é texto, no cartão de cima, dentro do `<main>` e
+    // antes do `<h2> Ementa`; o cabeçalho já não tem `<h1>`.
+    const titulo = screen.getByRole("heading", { name: NOME_DO_BAR, level: 1 });
+    expect(titulo.textContent).toBe(NOME_DO_BAR);
+    expect(titulo.closest("main")).not.toBeNull();
+    expect(titulo.closest("header")).toBeNull();
+    const ementa = screen.getByRole("heading", { level: 2, name: "Ementa" });
+    expect(
+      titulo.compareDocumentPosition(ementa) & Node.DOCUMENT_POSITION_FOLLOWING,
+      "o <h1> vem antes do <h2> Ementa",
+    ).toBeTruthy();
+
     limpar();
   });
 
@@ -103,9 +118,18 @@ describe("a página pública", () => {
   it("os títulos vão de 1 a 3 sem saltar um nível", async () => {
     const { container, limpar } = await desenhar();
 
-    const niveis = [...container.querySelectorAll("h1, h2, h3, h4, h5, h6")].map((titulo) =>
-      Number(titulo.tagName.slice(1)),
-    );
+    /*
+     * R-02, D4: o `<h1>` passou para o cartão de cima, dentro do `<main>`, e o
+     * `<h2>` da Folha do WiFi (que vive no cabeçalho) ficou antes dele no DOM.
+     * Uma Folha fechada é um `<dialog>` sem `open`: não se desenha e não está
+     * na árvore de acessibilidade, por isso os títulos dela não contam aqui.
+     * Guarda: as Folhas estão lá, fechadas — sem elas o filtro não provava nada.
+     */
+    expect(container.querySelectorAll("dialog:not([open]) h2").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll("dialog[open]")).toHaveLength(0);
+    const niveis = [...container.querySelectorAll("h1, h2, h3, h4, h5, h6")]
+      .filter((titulo) => titulo.closest("dialog:not([open])") === null)
+      .map((titulo) => Number(titulo.tagName.slice(1)));
 
     expect(niveis[0], "a página começa no h1").toBe(1);
 

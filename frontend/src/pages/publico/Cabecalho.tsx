@@ -10,7 +10,7 @@ import { FolhaWifi } from "./FolhaWifi";
  * O cabeçalho fixo da página pública (`docs/ecras/F3-03.md`, secções 2 a 6).
  *
  * Duas coisas lá dentro e não cinco, porque ele custa 61 px de ecrã em todas
- * as páginas e a cada momento: o logótipo, que é o nome do bar, e o botão "WiFi".
+ * as páginas e a cada momento: o logótipo, decorativo desde o R-02 (D4), e o botão "WiFi".
  *
  * **O cabeçalho não tem estados.** É o mesmo desenho nas cinco leituras do
  * `/info`: nada aparece, nada desaparece, nada se mexe para o lado depois da
@@ -31,7 +31,6 @@ import { FolhaWifi } from "./FolhaWifi";
 
 /** Secção 10, palavra por palavra. */
 const TEXTOS = {
-  nome: "Bar da Tomazia",
   saltar: "Saltar para a ementa",
   wifi: "WiFi",
 } as const;
@@ -136,10 +135,14 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
          */}
         <div className="mx-auto flex h-full max-w-coluna items-center justify-between gap-4 px-4">
           {/*
-           * O logótipo (F3-08) **substitui o texto**: o nome acessível do `<h1>`
-           * é o `alt` da imagem, sem texto escondido nem `aria-label`. Não é
-           * uma ligação nem é focável: uma ligação para o topo de uma página
-           * que é uma só seria uma paragem de `Tab` a não fazer nada.
+           * O logótipo (F3-08) é **decorativo** desde o R-02 (D4): `alt=""` e
+           * fora de qualquer `<h1>`. O `<h1>` é o texto «Bar da Tomazia» do
+           * cartão de cima (`CartaoDeCima.tsx`), e o leitor de ecrã ouve o
+           * nome uma vez. Isto substitui a decisão da F3-08 «o logótipo
+           * substitui o texto», tomada quando não havia nome em texto na
+           * página. Não é uma ligação nem é focável: uma ligação para o topo
+           * de uma página que é uma só seria uma paragem de `Tab` a não fazer
+           * nada.
            *
            * 44 x 44 é o `--alvo-toque`, a altura da linha: o cabeçalho continua
            * com 61 px e as âncoras da ementa não se mexem. O tamanho vem dos
@@ -148,17 +151,15 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
            * da dobra. Os ficheiros são de `public/`, referidos por caminho e
            * **não importados**, para não entrarem no JS (Q-02).
            */}
-          <h1>
-            <img
-              src="/marca/logo-88.webp"
-              srcSet="/marca/logo-44.webp 1x, /marca/logo-88.webp 2x, /marca/logo-132.webp 3x"
-              alt={TEXTOS.nome}
-              width={44}
-              height={44}
-              decoding="async"
-              className="block shrink-0"
-            />
-          </h1>
+          <img
+            src="/marca/logo-88.webp"
+            srcSet="/marca/logo-44.webp 1x, /marca/logo-88.webp 2x, /marca/logo-132.webp 3x"
+            alt=""
+            width={44}
+            height={44}
+            decoding="async"
+            className="block shrink-0"
+          />
 
           {/*
            * O "WiFi" é o principal do cabeçalho: no creme, o `--cor-acao` cheio

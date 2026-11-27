@@ -282,6 +282,15 @@
    */
   --altura-contagem: calc(var(--espaco-3) + var(--texto-nota) * var(--entrelinha-nota));
 
+  /*
+   * O lugar reservado à cápsula do estado no cartão de cima (R-02, 3.3): uma
+   * linha de `--texto-nota` com a sua entrelinha e o `py-1` de cima e de
+   * baixo (≈ 27,6 px). Reservado para a cápsula não empurrar a ementa quando
+   * o `/info` chega. A conta é a da cápsula, e não um número redondo, pela
+   * mesma razão da `--altura-contagem`.
+   */
+  --altura-capsula: calc(var(--texto-nota) * var(--entrelinha-nota) + 2 * var(--espaco-1));
+
   /* A altura da barra de navegação da gestão no telemóvel (F4-01, 5.2): dois
      `--espaco-2` de folga, o ícone de 24 px, `--espaco-1` entre ele e o rótulo,
      o rótulo de 14 px a 21 px de entrelinha e o fio de cima. Um token e não um

@@ -139,14 +139,15 @@ ou uma tabela de tentativas por IP.
 
 Uma página, de cima para baixo. O QR code da mesa abre diretamente aqui, sem formulário.
 
-1. Cabeçalho fixo: logótipo (a imagem do bar, tarefa F3-08) e botão "WiFi", que abre uma folha com rede, password grande e "Copiar password".
-2. Abertura: o logótipo e uma fotografia real do bar, em WebP leve, sem vídeo nem animação (ADR 0020).
-3. Chips de categoria fixos, que acompanham o scroll; lupa que filtra por nome de produto ou de categoria (ADR 0013).
-4. Ementa: um cartão creme por categoria; linhas com nome, pontilhado e preço; descrição opcional por baixo; indisponíveis escondidos.
-5. Próximos eventos: até três, data grande em Bricolage Grotesque; a secção some sem eventos (ADR 0015).
-6. Galeria: slide que se passa com o dedo, uma foto de cada vez, sem avanço automático, com botões e teclado como alternativa (ADR 0021); "Enviar uma foto" numa folha.
-7. Visita-nos: horário com estado atual ("Aberto até às 02:00"), morada com "Abrir no Google Maps", telefone, Instagram. Sem mapa embutido (a CSP não tem `frame-src`).
-8. Rodapé: "Receber novidades" (folha com consentimento por marcar), política de privacidade, Livro de Reclamações Eletrónico.
+1. Cabeçalho fixo: logótipo (a imagem do bar, tarefa F3-08, decorativo desde o R-02) e botão "WiFi", que abre uma folha com rede, password grande e "Copiar password".
+2. Cartão de cima (R-02): o título da página, "Bar da Tomazia", em texto (é o único `<h1>`; decisão D4 de `docs/ecras/R-02.md`), a frase "Estarreja · café e bar" e uma cápsula com o estado do momento ("Aberto até às 02:00", "Fechado · Abre amanhã às 17:00"), do mesmo cálculo do Visita-nos. Sem horário, ou enquanto o horário não chega, não há cápsula, nunca "Fechado" por omissão.
+3. Abertura: o logótipo e uma fotografia real do bar, em WebP leve, sem vídeo nem animação (ADR 0020).
+4. Chips de categoria fixos, que acompanham o scroll; lupa que filtra por nome de produto ou de categoria (ADR 0013).
+5. Ementa: um cartão creme por categoria; linhas com nome, pontilhado e preço; descrição opcional por baixo; indisponíveis escondidos.
+6. Próximos eventos: até três, data grande em Bricolage Grotesque; a secção some sem eventos (ADR 0015).
+7. Galeria: slide que se passa com o dedo, uma foto de cada vez, sem avanço automático, com botões e teclado como alternativa (ADR 0021); "Enviar uma foto" numa folha.
+8. Visita-nos: horário com estado atual ("Aberto até às 02:00"), morada com "Abrir no Google Maps", telefone, Instagram. Sem mapa embutido (a CSP não tem `frame-src`).
+9. Rodapé: "Receber novidades" (folha com consentimento por marcar), política de privacidade, Livro de Reclamações Eletrónico.
 
 Há atalhos para os Eventos, a Galeria e o Visita-nos que não obrigam a passar pela ementa inteira (tarefa F3-09). Onde ficam decide-se no desenho dessa tarefa; se mexerem no cabeçalho, este ponto 1 atualiza-se no mesmo PR.
 
