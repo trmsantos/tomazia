@@ -176,7 +176,7 @@ function CartaoDoEvento({ evento, data, bloco }: CartaoDeEvento): ReactElement {
       <h3 className="flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="superficie-destaque flex min-h-toque min-w-toque shrink-0 flex-col items-center justify-center rounded-botao px-3 py-2"
+          className="superficie-destaque flex min-h-toque w-bloco-data flex-none flex-col items-center justify-center rounded-botao px-3 py-2"
         >
           <span className="font-preco text-seccao">{bloco.dia}</span>
           <span className="text-nota font-medio">{bloco.mes}</span>
@@ -252,7 +252,7 @@ function EsqueletoDosEventos(): ReactElement {
       <div className="mx-auto max-w-coluna px-4">
         <Cartao escondido>
           <div className="flex items-start gap-3">
-            <div className="w-miniatura shrink-0">
+            <div className="w-bloco-data flex-none">
               <Esqueleto largura="full" altura="toque" forma="bloco" />
             </div>
             <div className="flex min-w-0 flex-1 flex-col gap-2">

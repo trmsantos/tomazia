@@ -179,6 +179,13 @@
      passa de "6,50 €" a "Oferta". Um token e não um literal: o campo da edição
      usa-o para não ser mais estreito que o botão que substitui. */
   --largura-preco-gestao: 96px;
+  /* A largura do bloco da data no cartão de um evento (R-02, 3.6), e a do
+     seu lugar no esqueleto dos eventos. Fixa, para os blocos de vários
+     cartões ficarem alinhados uns com os outros ("1" e "31" não podem dar
+     dois blocos de largura diferente) e o esqueleto ter a largura do bloco
+     que vem ocupar o lugar. 56 px: o "31" a 21 px e o "set" a 14 px cabem
+     com o `px-3` de cada lado. Em rem, para acompanhar a letra do sistema. */
+  --largura-bloco-data: 3.5rem; /* 56 */
   --altura-folha: 85dvh; /* dvh e não vh: com a barra do Safari, 85vh corta o botão de baixo */
 
   /*

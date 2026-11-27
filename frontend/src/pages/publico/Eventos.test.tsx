@@ -286,7 +286,10 @@ describe("a secção existe, ou não existe (8, 13)", () => {
     expect(cartoes, "um só cartão papel").toHaveLength(1);
     const cartao = cartoes[0];
     expect(cartao?.getAttribute("aria-hidden")).toBe("true");
-    expect(cartao?.querySelectorAll(".w-miniatura"), "o lugar do bloco da data").toHaveLength(1);
+    // R-02: o lugar do bloco da data tem a largura fixa do bloco real (3.6).
+    expect(cartao?.querySelectorAll(".w-bloco-data.flex-none"), "o lugar do bloco da data").toHaveLength(
+      1,
+    );
     expect(cartao?.querySelectorAll(".rounded-pequeno.bg-fio-interno"), "duas barras").toHaveLength(
       2,
     );
@@ -640,6 +643,9 @@ describe("R-02: o cartão papel e o bloco da data (3.6)", () => {
 
     expect(bloco.tagName, "dentro de um título só há <span> (3.6)").toBe("SPAN");
     expect(bloco).toHaveClass("superficie-destaque", "rounded-botao");
+    // R-02: largura fixa e sem encolher, para os blocos de vários cartões
+    // ficarem alinhados e o esqueleto ter a mesma largura (3.6).
+    expect(bloco).toHaveClass("w-bloco-data", "flex-none");
     expect([...bloco.children].map((parte) => parte.textContent)).toEqual(["5", "nov"]);
     expect(
       [...cabecalho.querySelectorAll("*")].filter((filho) => filho.tagName !== "SPAN"),

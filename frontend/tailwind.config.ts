@@ -295,6 +295,8 @@ export default {
         // A miniatura da lista de fotos aprovadas da gestão (F4-04b, 2.1).
         miniatura: "var(--miniatura-aprovada)",
         "miniatura-grande": "var(--miniatura-aprovada-grande)",
+        // O bloco da data de um evento e o seu lugar no esqueleto (R-02, 3.6).
+        "bloco-data": "var(--largura-bloco-data)",
       },
       // As duas colunas da moldura da gestão a partir de 1024 px: o menu e o resto.
       gridTemplateColumns: { gestao: "var(--largura-menu-gestao) 1fr" },
