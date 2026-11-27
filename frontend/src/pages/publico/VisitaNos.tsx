@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 
 import { Botao, classesDeBotao } from "../../components/ui/Botao";
 import { Cartao } from "../../components/ui/Cartao";
+import { Esqueleto } from "../../components/ui/Esqueleto";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
 import type { Info } from "../../lib/api/publico";
 import {
@@ -92,45 +93,37 @@ function Coluna({ children }: { children: ReactNode }): ReactElement {
 // ---------------------------------------------------------------------------
 
 /*
- * As barras medem o que vai ocupar o lugar delas: a linha do momento tem a
- * letra de `text-seccao` (21 px), os dias e os valores a de `text-corpo` (17
- * px) e as etiquetas a de `text-nota`. Vêm dos tokens e não de pixeis, para
- * acompanharem o tamanho de letra do sistema. Sem animação (o movimento, neste
- * projeto, é só resposta a ações) e sem uma palavra: «A carregar…» é ruído, e
- * qualquer palavra nesta altura ainda podia ser «Fechado».
+ * As barras medem o que vai ocupar o lugar delas: a linha do momento e os dias
+ * e os valores têm a letra de `text-corpo` (17 px), e as etiquetas a de
+ * `text-nota`. Vêm dos tokens e não de pixeis, para acompanharem o tamanho de
+ * letra do sistema. São a primitiva `Esqueleto` (ADR 0024): estáticas (o
+ * movimento, neste projeto, é só resposta a ações) e sem uma palavra —
+ * «A carregar…» é ruído, e qualquer palavra nesta altura ainda podia ser
+ * «Fechado». A forma é a do cartão papel (R-02, 3.8), e o próprio cartão é
+ * `escondido`.
  */
-const BARRA = "rounded-pequeno bg-fio-interno";
-
-/*
- * A forma é a do cartão papel (R-02, 3.8); o `aria-hidden` fica num invólucro
- * porque o `Cartao` não o recebe. A primitiva comum do esqueleto é da 13b.
- */
-function Esqueleto(): ReactElement {
+function EsqueletoDaSeccao(): ReactElement {
   return (
     <Seccao ocupada>
       <Coluna>
-        <div aria-hidden="true">
-          <Cartao>
-            <div className="flex flex-col gap-3">
-              <div className={`${BARRA} h-[var(--texto-seccao)] w-3/4`} />
-              {[1, 2, 3, 4, 5, 6, 7].map((dia) => (
-                <div key={dia} className={`${BARRA} h-[var(--texto-corpo)] w-full`} />
-              ))}
-            </div>
-          </Cartao>
-        </div>
-        <div aria-hidden="true">
-          <Cartao>
-            <div className="flex flex-col gap-3">
-              {[1, 2, 3].map((par) => (
-                <div key={par} className="flex flex-col gap-1">
-                  <div className={`${BARRA} h-[var(--texto-nota)] w-1/4`} />
-                  <div className={`${BARRA} h-[var(--texto-corpo)] w-3/4`} />
-                </div>
-              ))}
-            </div>
-          </Cartao>
-        </div>
+        <Cartao escondido>
+          <div className="flex flex-col gap-3">
+            <Esqueleto largura="3/4" altura="corpo" />
+            {[1, 2, 3, 4, 5, 6, 7].map((dia) => (
+              <Esqueleto key={dia} largura="full" altura="corpo" />
+            ))}
+          </div>
+        </Cartao>
+        <Cartao escondido>
+          <div className="flex flex-col gap-3">
+            {[1, 2, 3].map((par) => (
+              <div key={par} className="flex flex-col gap-1">
+                <Esqueleto largura="1/4" altura="nota" />
+                <Esqueleto largura="3/4" altura="corpo" />
+              </div>
+            ))}
+          </div>
+        </Cartao>
       </Coluna>
     </Seccao>
   );
@@ -377,7 +370,7 @@ export function VisitaNos({
   info,
   aoTentarOutraVez,
 }: PropriedadesDoVisitaNos): ReactElement | null {
-  if (info.estado === "a-carregar") return <Esqueleto />;
+  if (info.estado === "a-carregar") return <EsqueletoDaSeccao />;
   if (info.estado === "falhou") {
     return <Falhou estadoHttp={info.estadoHttp} aoTentarOutraVez={aoTentarOutraVez} />;
   }

@@ -131,7 +131,7 @@ ou uma tabela de tentativas por IP.
 - Espaçamento: 4, 8, 12, 16, 24, 32, 48 px. Cantos: 10 px em etiquetas e miniaturas, 12 px em campos, 14 px em botões, 18 px em cartões e avisos, 24 px no cartão de destaque e no topo da folha, 22 px na barra da gestão, cápsula em chips e interruptores. Sem sombras: o cartão papel tem uma linha de 1 px em creme-sombra por baixo.
 - Coluna pública até 640 px. Gestão: uma coluna no telemóvel, duas a partir de 1024 px.
 - Movimento só em resposta a ações; `prefers-reduced-motion` respeitado. Sem vídeo de fundo: a abertura é uma fotografia estática (ADR 0020).
-- Componentes: Botão (principal, dourado, secundário, discreto, perigo), Campo, Chip de categoria, Linha de produto (cartão papel com nome, descrição e preço numa etiqueta), Cartão (papel e destaque), Cartão de evento, Folha, Aviso temporário, Interruptor, Estado vazio, Linha de lista editável.
+- Componentes: Botão (principal, dourado, secundário, discreto, perigo), Campo, Chip de categoria, Linha de produto (cartão papel com nome, descrição e preço numa etiqueta), Cartão (papel e destaque), Cartão de evento, Folha, Aviso temporário, Interruptor, Estado vazio, Linha de lista editável, Esqueleto (estático, onde há conteúdo a carregar; as ações ficam com o estado do Botão, ADR 0024).
 - Fica de fora: bordas douradas em tudo, desfoque de vidro, cartões que sobem no hover, carrossel automático, etiquetas em maiúsculas, emojis em títulos, setas nos botões.
 - Texto: PT-PT, maiúscula só no início da frase, botões com a ação ("Copiar password", "Enviar foto", "Guardar alterações"), erros que dizem o que fazer.
 
@@ -144,7 +144,7 @@ Uma página, de cima para baixo. O QR code da mesa abre diretamente aqui, sem fo
 3. Abertura: o logótipo e uma fotografia real do bar, em WebP leve, sem vídeo nem animação (ADR 0020).
 4. Chips de categoria fixos, que acompanham o scroll; lupa que filtra por nome de produto ou de categoria (ADR 0013).
 5. Ementa: um cartão por produto, com nome, descrição opcional e o preço numa etiqueta; títulos de categoria por cima; indisponíveis escondidos.
-6. Próximos eventos: até três, data grande em Bricolage Grotesque; a secção some sem eventos (ADR 0015).
+6. Próximos eventos: até três, data grande em Bricolage Grotesque; a secção some sem eventos (ADR 0015). Enquanto carrega, a secção existe e mostra um cartão em esqueleto, sem título (ADR 0024).
 7. Galeria: slide que se passa com o dedo, uma foto de cada vez, sem avanço automático, com botões e teclado como alternativa (ADR 0021); "Enviar uma foto" numa folha.
 8. Visita-nos: horário com estado atual ("Aberto até às 02:00"), morada com "Abrir no Google Maps", telefone, Instagram. Sem mapa embutido (a CSP não tem `frame-src`).
 9. Rodapé: "Receber novidades" (folha com consentimento por marcar), política de privacidade, Livro de Reclamações Eletrónico.

@@ -444,6 +444,21 @@ describe("enquanto o `/info` vem a caminho", () => {
     ).toBeNull();
     expect(botaoDeCopiar(), "ainda não há password para copiar").toBeNull();
   });
+
+  it("as duas barras são esqueletos estáticos, fora da árvore de acessibilidade", () => {
+    // R-02 / ADR 0024: as barras vêm da primitiva `Esqueleto`.
+    comAreaDeTransferencia("aceita");
+    desenhar(A_CARREGAR);
+
+    const regiao = folha().querySelector('[aria-busy="true"]');
+    const barras = [...(regiao?.querySelectorAll(".bg-fio-interno") ?? [])];
+    expect(barras, "a rede e a password").toHaveLength(2);
+    for (const barra of barras) {
+      expect(barra.getAttribute("aria-hidden")).toBe("true");
+      expect(barra.className).not.toMatch(/animate-|transition|motion-/);
+    }
+    expect(regiao?.hasAttribute("role")).toBe(false);
+  });
 });
 
 /**

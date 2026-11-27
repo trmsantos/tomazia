@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 
 import { Botao } from "../../components/ui/Botao";
 import { Cartao } from "../../components/ui/Cartao";
+import { Esqueleto } from "../../components/ui/Esqueleto";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
 import { ErroDaApi } from "../../lib/api/cliente";
 import { obterEventos } from "../../lib/api/publico";
@@ -24,10 +25,11 @@ import type { DataDoEvento } from "../../lib/formato/data-do-evento";
  *    falhou** (8). É a regra 10 do `CLAUDE.md` num ecrã público, e é o
  *    defeito mais provável desta tarefa: "não há" e "não consegui perguntar"
  *    desenham-se igual se ninguém escrever o contrário.
- * 2. **A carregar não há nada — nem esqueleto** (8.1). Esta é a primeira
- *    secção da página que pode não existir, e o fim normal do estado "a
- *    carregar" é ela desaparecer. Um esqueleto prometia uma secção que, na
- *    maior parte dos dias, acaba por não vir.
+ * 2. **A carregar há um esqueleto de um cartão, sem `<h2>`** (ADR 0024, que
+ *    substitui o «nem esqueleto» de 8.1). O título é que prometia eventos, e
+ *    na maior parte dos dias a resposta é vazia e a secção desaparece (ADR
+ *    0015): por isso o esqueleto mostra a forma de um cartão e não diz o
+ *    que é.
  * 3. **Nada aqui é tocável** (1, ponto 4). Não há ecrã de detalhe do evento
  *    neste projeto, e um cartão clicável que não leva a lado nenhum é pior do
  *    que um cartão quieto. A única paragem de `Tab` da secção é o "Tentar
@@ -209,11 +211,12 @@ function CartaoDoEvento({ evento, data, bloco }: CartaoDeEvento): ReactElement {
        * A caixa é de proporção fixa porque o contrato não manda dimensões:
        * sem ela, a imagem só ocupa lugar depois de chegar e a página salta
        * por baixo de quem está a ler, numa ligação de dados móveis (6.2).
-       * Vazia, é um retângulo com um fio de 1 px — nem bloco pintado nem
-       * animação: o movimento, neste projeto, é só resposta a ações.
+       * Vazia, é o esqueleto da imagem (ADR 0024): o fio interno por trás e
+       * o fio de 1 px à volta, sem animação — o movimento, neste projeto, é
+       * só resposta a ações. A imagem pinta-se por cima quando chega.
        */}
       {comCartaz && (
-        <div className="mt-4 aspect-cartaz overflow-hidden rounded-pequeno border border-fio-interno">
+        <div className="mt-4 aspect-cartaz overflow-hidden rounded-pequeno border border-fio-interno bg-fio-interno">
           <img
             src={`/media/${evento.imagem ?? ""}`}
             /* O título, e não "cartaz": "cartaz" nomeia o objeto e deixa quem
@@ -230,6 +233,36 @@ function CartaoDoEvento({ evento, data, bloco }: CartaoDeEvento): ReactElement {
         </div>
       )}
     </Cartao>
+  );
+}
+
+/**
+ * A secção enquanto o pedido está no ar (ADR 0024): um cartão papel com o
+ * lugar do bloco da data e duas barras, o nome e a linha da data.
+ *
+ * **Sem `<h2>`** e, por isso, sem `aria-labelledby`: o título promete eventos
+ * e, na maior parte dos dias, a resposta é vazia e a secção desaparece (ADR
+ * 0015). O `pt-8` é o mesmo do `<h2>`, para os 64 px de respiro depois da
+ * ementa ficarem onde estão. Um cartão e não três: é o caso mais comum, e
+ * três cartões vazios que dão em nada eram uma promessa maior.
+ */
+function EsqueletoDosEventos(): ReactElement {
+  return (
+    <section id={ID_DA_SECCAO} aria-busy="true" className="pb-8 pt-8">
+      <div className="mx-auto max-w-coluna px-4">
+        <Cartao escondido>
+          <div className="flex items-start gap-3">
+            <div className="w-miniatura shrink-0">
+              <Esqueleto largura="full" altura="toque" forma="bloco" />
+            </div>
+            <div className="flex min-w-0 flex-1 flex-col gap-2">
+              <Esqueleto largura="3/4" altura="corpo" />
+              <Esqueleto largura="1/2" altura="nota" />
+            </div>
+          </div>
+        </Cartao>
+      </div>
+    </section>
   );
 }
 
@@ -336,8 +369,9 @@ export function Eventos(): ReactElement | null {
     [eventos, agora],
   );
 
-  // A carregar e sem eventos dão o mesmo ecrã, e esse ecrã é nenhum (8).
-  if (estado.estado === "a-carregar") return null;
+  // A carregar há o esqueleto (ADR 0024); sem eventos não há ecrã nenhum (8,
+  // ADR 0015) — o esqueleto sai com a secção.
+  if (estado.estado === "a-carregar") return <EsqueletoDosEventos />;
   if (estado.estado === "pronto" && estado.eventos.length === 0) return null;
 
   const semLisboa = estado.estado === "pronto" && cartoes === null;

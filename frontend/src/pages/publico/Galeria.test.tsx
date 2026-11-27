@@ -436,6 +436,19 @@ describe("R-02: a grelha no estilo B", () => {
     expect(grelha).not.toHaveClass("gap-1");
   });
 
+  it("a caixa de cada foto lazy tem o fio interno por trás, enquanto a imagem não chega", async () => {
+    // R-02 / ADR 0024: o botão que segura a `<img loading="lazy">` é o
+    // esqueleto dela — o quadrado aparece logo, e a foto pinta-se por cima.
+    await comResposta(SEIS_FOTOS);
+
+    const imagens = within(seccao()).getAllByRole("img");
+    expect(imagens.length, "guarda: não há fotos na grelha").toBe(6);
+    for (const imagem of imagens) {
+      expect(imagem).toHaveAttribute("loading", "lazy");
+      expect(imagem.parentElement).toHaveClass("bg-fio-interno");
+    }
+  });
+
   it("a grelha tem gap-2 e não gap-1, e o botão de cada foto tem rounded-pequeno", async () => {
     await comResposta(SEIS_FOTOS);
 

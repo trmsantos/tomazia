@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 
 import { Botao } from "../../components/ui/Botao";
 import { Cartao } from "../../components/ui/Cartao";
+import { Esqueleto } from "../../components/ui/Esqueleto";
 import { Chip } from "../../components/ui/Chip";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
 import { LinhaDeProduto } from "../../components/ui/LinhaDeProduto";
@@ -259,29 +260,25 @@ function CartaoDeCategoria({ categoria }: { categoria: CategoriaPublica }): Reac
 }
 
 /**
- * O esqueleto (R-02.md 3.5): a forma do que vem a seguir, para o layout
- * quase não saltar quando os dados chegam (5.1). Um bloco é uma barra de
- * título e três cartões papel vazios, cada um com duas barras de texto e a
- * cápsula do preço.
- *
- * As barras são o fio interno e nunca a cor de ação nem a do texto: no papel
- * as duas são cores de marca e o esqueleto sairia em barras quase pretas —
- * lê-se como avaria, não como espera. As larguras são frações e não passos
- * da escala de espaçamento, que a 32 e 48 px não leriam como esqueleto.
+ * O esqueleto (R-02.md 3.5, ADR 0024): a forma do que vem a seguir, para o
+ * layout quase não saltar quando os dados chegam (5.1). Um bloco é uma barra
+ * de título e três cartões papel vazios, cada um com duas barras de texto e a
+ * cápsula do preço (`w-1/5`, sem pontilhado). As barras são a primitiva
+ * `Esqueleto`: fio interno, estáticas e fora da árvore de acessibilidade.
  */
 function EsqueletoDeCartao(): ReactElement {
   return (
     <li>
-      <div className="h-6 w-1/2 rounded-pequeno bg-fio-interno" />
+      <Esqueleto largura="1/2" altura="seccao" />
       <ul className="mt-2 flex flex-col gap-2">
         {["a", "b", "c"].map((cartao) => (
-          <Cartao key={cartao} como="li">
+          <Cartao key={cartao} como="li" escondido>
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 flex-1 flex-col gap-2">
-                <div className="h-3 w-3/4 rounded-pequeno bg-fio-interno" />
-                <div className="h-3 w-1/4 rounded-pequeno bg-fio-interno" />
+                <Esqueleto largura="3/4" altura="corpo" />
+                <Esqueleto largura="1/4" altura="nota" />
               </div>
-              <div className="h-6 w-1/5 flex-none rounded-pequeno bg-fio-interno" />
+              <Esqueleto largura="1/5" altura="seccao" forma="capsula" />
             </div>
           </Cartao>
         ))}
@@ -628,23 +625,12 @@ export function Ementa(): ReactElement {
           {estado.estado === "a-carregar" && (
             <div className="mx-auto flex h-full max-w-coluna items-center gap-2 px-4">
               {/*
-               * Os três blocos em forma de chip, em frações e não em passos
-               * da escala de espaçamento: a 32 e a 48 px três barras dessas
-               * não lêem como esqueleto. Larguras diferentes porque uma
-               * barra de categorias também as tem.
-               *
-               * Escritos por extenso, e não por um ciclo sobre uma lista de
-               * larguras: numa constante, as três classes ficavam fora do
-               * alcance da varredura da escala de espaçamento
-               * (`src/styles/escala-de-espacamento.test.ts`), que olha para
-               * o que está dentro de um `className` ou de um `juntar`. Uma
-               * lista de classes de largura é o sítio mais provável desta
-               * página para alguém escrever um `w-5`, que não existe e
-               * desaparece sem dar erro.
+               * Os três blocos em forma de chip (ADR 0024), com larguras
+               * diferentes porque uma barra de categorias também as tem.
                */}
-              <div className="min-h-toque w-1/4 rounded-cheio bg-fio-interno" />
-              <div className="min-h-toque w-1/3 rounded-cheio bg-fio-interno" />
-              <div className="min-h-toque w-1/2 rounded-cheio bg-fio-interno" />
+              <Esqueleto largura="1/4" altura="toque" forma="capsula" />
+              <Esqueleto largura="1/3" altura="toque" forma="capsula" />
+              <Esqueleto largura="1/2" altura="toque" forma="capsula" />
             </div>
           )}
 

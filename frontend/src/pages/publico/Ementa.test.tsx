@@ -219,6 +219,13 @@ describe("a carregar", () => {
       lista?.querySelectorAll(".w-1\\/5").length,
       "cada cartão do esqueleto tem a cápsula do preço",
     ).toBe(6);
+    // R-02 / ADR 0024: o preço é uma cápsula (rounded-cheio), sem pontilhado,
+    // e cada cartão do esqueleto é ele próprio aria-hidden.
+    expect(lista?.querySelectorAll(".w-1\\/5.rounded-cheio").length).toBe(6);
+    expect(lista?.querySelectorAll(".border-dotted, .pontilhado")).toHaveLength(0);
+    for (const cartao of lista?.querySelectorAll(".superficie-papel") ?? []) {
+      expect(cartao.getAttribute("aria-hidden")).toBe("true");
+    }
   });
 
   it("não há barra de categorias, e os blocos em forma de chip não são clicáveis", () => {

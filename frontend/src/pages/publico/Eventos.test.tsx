@@ -263,20 +263,50 @@ afterEach(() => {
 });
 
 describe("a secção existe, ou não existe (8, 13)", () => {
-  it("enquanto o pedido está no ar não há secção nenhuma — nem esqueleto", async () => {
-    // 8.1: um esqueleto prometia uma secção que, na maior parte dos dias,
-    // acaba por desaparecer. A asserção é sobre o **título** e sobre o nó,
-    // não sobre uma classe: é a diferença entre não existir e estar
-    // invisível, e só a primeira é que não promete nada.
-    //
-    // Deixa passar: o salto de altura que a chegada dos eventos provoca no
-    // que está por baixo. É um preço aceite por escrito em 8.1 e mede-se no
-    // browser, não aqui.
+  it("enquanto o pedido está no ar, a secção é um esqueleto de um cartão, sem <h2>", async () => {
+    // R-02 / ADR 0024: substitui o «nem esqueleto» de F3-04 8.1. A secção
+    // existe enquanto carrega, com `aria-busy`, e é um só cartão papel com o
+    // lugar do bloco da data e duas barras. **Sem `<h2>`**: o título é uma
+    // promessa de eventos, e na maior parte dos dias a resposta é vazia e a
+    // secção desaparece (ADR 0015, o teste a seguir).
     clienteFalso();
-    const { container } = render(<Eventos />);
+    render(<Eventos />);
     await deixarAssentar();
 
+    const regiao = seccao();
+    expect(regiao, "a secção existe enquanto carrega").not.toBeNull();
+    expect(regiao?.getAttribute("aria-busy")).toBe("true");
+    expect(regiao?.hasAttribute("role")).toBe(false);
     expect(screen.queryByRole("heading", { name: TEXTOS_DOS_EVENTOS.titulo })).toBeNull();
+    expect(regiao?.querySelectorAll("h2, h3")).toHaveLength(0);
+    expect(regiao?.textContent, "o esqueleto não tem uma palavra").toBe("");
+    expect(regiao?.querySelector("a, button, [tabindex]")).toBeNull();
+
+    const cartoes = regiao?.querySelectorAll(".superficie-papel") ?? [];
+    expect(cartoes, "um só cartão papel").toHaveLength(1);
+    const cartao = cartoes[0];
+    expect(cartao?.getAttribute("aria-hidden")).toBe("true");
+    expect(cartao?.querySelectorAll(".w-miniatura"), "o lugar do bloco da data").toHaveLength(1);
+    expect(cartao?.querySelectorAll(".rounded-pequeno.bg-fio-interno"), "duas barras").toHaveLength(
+      2,
+    );
+    expect(regiao?.innerHTML ?? "").not.toMatch(/animate-|transition|motion-/);
+  });
+
+  it("o esqueleto sai quando a resposta chega vazia, e a secção some (ADR 0015)", async () => {
+    // R-02 / ADR 0024: o esqueleto não pode ficar para trás quando não há
+    // eventos — a secção inteira sai, esqueleto incluído.
+    const pedidos = clienteFalso();
+    const { container } = render(<Eventos />);
+    await deixarAssentar();
+    expect(seccao(), "guarda: o esqueleto tinha de estar lá antes").not.toBeNull();
+
+    await act(async () => {
+      pedidos[0]?.resolver(SEM_EVENTOS);
+      await Promise.resolve();
+    });
+
+    expect(seccao()).toBeNull();
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -765,6 +795,19 @@ describe("o cartaz (6.1, 6.3, 6.4)", () => {
     await comResposta(UM_EVENTO);
 
     expect(screen.getByRole("img")).toHaveAttribute("src", `/media/${CARTAZ_DE_TESTE}`);
+  });
+
+  it("a caixa do cartaz tem o fio interno por trás, enquanto a imagem não chega", async () => {
+    // R-02 / ADR 0024: a caixa 3:2 é o esqueleto da imagem lazy. Estática,
+    // sem animação; a imagem pinta-se por cima quando chega.
+    await comResposta(TRES_EVENTOS);
+
+    const imagens = screen.getAllByRole("img");
+    expect(imagens.length, "guarda: não há cartazes").toBeGreaterThan(0);
+    for (const imagem of imagens) {
+      const caixa = imagem.parentElement;
+      expect(caixa).toHaveClass("aspect-cartaz", "bg-fio-interno");
+    }
   });
 
   it("a imagem é `lazy`, e as três não disputam a ementa (12.6)", async () => {

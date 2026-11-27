@@ -805,9 +805,19 @@ describe("a carregar (4.1)", () => {
     // R-02 (3.8): o esqueleto tem a forma do cartão papel.
     const cartoes = [...s.querySelectorAll(".superficie-papel")];
     expect(cartoes).toHaveLength(2);
-    // Primeiro cartão: a linha do momento (21 px) e os sete dias (17 px). Segundo: três pares.
+    // Primeiro cartão: a linha do momento e os sete dias, todos em
+    // `text-corpo` (17 px). Segundo: três pares.
     expect(cartoes[0]?.querySelectorAll(".bg-fio-interno")).toHaveLength(8);
     expect(cartoes[1]?.querySelectorAll(".bg-fio-interno")).toHaveLength(6);
+    // R-02 / ADR 0024: a linha do momento passou a `text-corpo`, e a barra
+    // dela também; nenhuma barra do primeiro cartão tem a altura de secção.
+    // E o próprio cartão é aria-hidden, sem um <div> à volta só para isso.
+    expect(cartoes[0]?.querySelectorAll(".h-\\[var\\(--texto-corpo\\)\\]")).toHaveLength(8);
+    expect(cartoes[0]?.querySelectorAll(".h-\\[var\\(--texto-seccao\\)\\]")).toHaveLength(0);
+    for (const cartao of cartoes) {
+      expect(cartao.getAttribute("aria-hidden")).toBe("true");
+      expect(cartao.parentElement?.hasAttribute("aria-hidden")).toBe(false);
+    }
   });
 
   it("as barras são rounded-pequeno, aria-hidden e sem animação; nada é focável nem lido", () => {
