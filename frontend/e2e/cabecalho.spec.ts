@@ -213,9 +213,10 @@ test.describe("as duas camadas, a 390", () => {
    * **Prova:** que o cabeçalho se distingue do que passa por baixo — e que
    * quem faz a separação é o **fio**, não o fundo.
    *
-   * Bordô-vinho sobre bordô-noite é 1,13: um critério que se contentasse com
-   * "o cabeçalho tem fundo próprio" marcava-se de boa fé com a separação
-   * invisível (14).
+   * R-02: o cabeçalho e a página são os dois creme, e o fundo contra o fundo
+   * dá 1,00; o fio creme-sombra dá 1,39 contra o creme (R-02.md 4). Um
+   * critério que se contentasse com "o cabeçalho tem fundo próprio"
+   * marcava-se de boa fé com a separação invisível (14).
    */
   test("o fio separa mais do que o fundo", async ({ page }) => {
     await abrirAPaginaPublica(page);

@@ -430,9 +430,10 @@ export function Eventos(): ReactElement | null {
         <div className="px-4">
           <EstadoVazio tom="erro" titulo={avaria.titulo} linha={avaria.linha}>
             {/*
-             * **Secundário.** O dourado da página pública está gasto no
-             * "WiFi" do cabeçalho (F3-03, 6.1) e esta não é a ação principal
-             * de ecrã nenhum — o único dourado desta secção é o anel de foco.
+             * **Secundário.** Esta não é a ação principal de ecrã nenhum.
+             * Desde o R-02 a página pública está no creme e no papel e não
+             * tem dourado nenhum: o anel de foco é o `--cor-foco` do
+             * âmbito, um bordô.
              *
              * E o botão fica montado durante a tentativa, a dizer "A
              * tentar…": voltar ao estado "a carregar" fazia a secção

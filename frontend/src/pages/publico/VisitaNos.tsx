@@ -263,7 +263,10 @@ function CartaoDoHorario({ horario }: { horario: NonNullable<Info["horario"]> })
  */
 const COMO_BOTAO_SECUNDARIO = classesDeBotao("secundario");
 
-/** Ligação creme sublinhada, com 44 px de altura, e do tamanho da linha inteira. */
+/**
+ * Ligação sublinhada na cor do texto do âmbito (no papel, um bordô), com
+ * 44 px de altura e do tamanho da linha inteira.
+ */
 const LIGACAO_DE_TEXTO =
   "inline-flex min-h-toque items-center text-texto underline underline-offset-2 " +
   "[overflow-wrap:anywhere]";

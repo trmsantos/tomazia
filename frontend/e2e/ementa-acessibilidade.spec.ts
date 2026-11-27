@@ -168,8 +168,8 @@ test.describe("Q-04: alvos de toque", () => {
 
   test("nada dentro de um cartão da ementa é focável", async ({ page }) => {
     // Secção 1: 140 produtos clicáveis seriam 140 paragens de `Tab` antes
-    // da secção seguinte. E é também o que faz o risco do anel dourado
-    // dentro do cartão ser zero nesta tarefa — volta inteiro na F4-02.
+    // da secção seguinte. R-02: cada produto é um cartão papel, sem nada
+    // focável; se um dia houver, o anel é o bordo-tomazia do papel.
     await fingirEmentaFixa(page);
     await abrirAEmenta(page);
 

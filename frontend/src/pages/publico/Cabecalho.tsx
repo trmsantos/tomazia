@@ -84,7 +84,7 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
        *
        * O desvio de 8 px é **`translate-y-2` e não `top-2`**, e a diferença
        * importa: com `top-2`, o `-translate-y-full` sobe 44 px a partir de 8 e
-       * deixava 8 px da ligação dentro da janela — uma tira de painel pintada
+       * deixava 8 px da ligação dentro da janela — uma tira de papel pintada
        * por cima do cabeçalho, sem foco nenhum. A partir de `top-0` a conta
        * fecha: escondida vai de −44 a 0, com foco vai de 8 a 52.
        *
@@ -162,11 +162,11 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
           />
 
           {/*
-           * O "WiFi" é o principal do cabeçalho: no creme, o `--cor-acao` cheio
-           * do âmbito creme, com texto creme (13,27). Deixou de ser dourado no R-02 (3.2 e
-           * 3.10), e com ele caiu o argumento dos 1,35 de contraste debaixo
-           * da cortina (F3-03, 7.5): não há dourado na página para competir
-           * com o da Folha.
+           * O "WiFi" é o principal do cabeçalho: no creme, o `--cor-acao` é
+           * o bordô mais escuro, cheio, com texto creme (13,27). Deixou de ser dourado
+           * no R-02 (3.2 e 3.10), e a página pública não tem dourado
+           * nenhum, nem nas Folhas, que são papel. Com isso caiu o argumento
+           * dos 1,35 de contraste debaixo da cortina (F3-03, 7.5).
            */}
           <Botao
             variante="principal"

@@ -602,7 +602,8 @@ describe("Abrir no Google Maps (6.2, critério 5)", () => {
     expect(morada.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("tem o aspeto do Botão secundário (contorno, texto creme), nunca dourado, e 44 px de altura mínima", () => {
+  // R-02: no cartão papel o texto e o contorno são bordo, já não creme.
+  it("tem o aspeto do Botão secundário (contorno e texto do âmbito), nunca dourado, e 44 px de altura mínima", () => {
     const { container } = desenhar(pronto(infoCom({ maps_url: MAPS_DE_TESTE })));
     const botao = ligacao(container, T.abrirNoMaps);
 

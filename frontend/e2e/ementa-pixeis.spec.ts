@@ -198,7 +198,9 @@ test.describe("12.9: o dourado nunca dentro do creme", () => {
    * o que isto apanha é o dourado que lá chegou por outro caminho.
    *
    * **Deixa passar:** dourado que só aparece depois de uma interação (nesta
-   * página não há) e dourado na barra, que é onde ele deve estar.
+   * página não há) e dourado fora dos cartões. Desde o R-02 a página pública
+   * não tem dourado nenhum (a barra e o chip ativo são creme e bordo-noite);
+   * fora dos cartões quem o prova é o medidor de dourados do cabeçalho.
    */
   test("nenhum píxel dourado dentro de um cartão", async ({ page }) => {
     test.setTimeout(90_000);
@@ -217,9 +219,9 @@ test.describe("12.9: o dourado nunca dentro do creme", () => {
 
     // R-02: os cartões da carta, e não toda a superfície creme. Com o
     // invólucro creme do `App`, o primeiro `.superficie-creme` passou a ser a
-    // página inteira, com a barra dos chips lá dentro — o dourado que esta
-    // varredura deixa passar. Desde a Tarefa 8 cada produto é um cartão
-    // papel, e é isso que se varre.
+    // página inteira, e varrê-la de uma vez era uma captura de página
+    // inteira. Desde a Tarefa 8 cada produto é um cartão papel, e é isso que
+    // se varre.
     const CARTOES_PAPEL = "#lista-da-ementa .superficie-papel";
     const quantos = await page.locator(CARTOES_PAPEL).count();
     expect(

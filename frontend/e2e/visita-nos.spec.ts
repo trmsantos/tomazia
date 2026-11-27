@@ -36,8 +36,9 @@ import {
  *  1. a secção está **depois** da galeria, medido em píxeis e não pela ordem
  *     no DOM;
  *  2. os alvos de 44 px (Maps, telefone, Instagram, «Tentar outra vez»), a
- *     ordem de `Tab` e o anel de foco dourado em cada um;
- *  3. nenhum dourado na secção fora do anel, e o destaque do dia a ser **peso**
+ *     ordem de `Tab` e o anel de foco em cada um (R-02: bordo-tomazia, no
+ *     cartão papel);
+ *  3. nenhum dourado na secção, e o destaque do dia a ser **peso**
  *     (600 contra 400);
  *  4. sem scroll horizontal a 360 e 390 px, com o texto aumentado, e a mesma
  *     coluna a 1024 px;

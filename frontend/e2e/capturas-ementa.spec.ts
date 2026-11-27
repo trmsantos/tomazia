@@ -27,9 +27,10 @@ import { capturarComAnel, guardar } from "./apoio/capturas";
  * obriga a levar capturas a 390 × 844 para qualquer alteração visual.
  *
  * A `390-ementa-nome-longo` não é um extra: é a única prova do que 6.3
- * descreve em palavras — o preço alinhado pela primeira linha de um nome
- * que vai a duas — e é a coisa desta especificação que menos se consegue
- * garantir sem olhar.
+ * descreve em palavras — o preço ao lado de um nome que vai a duas linhas.
+ * R-02: a etiqueta fica centrada na altura do cartão (`items-center`,
+ * R-02.md 3.5), e já não alinhada pela primeira linha como na F3-02 6.3. É a
+ * coisa desta especificação que menos se consegue garantir sem olhar.
  *
  * A `390-ementa-foco-chip` também não: "foco visível" é critério Q-04 e as
  * capturas normais não mostram anel nenhum. O foco é posto **por teclado**,

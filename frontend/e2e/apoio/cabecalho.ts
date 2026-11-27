@@ -218,22 +218,24 @@ export type MedicaoDeDourados = {
  * via aparece aqui na mesma, e um `bg-acao` que deixe de pintar deixa de
  * aparecer.
  *
- * **Alcançável** decide-se por `elementFromPoint`, que é a pergunta que
- * interessa em 7.5: com a Folha aberta, o botão "WiFi" continua no DOM e
- * pintado, mas está por baixo da cortina, fora do foco e fora do
- * `aria-modal` — não é um dourado concorrente, é um botão que naquele
- * momento não existe para ninguém.
+ * **Desde o R-02 a página pública não tem dourado nenhum.** Está no creme e
+ * no papel: o "WiFi" e o chip ativo são bordo-noite, o foco é bordo-tomazia
+ * e as Folhas são papel (R-02.md 3.2 e 3.10). O medidor continua a contar,
+ * para um dourado que volte à página por outro caminho aparecer aqui, e o
+ * `[]` que ele devolve tem de querer dizer "medi e não havia", nunca "não
+ * consegui ler o token" (regra 10).
  *
- * **O chip ativo não conta, e não é uma exceção de conveniência.** O dourado
- * tem três usos neste projeto e só três — ação principal, **chip ativo** e
- * foco (`frontend/CLAUDE.md`) —, e a regra de 7.5 é sobre o primeiro: *uma*
- * ação principal utilizável de cada vez. O chip ativo não é uma ação a
- * competir com o "WiFi", é a marca de onde a pessoa está, e diz-o com
- * `aria-current` e não só com a cor (F3-02; ver `Chip.tsx`). Contá-lo punha
- * este teste a exigir que a barra de categorias deixasse de marcar a
- * categoria em que se está — que é o contrário do que a F3-02 decidiu e do
- * que a F3-03 diz expressamente que não muda (secção 12, "O que **não**
- * muda").
+ * **Alcançável** decide-se por `elementFromPoint`, que é a pergunta que
+ * interessa em 7.5: um elemento que continua no DOM e pintado, mas por baixo
+ * da cortina de uma Folha, fora do foco e fora do `aria-modal`, não é um
+ * dourado concorrente, é um controlo que naquele momento não existe para
+ * ninguém.
+ *
+ * **O chip ativo não conta, e não é uma exceção de conveniência.** Nos
+ * âmbitos escuros o chip ativo é dourado, e não é uma ação a competir com a
+ * principal: é a marca de onde a pessoa está, e diz-o com `aria-current` e
+ * não só com a cor (F3-02; ver `Chip.tsx`). No creme do R-02 é bordo-noite e
+ * o filtro não tem nada para tirar.
  *
  * O filtro é `aria-current` e não um nome de classe, pela mesma razão que a
  * cor se lê computada: o que se exclui é o que **se anuncia** como posição,
