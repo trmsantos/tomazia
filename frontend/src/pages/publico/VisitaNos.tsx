@@ -1,20 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
 import { Botao } from "../../components/ui/Botao";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
 import type { Info } from "../../lib/api/publico";
 import {
-  esperaAteAProximaMudanca,
-  estadoDoHorario,
-  periodosDaSemana,
-} from "../../lib/horario/estado-do-horario";
-import type { EstadoDoHorario } from "../../lib/horario/estado-do-horario";
-import {
   NOMES_DOS_DIAS,
   textoDaLinhaDoMomento,
   textoDoPeriodo,
 } from "../../lib/horario/nomes-e-textos";
+import { useMomento } from "../../lib/horario/useMomento";
 import { ligacaoDoInstagram, ligacaoDoMaps, ligacaoDoTelefone } from "../../lib/ligacoes/contactos";
 import { TEXTOS } from "./textos-do-visita-nos";
 
@@ -178,67 +173,6 @@ function Falhou({
 // ---------------------------------------------------------------------------
 // O horário
 // ---------------------------------------------------------------------------
-
-/**
- * O estado do momento, a recalcular-se sozinho (5.3), ou `null` se este
- * aparelho não souber que horas são em Lisboa.
- *
- * Um só `setTimeout`, nunca um `setInterval`: ao calcular o momento calcula-se
- * também **quando muda a seguir** (até uma hora, no máximo) e agenda-se aí.
- * Recalcula também ao voltar ao ecrã — um telemóvel bloqueado suspende os
- * temporizadores, e quem o desbloqueia às 02:10 não pode ver «Aberto até às
- * 02:00» — e limpa tudo ao desmontar.
- *
- * **Sem Lisboa não há momento**: nem linha, nem destaque, nem temporizador. Não
- * se adivinha o dia com o relógio do telemóvel.
- */
-function useMomento(horario: NonNullable<Info["horario"]>): EstadoDoHorario | null {
-  const periodos = useMemo(() => periodosDaSemana(horario), [horario]);
-  const [agora, setAgora] = useState(() => new Date());
-
-  useEffect(() => {
-    let temporizador: ReturnType<typeof setTimeout> | undefined;
-
-    function recalcular(): void {
-      clearTimeout(temporizador);
-      temporizador = undefined;
-
-      const instante = new Date();
-      setAgora(instante);
-      try {
-        temporizador = setTimeout(recalcular, esperaAteAProximaMudanca(periodos, instante));
-      } catch {
-        // Sem Lisboa: nada agendado (5.3, 5).
-      }
-    }
-
-    function aoVoltarAoEcra(): void {
-      if (document.visibilityState === "visible") recalcular();
-    }
-
-    try {
-      temporizador = setTimeout(recalcular, esperaAteAProximaMudanca(periodos, new Date()));
-    } catch {
-      // Sem Lisboa: nada agendado (5.3, 5).
-    }
-    document.addEventListener("visibilitychange", aoVoltarAoEcra);
-    window.addEventListener("pageshow", recalcular);
-
-    return () => {
-      clearTimeout(temporizador);
-      document.removeEventListener("visibilitychange", aoVoltarAoEcra);
-      window.removeEventListener("pageshow", recalcular);
-    };
-  }, [periodos]);
-
-  return useMemo(() => {
-    try {
-      return estadoDoHorario(periodos, agora);
-    } catch {
-      return null;
-    }
-  }, [periodos, agora]);
-}
 
 function CartaoDoHorario({ horario }: { horario: NonNullable<Info["horario"]> }): ReactElement {
   const momento = useMomento(horario);
