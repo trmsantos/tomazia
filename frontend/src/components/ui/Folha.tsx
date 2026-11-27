@@ -24,7 +24,7 @@ export type PropriedadesDaFolha = {
   aoFechar: () => void;
   /**
    * O âmbito de cor do painel (R-02, D2). As Folhas públicas assentam no
-   * papel, onde o `principal` é bordo-noite cheio; as da gestão ficam no
+   * papel, onde o `principal` é a cor de ação do papel, cheia; as da gestão ficam no
    * painel até ao R-03.
    */
   superficie?: "painel" | "papel";

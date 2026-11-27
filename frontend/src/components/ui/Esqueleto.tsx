@@ -21,12 +21,13 @@ import type { ReactElement, ReactNode } from "react";
  * As larguras são frações e não passos da escala de espaçamento: a 32 e a 48
  * px uma barra não lê como esqueleto. As alturas são os tokens da letra que
  * vai ocupar o lugar (`--texto-*`), para acompanharem o tamanho de letra do
- * sistema, e o alvo de toque para os chips. A lista é fechada de propósito:
+ * sistema, a da etiqueta do preço (`--altura-etiqueta`) e o alvo de toque
+ * para os chips. A lista é fechada de propósito:
  * uma classe que o Tailwind não gera não dá erro, desaparece, e o
  * `Esqueleto.test.tsx` passa cada uma pelo Tailwind de verdade.
  */
 export type LarguraDoEsqueleto = "1/5" | "1/4" | "1/3" | "1/2" | "3/4" | "full";
-export type AlturaDoEsqueleto = "nota" | "corpo" | "seccao" | "toque";
+export type AlturaDoEsqueleto = "nota" | "corpo" | "seccao" | "etiqueta" | "toque";
 
 /**
  * A foto não leva altura: é a proporção (`aspect-foto`) que lha dá, como à
@@ -55,6 +56,7 @@ const ALTURAS = {
   nota: "h-[var(--texto-nota)]",
   corpo: "h-[var(--texto-corpo)]",
   seccao: "h-[var(--texto-seccao)]",
+  etiqueta: "h-etiqueta",
   toque: "min-h-toque",
 } as const satisfies Record<AlturaDoEsqueleto, string>;
 

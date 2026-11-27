@@ -21,7 +21,8 @@ import { Esqueleto, RegiaoEmCarga } from "./Esqueleto";
 import type { PropriedadesDoEsqueleto } from "./Esqueleto";
 
 const LARGURAS = ["1/5", "1/4", "1/3", "1/2", "3/4", "full"] as const;
-const ALTURAS = ["nota", "corpo", "seccao", "toque"] as const;
+// R-02 / ADR 0024: `etiqueta` é a altura da etiqueta do preço (`LinhaDeProduto`).
+const ALTURAS = ["nota", "corpo", "seccao", "etiqueta", "toque"] as const;
 const FORMAS = ["barra", "bloco", "capsula"] as const;
 
 /** Todas as combinações que o tipo deixa escrever. */

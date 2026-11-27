@@ -313,6 +313,8 @@ export default {
         // que o texto que chega 500 ms depois não empurre a lista para baixo
         // com a pessoa já a lê-la (F3-02, secção 4.5).
         contagem: "var(--altura-contagem)",
+        // A etiqueta do preço, para o esqueleto do cartão de produto (ADR 0024).
+        etiqueta: "var(--altura-etiqueta)",
       },
       translate: {
         manipulo: "var(--manipulo-curso)",

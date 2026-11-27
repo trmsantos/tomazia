@@ -1262,9 +1262,10 @@ describe("o prazo de 10 s, e a ordem dos ramos do `catch`", () => {
     });
 
     expect(pedidos[0]?.sinal?.aborted).toBe(false);
+    // R-02 / ADR 0024: até lá a secção existe, mas como esqueleto sem <h2>.
     expect(
       screen.queryByRole("heading", { name: TEXTOS_DOS_EVENTOS.titulo }),
-      "e até lá a secção continua sem existir: ainda está a carregar (8.1)",
+      "e até lá a secção existe como esqueleto, sem <h2>: ainda está a carregar (ADR 0024)",
     ).toBeNull();
   });
 

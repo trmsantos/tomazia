@@ -219,9 +219,16 @@ describe("a carregar", () => {
       lista?.querySelectorAll(".w-1\\/5").length,
       "cada cartão do esqueleto tem a cápsula do preço",
     ).toBe(6);
-    // R-02 / ADR 0024: o preço é uma cápsula (rounded-cheio), sem pontilhado,
-    // e cada cartão do esqueleto é ele próprio aria-hidden.
-    expect(lista?.querySelectorAll(".w-1\\/5.rounded-cheio").length).toBe(6);
+    // R-02 / ADR 0024: o preço tem a forma da etiqueta real (`LinhaDeProduto`):
+    // `rounded-pequeno`, `flex-none` e a altura da etiqueta, sem pontilhado; e
+    // cada cartão do esqueleto é ele próprio aria-hidden.
+    const precos = [...(lista?.querySelectorAll(".w-1\\/5") ?? [])];
+    expect(precos).toHaveLength(6);
+    for (const preco of precos) {
+      expect(preco).toHaveClass("flex-none");
+      expect(preco.querySelector(".rounded-pequeno.h-etiqueta")).not.toBeNull();
+      expect(preco.querySelector(".rounded-cheio")).toBeNull();
+    }
     expect(lista?.querySelectorAll(".border-dotted, .pontilhado")).toHaveLength(0);
     for (const cartao of lista?.querySelectorAll(".superficie-papel") ?? []) {
       expect(cartao.getAttribute("aria-hidden")).toBe("true");

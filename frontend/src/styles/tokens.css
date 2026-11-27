@@ -291,6 +291,14 @@
    */
   --altura-capsula: calc(var(--texto-nota) * var(--entrelinha-nota) + 2 * var(--espaco-1));
 
+  /*
+   * A altura da etiqueta do preço (`LinhaDeProduto`): uma linha de
+   * `--texto-corpo` com a sua entrelinha e o `py-1` de cima e de baixo
+   * (≈ 33,5 px). Só a usa o esqueleto do cartão de produto (ADR 0024), para a
+   * etiqueta chegar sem o cartão mudar de altura.
+   */
+  --altura-etiqueta: calc(var(--texto-corpo) * var(--entrelinha-corpo) + 2 * var(--espaco-1));
+
   /* A altura da barra de navegação da gestão no telemóvel (F4-01, 5.2): dois
      `--espaco-2` de folga, o ícone de 24 px, `--espaco-1` entre ele e o rótulo,
      o rótulo de 14 px a 21 px de entrelinha e o fio de cima. Um token e não um
