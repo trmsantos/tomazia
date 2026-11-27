@@ -18,9 +18,10 @@ import {
   fingirOInfo,
   folhaDoWifi,
   ligacaoDeSalto,
+  medirDourados,
   medirToken,
+  provaDoMedidor,
   recusarACopia,
-  retangulosDourados,
   tituloDaEmenta,
 } from "./apoio/cabecalho";
 import {
@@ -614,25 +615,33 @@ test.describe("a Folha do WiFi", () => {
    * momento não existe para ninguém (7.5).
    */
   test("um retângulo dourado utilizável de cada vez", async ({ page }) => {
+    // R-02: depois do redesign a página não tem dourado nenhum; o guarda deixa
+    // de ser o WiFi e passa a ser a prova do medidor (regra 10). "Não li" e
+    // "não há" não podem dar o mesmo resultado: o medidor tem de acusar um
+    // dourado plantado e de ter olhado para mais de 20 elementos.
     await abrirAPaginaPublica(page);
+    await provaDoMedidor(page);
 
-    const naPagina = await retangulosDourados(page);
+    const naPagina = await medirDourados(page);
     expect(
-      naPagina.length,
-      "guarda: não encontrei dourado nenhum no ecrã — o botão «WiFi» é o único " +
-        "retângulo dourado cheio da página pública (6.1), por isso zero quer dizer " +
-        "que não medi nada",
-    ).toBeGreaterThan(0);
-    expect(naPagina.filter((um) => um.alcancavel).map((um) => um.descricao)).toHaveLength(1);
+      naPagina.vistos,
+      "guarda: o medidor comparou 20 elementos ou menos — não mediu a página",
+    ).toBeGreaterThan(20);
+    const utilizaveis = naPagina.dourados.filter((um) => um.alcancavel);
+    expect(
+      utilizaveis.length,
+      `dourados utilizáveis: ${utilizaveis.map((um) => um.descricao).join("; ")}`,
+    ).toBeLessThanOrEqual(1);
 
     await abrirAFolha(page);
 
-    const comAFolha = await retangulosDourados(page);
+    const comAFolha = await medirDourados(page);
+    expect(comAFolha.vistos).toBeGreaterThan(20);
+    const comFolha = comAFolha.dourados.filter((um) => um.alcancavel);
     expect(
-      comAFolha.filter((um) => um.alcancavel).map((um) => um.descricao),
-      "com a Folha aberta o dourado utilizável é o «Copiar password», e o «WiFi» está " +
-        "por baixo da cortina (7.5)",
-    ).toHaveLength(1);
+      comFolha.length,
+      `com a Folha aberta há, no máximo, um dourado utilizável (7.5): ${comFolha.map((um) => um.descricao).join("; ")}`,
+    ).toBeLessThanOrEqual(1);
   });
 
   /**

@@ -199,6 +199,15 @@ export type RetanguloDourado = {
   descricao: string;
   /** O ponto central do retângulo pertence-lhe, ou está tapado por outra camada. */
   alcancavel: boolean;
+  /** É uma variante dourada declarada (`data-variante="dourado"`), e não só uma cor que coincide. */
+  dourado: boolean;
+};
+
+/** O que o medidor olhou e o que achou: `vistos` é o que impede um zero de ser um "não li". */
+export type MedicaoDeDourados = {
+  /** Elementos com caixa ≥ 8 × 8 que foram comparados. */
+  vistos: number;
+  dourados: RetanguloDourado[];
 };
 
 /**
@@ -230,7 +239,7 @@ export type RetanguloDourado = {
  * cor se lê computada: o que se exclui é o que **se anuncia** como posição,
  * não o que por acaso se chama chip.
  */
-export function retangulosDourados(pagina: Page): Promise<RetanguloDourado[]> {
+export function medirDourados(pagina: Page): Promise<MedicaoDeDourados> {
   return pagina.evaluate(() => {
     const dourado = getComputedStyle(document.documentElement)
       .getPropertyValue("--cor-dourado-latao")
@@ -246,18 +255,21 @@ export function retangulosDourados(pagina: Page): Promise<RetanguloDourado[]> {
     };
 
     const alvo = paraRgb(dourado);
-    if (alvo === null) return [];
+    // R-02: "não consegui ler" já não devolve `[]`, que se confundia com
+    // "não há dourados" (regra 10).
+    if (alvo === null) throw new Error("não consegui ler --cor-dourado-latao");
 
-    const encontrados: { descricao: string; alcancavel: boolean }[] = [];
+    const encontrados: { descricao: string; alcancavel: boolean; dourado: boolean }[] = [];
+    let vistos = 0;
 
     for (const elemento of document.querySelectorAll("*")) {
       const estilo = getComputedStyle(elemento);
       // As duas cores vêm do mesmo `getComputedStyle`, por isso a forma em
       // que o browser as escreve é a mesma e a comparação é segura.
-      if (estilo.backgroundColor !== alvo) continue;
-
       const caixa = elemento.getBoundingClientRect();
       if (caixa.width < 8 || caixa.height < 8) continue;
+      vistos += 1;
+      if (estilo.backgroundColor !== alvo) continue;
       if (estilo.visibility === "hidden" || estilo.display === "none") continue;
       // A marca de posição da barra de categorias, não uma ação concorrente.
       //
@@ -279,9 +291,50 @@ export function retangulosDourados(pagina: Page): Promise<RetanguloDourado[]> {
       encontrados.push({
         descricao: `${elemento.tagName.toLowerCase()} «${nome}» ${Math.round(caixa.width)}×${Math.round(caixa.height)}`,
         alcancavel,
+        dourado: elemento.matches('[data-variante="dourado"]'),
       });
     }
 
-    return encontrados;
+    return { vistos, dourados: encontrados };
   });
+}
+
+/**
+ * Prova do medidor: planta um dourado e exige que ele o apanhe.
+ *
+ * Sem isto, uma página sem dourados e um medidor cego dão o mesmo
+ * `dourados: []` (regra 10). O `<div>` de 20 × 20 pinta-se por CSSOM
+ * (`style.background = ...`): a CSP só bloqueia o atributo `style` escrito
+ * no HTML, não as propriedades. Fica no canto, por cima de tudo, para ser
+ * alcançável; retira-se sempre, mesmo que a medição falhe.
+ */
+export async function provaDoMedidor(pagina: Page): Promise<void> {
+  const antes = await medirDourados(pagina);
+  await pagina.evaluate(() => {
+    const prova = document.createElement("div");
+    prova.id = "prova-do-medidor";
+    prova.style.position = "fixed";
+    prova.style.top = "0";
+    prova.style.left = "0";
+    prova.style.width = "20px";
+    prova.style.height = "20px";
+    prova.style.zIndex = "2147483647";
+    prova.style.background = "var(--cor-dourado-latao)";
+    document.body.append(prova);
+  });
+  try {
+    const depois = await medirDourados(pagina);
+    const alcancaveis = (m: MedicaoDeDourados): number =>
+      m.dourados.filter((um) => um.alcancavel).length;
+    if (alcancaveis(depois) !== alcancaveis(antes) + 1) {
+      throw new Error(
+        `o medidor não apanhou o dourado plantado: ${alcancaveis(antes)} alcançáveis antes, ` +
+          `${alcancaveis(depois)} depois (esperava +1)`,
+      );
+    }
+  } finally {
+    await pagina.evaluate(() => {
+      document.getElementById("prova-do-medidor")?.remove();
+    });
+  }
 }
