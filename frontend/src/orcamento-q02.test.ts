@@ -123,8 +123,13 @@ const TEMPO_DO_BUILD = 240_000;
  * ficheiro: **85 420 bytes** (o `size-limit` dá 85,23 kB; era 82,33 kB em
  * `main`). 86 000 deixa cerca de 580 bytes de folga sobre a medida, o sinal de
  * revisão do costume; o critério Q-02 a sério são os 100 kB do `size-limit`.
+ *
+ * **88 000 bytes (R-02).** R-02: o redesign B acrescenta cartões e o bloco da
+ * data; o sinal sobe 2 000 bytes, decisão do controlador em 2026-11-27, o Tomás
+ * pode corrigir; o Q-02 continua nos 100 kB. Medido com a mesma conta deste
+ * ficheiro: 85 970 bytes antes da Tarefa 9 do R-02 e 86 140 depois dela.
  */
-const TECTO_DO_PACOTE_PUBLICO = 86_000;
+const TECTO_DO_PACOTE_PUBLICO = 88_000;
 
 /**
  * Uma frase que só existe no ecrã da ementa.
