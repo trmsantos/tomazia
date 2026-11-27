@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { NOME_ACESSIVEL_DO_LOGOTIPO } from "../src/testes/marca";
+import { NOME_DO_BAR } from "../src/testes/marca";
 import {
   TEXTOS_DO_WIFI,
   abrirAPaginaPublica,
@@ -77,11 +77,11 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
     await expect(page.locator("h1")).toHaveCount(1);
     const titulo = page.getByRole("heading", {
       level: 1,
-      name: NOME_ACESSIVEL_DO_LOGOTIPO,
+      name: NOME_DO_BAR,
       exact: true,
     });
     await expect(titulo).toHaveCount(1);
-    await expect(titulo).toHaveText(NOME_ACESSIVEL_DO_LOGOTIPO);
+    await expect(titulo).toHaveText(NOME_DO_BAR);
     await expect(page.locator(".superficie-destaque h1")).toHaveCount(1);
     await expect(page.locator("header h1")).toHaveCount(0);
   });

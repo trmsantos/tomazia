@@ -674,20 +674,18 @@ test.describe("a Folha do WiFi", () => {
   });
 
   /**
-   * **Prova:** que há no máximo **um** retângulo dourado utilizável — na
+   * **Prova:** que não há **nenhum** retângulo dourado utilizável — na
    * página, com a Folha do WiFi aberta e com a Folha de enviar foto aberta —
    * contando píxeis pintados, não classes.
    *
    * A palavra que carrega a regra é *utilizável*: um dourado por baixo da
    * cortina da Folha está fora do alcance do foco e não conta (7.5).
    *
-   * R-02, D2: as duas Folhas públicas passaram ao papel, onde o único papel
-   * que resolve para dourado é `--cor-acao-dourada`. Por isso, além de contar,
-   * exige que **todo** o dourado alcançável seja `[data-variante="dourado"]`:
-   * um `principal` pintado de dourado (a Folha ainda no painel) falha aqui
-   * mesmo sendo um só. Na página pública de hoje o número esperado é 0.
+   * R-02, D2: as duas Folhas públicas passaram ao papel e a página pública
+   * não tem botão dourado nenhum. Era "no máximo um, e só da variante
+   * dourada"; com zero, as duas condições ficam contidas nesta (vaga final).
    */
-  test("R-02, D2: um só dourado utilizável, e só da variante dourada", async ({ page }) => {
+  test("R-02, D2: nenhum dourado utilizável", async ({ page }) => {
     // R-02, D2: a galeria fingida, para o «Enviar uma foto» existir.
     await fingirAGaleria(page);
     await abrirAPaginaPublica(page);
@@ -704,15 +702,8 @@ test.describe("a Folha do WiFi", () => {
       ).toBeGreaterThan(20);
       const utilizaveis = medicao.dourados.filter((um) => um.alcancavel);
       const descritos = utilizaveis.map((um) => um.descricao).join("; ");
-      expect(
-        utilizaveis.length,
-        `[${ecra}] dourados utilizáveis: ${descritos}`,
-      ).toBeLessThanOrEqual(1);
-      expect(
-        utilizaveis.filter((um) => !um.dourado).map((um) => um.descricao),
-        `[${ecra}] dourado pintado fora de \`[data-variante="dourado"]\` (D2)`,
-      ).toEqual([]);
-      // R-02: a página pública não tem nenhum botão dourado.
+      // R-02: a página pública não tem nenhum dourado, nem nas Folhas. Zero
+      // diz tudo o que o "no máximo um" e o "só da variante dourada" diziam.
       expect(utilizaveis, `[${ecra}] dourados utilizáveis: ${descritos}`).toHaveLength(0);
     }
 

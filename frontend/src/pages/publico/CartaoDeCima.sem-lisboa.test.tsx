@@ -36,6 +36,7 @@ vi.hoisted(() => {
 });
 
 import { CartaoDeCima } from "./CartaoDeCima";
+import { NOME_DO_BAR } from "../../testes/marca";
 import { horarioPadrao, infoCom } from "../../testes/visita-nos";
 
 /** Quinta 18:00 em Lisboa (julho: UTC+1): com Lisboa, a cápsula dizia «Aberto». */
@@ -62,7 +63,7 @@ describe("o cartão de cima sem Lisboa", () => {
       <CartaoDeCima info={{ estado: "pronto", info: infoCom({ horario: horarioPadrao() }) }} />,
     );
 
-    expect(screen.getByRole("heading", { level: 1, name: "Bar da Tomazia" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: NOME_DO_BAR })).toBeInTheDocument();
     const lugar = container.querySelector<HTMLElement>(".min-h-capsula");
     expect(lugar, "o lugar da cápsula tem de existir sempre (3.3)").not.toBeNull();
     expect(lugar?.children, "nunca «Fechado» por omissão (F3-06a, regra 10)").toHaveLength(0);

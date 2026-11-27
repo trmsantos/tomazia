@@ -21,9 +21,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EstadoDoInfo } from "./Cabecalho";
 import { CartaoDeCima } from "./CartaoDeCima";
+import { NOME_DO_BAR as NOME } from "../../testes/marca";
 import { LINHAS_DO_MOMENTO, horarioPadrao, infoCom, infoVazia } from "../../testes/visita-nos";
 
-const NOME = "Bar da Tomazia";
 const FRASE = "Estarreja · café e bar";
 
 /** Quinta 18:00 e quinta 03:00 em Lisboa (julho: UTC+1). */
