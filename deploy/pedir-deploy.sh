@@ -115,6 +115,32 @@ trap "rm -f '${corpo_tmp}'" EXIT
 # `curl`, nunca para um ficheiro em disco, e nunca aparece no argv do
 # processo `curl` (visível, de outra forma, a qualquer coisa que consiga
 # listar processos nesta máquina enquanto o pedido está em curso).
+#
+# --- Diagnóstico quando a resposta não presta ---
+#
+# Se o HTTP não é 2xx, ou o corpo não é JSON, `mostrar_resposta` escreve em
+# stderr o código HTTP, o Content-Type e os primeiros 400 bytes do corpo,
+# numa única linha começada por `corpo>`. Sem isto, um "não é JSON válido"
+# não diz se veio HTML de login, de um proxy, de um erro 5xx ou outra coisa.
+# O corpo é a resposta do servidor: nunca contém cabeçalhos do pedido (o
+# curl só escreve o corpo em `-o`, e o Authorization entra por stdin). Por
+# defesa, qualquer ocorrência literal do token é redigida ANTES de cortar
+# aos 400 bytes (para um token não ficar partido ao meio no limite), e só
+# sai texto imprimível: bytes de controlo e binário são descartados.
+mostrar_resposta() {
+  local etiqueta="$1" codigo="$2" tipo="$3"
+  local excerto
+  tipo=$(printf '%s' "$tipo" | LC_ALL=C tr -cd '[:print:]')
+  tipo="${tipo//"$TOMAZIA_CPANEL_TOKEN"/[REDIGIDO]}"
+  # LC_ALL=C: `[:print:]` por bytes, sem depender do locale do runner.
+  # Lê no máximo 64 KiB (o resto nunca é lido) e só depois redige e corta.
+  excerto=$(head -c 65536 "$corpo_tmp" | LC_ALL=C tr '\n\r\t' '   ' | LC_ALL=C tr -cd '[:print:]')
+  excerto="${excerto//"$TOMAZIA_CPANEL_TOKEN"/[REDIGIDO]}"
+  excerto="${excerto:0:400}"
+  echo "pedir-deploy.sh: resposta em ${etiqueta}: HTTP ${codigo}, Content-Type: ${tipo:-desconhecido}." >&2
+  echo "pedir-deploy.sh: corpo> ${excerto}" >&2
+}
+
 chamar_uapi() {
   local etiqueta="$1" url="$2" texto_recusa="$3"
   shift 3
@@ -124,10 +150,10 @@ chamar_uapi() {
     parametros+=(--data-urlencode "$p")
   done
 
-  local codigo_http estado_curl
+  local saida_w codigo_http tipo_conteudo estado_curl
   : >"$corpo_tmp"
   set +e
-  codigo_http=$(
+  saida_w=$(
     printf 'header = "Authorization: cpanel %s:%s"\n' \
       "$TOMAZIA_CPANEL_USER" "$TOMAZIA_CPANEL_TOKEN" \
       | curl -sS \
@@ -136,12 +162,18 @@ chamar_uapi() {
         --proto "=${protocolo_permitido}" \
         --config - \
         -o "$corpo_tmp" \
-        -w '%{http_code}' \
+        -w '%{http_code}\n%{content_type}' \
         "${parametros[@]}" \
         "$url"
   )
   estado_curl=$?
   set -e
+  # `-w` escreve "<código>\n<content-type>"; o tipo pode vir vazio.
+  codigo_http="${saida_w%%$'\n'*}"
+  tipo_conteudo=""
+  case "$saida_w" in
+    *$'\n'*) tipo_conteudo="${saida_w#*$'\n'}" ;;
+  esac
 
   if [ "$estado_curl" -ne 0 ]; then
     echo "pedir-deploy.sh: erro de rede ao contactar a UAPI do cPanel em ${etiqueta} (curl saiu com o código ${estado_curl})." >&2
@@ -152,6 +184,7 @@ chamar_uapi() {
     2??) ;;
     *)
       echo "pedir-deploy.sh: a UAPI do cPanel respondeu com o código HTTP ${codigo_http} em ${etiqueta}." >&2
+      mostrar_resposta "$etiqueta" "$codigo_http" "$tipo_conteudo"
       exit 1
       ;;
   esac
@@ -168,6 +201,7 @@ chamar_uapi() {
 
   if [ "$estado_jq" -ne 0 ]; then
     echo "pedir-deploy.sh: a resposta da UAPI em ${etiqueta} não é JSON válido." >&2
+    mostrar_resposta "$etiqueta" "$codigo_http" "$tipo_conteudo"
     exit 1
   fi
 
