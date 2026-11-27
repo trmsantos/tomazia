@@ -209,21 +209,41 @@ function exigirCartazRecusado(vistas: RespostaDeMedia[]): void {
   ).toEqual([]);
 }
 
-/** As três linhas do `<h3>` de um cartão, com o tamanho e a família de cada. */
+type LinhaLida = { texto: string; tamanho: number; familia: string };
+
+/**
+ * As peças do `<h3>` de um cartão, com o tamanho e a família de cada.
+ *
+ * R-02 (`docs/ecras/R-02.md` 3.6): o `<h3>` tem o bloco da data (`aria-hidden`,
+ * com o dia e o mês) e a coluna do texto (o nome e a linha `grande · pequena`).
+ * Devolve `null` quando falta alguma peça, e quem chama diz qual guarda caiu.
+ */
 function lerOCabecalhoDoCartao(
   cartao: Locator,
-): Promise<{ texto: string; tamanho: number; familia: string }[] | null> {
+): Promise<{ dia: LinhaLida; mes: LinhaLida; nome: LinhaLida; data: LinhaLida } | null> {
   return cartao.evaluate((elemento) => {
     const titulo = elemento.querySelector("h3");
-    if (titulo === null) return null;
-    return [...titulo.children].map((linha) => {
-      const estilo = getComputedStyle(linha);
+    const bloco = titulo?.children[0];
+    const coluna = titulo?.children[1];
+    const pecas = [
+      bloco?.children[0],
+      bloco?.children[1],
+      coluna?.children[0],
+      coluna?.children[1],
+    ];
+    if (bloco?.getAttribute("aria-hidden") !== "true") return null;
+    const lidas = pecas.map((peca) => {
+      if (peca === undefined) return null;
+      const estilo = getComputedStyle(peca);
       return {
-        texto: (linha.textContent ?? "").trim(),
+        texto: (peca.textContent ?? "").trim(),
         tamanho: Number.parseFloat(estilo.fontSize),
         familia: estilo.fontFamily,
       };
     });
+    const [dia, mes, nome, data] = lidas;
+    if (!dia || !mes || !nome || !data) return null;
+    return { dia, mes, nome, data };
   });
 }
 
@@ -797,11 +817,12 @@ test.describe("1024 px (10)", () => {
         `${String(coluna)} px`,
     ).toBeLessThanOrEqual(PIXEL);
 
-    // E a caixa do cartaz passa a 574 × 383 (10): 640 menos os dois `px-4` da
-    // lista, os dois `p-4` do cartão e o fio de 1 px de cada lado.
+    // E a caixa do cartaz passa a 576 × 384 (10): 640 menos os dois `px-4` da
+    // lista e os dois `p-4` do cartão. R-02: o cartão papel (`Cartao`) só tem a
+    // aresta de baixo, por isso já não há o fio de 1 px de cada lado (era 574).
     const cartaz = await caixaDe(caixasDoCartaz(page).first(), "a caixa do cartaz a 1024 px");
-    expect(Math.round(cartaz.width), "a 1024 px o interior do cartão são 574 (10)").toBe(574);
-    expect(Math.round(cartaz.height), "574 a 3:2 são 383 (10)").toBe(383);
+    expect(Math.round(cartaz.width), "a 1024 px o interior do cartão são 576 (10)").toBe(576);
+    expect(Math.round(cartaz.height), "576 a 3:2 são 384 (10)").toBe(384);
   });
 });
 
@@ -926,13 +947,18 @@ test.describe("as cinco formas da data, desenhadas (5.2)", () => {
     const quantos = await cartoesDeEvento(page).count();
     expect(quantos, "guarda: sem cartões não há datas para comparar").toBe(3);
 
+    // R-02: a data grande é o início da linha `grande · pequena` da coluna do
+    // texto, e já não o primeiro filho do `<h3>` (que é o bloco da data).
     const grandes: string[] = [];
     for (let indice = 0; indice < quantos; indice += 1) {
-      const linhas = await lerOCabecalhoDoCartao(cartoesDeEvento(page).nth(indice));
-      expect(linhas, `guarda: o cartão ${String(indice)} não tem <h3> nenhum (4.3)`).not.toBeNull();
-      const primeira = linhas?.[0];
-      expect(primeira, `guarda: o <h3> do cartão ${String(indice)} está vazio`).toBeDefined();
-      grandes.push(primeira?.texto ?? "");
+      const pecas = await lerOCabecalhoDoCartao(cartoesDeEvento(page).nth(indice));
+      expect(
+        pecas,
+        `guarda: o <h3> do cartão ${String(indice)} não tem o bloco e a coluna (3.6)`,
+      ).not.toBeNull();
+      const grande = pecas?.data.texto.split(" · ")[0];
+      expect(grande, `guarda: a linha da data do cartão ${String(indice)} está vazia`).toBeTruthy();
+      grandes.push(grande ?? "");
     }
 
     expect(
@@ -943,78 +969,73 @@ test.describe("as cinco formas da data, desenhadas (5.2)", () => {
   });
 
   /**
-   * **Prova:** a escada tipográfica de 4.2, no browser e em píxeis.
+   * **Prova:** a escada tipográfica do cartão, no browser e em píxeis.
    *
-   * A data é a coisa maior do cartão, maior do que o nome do evento — é o
-   * que responde à única pergunta que se faz a uma lista de eventos num bar
-   * (1, ponto 2). E o nome **não** é Bricolage: dois títulos na mesma letra
-   * a 13 px de distância competem um com o outro (4.2). R-01 / ADR 0023: a
-   * Playfair saiu, e a letra dos títulos passou a ser a Bricolage Grotesque.
+   * R-02 (`docs/ecras/R-02.md` 3.6): a coisa grande do cartão passa a ser o
+   * dia, no bloco da data, em Bricolage (`font-preco text-seccao`); o nome é
+   * texto em DM Sans, maior do que a linha `grande · pequena`. O nome **não**
+   * é Bricolage: dois títulos na mesma letra lado a lado competem (4.2).
    *
-   * As três linhas vivem dentro do mesmo `<h3>` (4.3), e isso também se
-   * afirma aqui: com o `<h3>` a conter só o nome, quem salta de cabeçalho
-   * em cabeçalho ouvia "Noite de samba" e não ouvia a data.
+   * E o nome acessível do `<h3>` é "nome, data, hora", sem o bloco nem o
+   * separador, que são `aria-hidden`: quem salta de cabeçalho em cabeçalho
+   * ouve o nome primeiro, como na maqueta, e a data por extenso a seguir.
    *
-   * **O que deixa passar:** os números exactos da tabela de 4.2 (34, 14 e
-   * 21 px) e os contrastes. Os primeiros são a escala do Tailwind e têm o
-   * seu teste; os segundos medem-se nas capturas de 12.4.
+   * **O que deixa passar:** os números exactos da escala (21, 16 e 14 px),
+   * que têm o seu teste, e os contrastes, que se medem nas capturas.
    */
-  test("dentro do `<h3>`: a data é maior do que o nome, e o nome não é Bricolage", async ({
+  test("o dia do bloco é Bricolage, o nome é DM Sans, e o `<h3>` diz nome, data e hora", async ({
     page,
   }) => {
     await abrirComFixtura(page, TRES_EVENTOS);
 
-    const linhas = await lerOCabecalhoDoCartao(cartoesDeEvento(page).first());
-    expect(linhas, "guarda: não encontrei o <h3> do primeiro cartão").not.toBeNull();
+    const primeiro = cartoesDeEvento(page).first();
+    const pecas = await lerOCabecalhoDoCartao(primeiro);
     expect(
-      linhas?.length,
-      "o cabeçalho do cartão tem três linhas: a data, o dia e a hora, e o nome (4.3)",
-    ).toBe(3);
+      pecas,
+      "guarda: o <h3> do primeiro cartão não tem o bloco e a coluna (3.6)",
+    ).not.toBeNull();
+    if (pecas === null) return;
+    const { dia, mes, nome, data } = pecas;
 
-    const data = linhas?.[0];
-    const hora = linhas?.[1];
-    const nome = linhas?.[2];
-    expect(data, "guarda: a linha da data").toBeDefined();
-    expect(hora, "guarda: a linha da hora").toBeDefined();
-    expect(nome, "guarda: a linha do nome").toBeDefined();
-    if (data === undefined || hora === undefined || nome === undefined) return;
+    const quinta = comMaiuscula(DIAS_ESPERADOS[4]);
+    expect(dia.texto, "o samba é a 5 de novembro, sem zero à esquerda").toBe("5");
+    expect(mes.texto).toBe("nov");
+    expect(nome.texto).toBe(SAMBA_A_TRES_DIAS.titulo);
+    expect(data.texto).toBe(`${quinta} · ${aPartirDas("22:00")}`);
 
-    expect(nome.texto, "a terceira linha do cabeçalho é o nome do evento").toBe(
-      SAMBA_A_TRES_DIAS.titulo,
+    await expect(primeiro.getByRole("heading", { level: 3 })).toHaveAccessibleName(
+      `${SAMBA_A_TRES_DIAS.titulo} ${quinta} ${aPartirDas("22:00")}`,
     );
 
     expect(
-      data.tamanho,
-      `a data mediu ${String(data.tamanho)} px e o nome ${String(nome.tamanho)} px: a data ` +
-        "tem de ser a coisa maior do cartão (4.2)",
-    ).toBeGreaterThan(nome.tamanho);
-    expect(
-      nome.tamanho,
-      "o nome do evento é maior do que a linha do dia e da hora (4.2)",
-    ).toBeGreaterThan(hora.tamanho);
-
-    // R-01 / ADR 0023: a letra dos títulos passou da Playfair para a
-    // Bricolage Grotesque. A data é título (`font-titulo`); o nome é texto.
-    expect(
-      data.familia,
-      `a data saiu em «${data.familia}»: é a letra dos títulos, como o \`<h2>\` da ` +
-        "secção, e tem de ser a Bricolage Grotesque",
+      dia.familia,
+      `o dia do bloco saiu em «${dia.familia}»: é número de destaque e tem de ser a Bricolage Grotesque`,
     ).toMatch(/bricolage/i);
-    expect(
-      nome.familia,
-      `a data e o nome saíram os dois em «${nome.familia}»: duas Bricolages no mesmo ` +
-        "cartão competem (4.2)",
-    ).not.toMatch(/bricolage/i);
     expect(
       nome.familia,
       `o nome saiu em «${nome.familia}»: é texto e tem de ser a DM Sans, não uma letra de sistema`,
     ).toMatch(/DM Sans/i);
+    expect(nome.familia, "duas Bricolages no mesmo cabeçalho competem (4.2)").not.toMatch(
+      /bricolage/i,
+    );
+
+    expect(
+      dia.tamanho,
+      `o dia mediu ${String(dia.tamanho)} px e o nome ${String(nome.tamanho)} px: o dia é a ` +
+        "coisa maior do cartão",
+    ).toBeGreaterThan(nome.tamanho);
+    expect(nome.tamanho, "o nome é maior do que a linha da data e da hora").toBeGreaterThan(
+      data.tamanho,
+    );
   });
 });
 
 test.describe("o cartaz: o que se serve e o que se lê (6.2, 6.4)", () => {
   /**
-   * **Prova:** a caixa de 324 × 216, a imagem a preenchê-la, e o `alt`.
+   * **Prova:** a caixa de 326 × 217, a imagem a preenchê-la, e o `alt`.
+   *
+   * R-02: era 324 × 216. O cartão papel (`Cartao`) só tem a aresta de baixo,
+   * e os dois fios laterais de 1 px do painel antigo voltaram ao interior.
    *
    * O `alt` é o **título do evento** e não "Cartaz de …": "cartaz" nomeia o
    * objeto em vez de nomear a coisa, e quem o ouve fica a saber que há uma
@@ -1033,7 +1054,7 @@ test.describe("o cartaz: o que se serve e o que se lê (6.2, 6.4)", () => {
    * isso o corte é de margem e pouco mais; quanto exactamente, mede-se numa
    * captura com um cartaz do bar à frente, e não aqui.
    */
-  test("o `alt` é o título do evento, e a caixa mede 324 × 216 a 390 px", async ({ page }) => {
+  test("o `alt` é o título do evento, e a caixa mede 326 × 217 a 390 px", async ({ page }) => {
     const servidas = observarOMedia(page);
     await abrirComFixtura(page, UM_EVENTO);
 
@@ -1053,16 +1074,17 @@ test.describe("o cartaz: o que se serve e o que se lê (6.2, 6.4)", () => {
     ).toHaveAttribute("loading", "lazy");
 
     const caixa = await caixaDe(caixasDoCartaz(page).first(), "a caixa do cartaz");
-    expect(Math.round(caixa.width), "a 390 px o interior do cartão são 324 (10)").toBe(324);
-    expect(Math.round(caixa.height), "324 px a 3:2 são 216 (6.2)").toBe(216);
+    // R-02: 390 menos os dois `px-4` da lista e os dois `p-4` do cartão papel.
+    expect(Math.round(caixa.width), "a 390 px o interior do cartão são 326 (10)").toBe(326);
+    expect(Math.round(caixa.height), "326 px a 3:2 são 217 (6.2)").toBe(217);
 
     /*
      * **A imagem mede dois píxeis menos do que a caixa, em cada eixo** — e
      * isso é a medida certa, não uma folga.
      *
-     * Os 324 × 216 são a **caixa**, que é o que a `aspect-ratio` mede
+     * Os 326 × 217 são a **caixa**, que é o que a `aspect-ratio` mede
      * (`border-box`). A caixa tem o fio de 1 px de cada lado, por isso o
-     * `<img>` lá dentro fica em 322 × 214 e a proporção dele é 1,5047 e não
+     * `<img>` lá dentro fica em 324 × 215 e a proporção dele não é exatamente
      * 1,5. Escrito com a subtração à vista para a próxima correção não ser
      * outra vez de dois píxeis: quem mudar a espessura do fio vê aqui o
      * número que tem de mudar.

@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 
 import { Botao } from "../../components/ui/Botao";
+import { Cartao } from "../../components/ui/Cartao";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
 import { ErroDaApi } from "../../lib/api/cliente";
 import { obterEventos } from "../../lib/api/publico";
 import type { Eventos as RespostaDosEventos } from "../../lib/api/publico";
-import { formatarDataDoEvento } from "../../lib/formato/data-do-evento";
+import { diaEMesDoEvento, formatarDataDoEvento } from "../../lib/formato/data-do-evento";
 import type { DataDoEvento } from "../../lib/formato/data-do-evento";
 
 /**
@@ -84,8 +85,15 @@ type EstadoDosEventos =
   | { estado: "pronto"; eventos: EventoPublico[] }
   | { estado: "falhou"; semResposta: boolean };
 
-/** Um cartão já com a data escrita, pronto a desenhar. */
-type CartaoDeEvento = { evento: EventoPublico; data: DataDoEvento };
+/**
+ * Um cartão já com a data escrita, pronto a desenhar. O `bloco` é o dia e o
+ * mês curto do bloco da data (R-02, `docs/ecras/R-02.md` 3.6).
+ */
+type CartaoDeEvento = {
+  evento: EventoPublico;
+  data: DataDoEvento;
+  bloco: { dia: string; mes: string };
+};
 
 /**
  * O nome do erro, lido sem acreditar na forma dele.
@@ -116,6 +124,9 @@ function prepararCartoes(eventos: EventoPublico[], agora: Date): CartaoDeEvento[
     return eventos.map((evento) => ({
       evento,
       data: formatarDataDoEvento(evento.inicio, agora),
+      // Dentro do mesmo `try`: o bloco também se lê em Lisboa e também lança
+      // sem ela, e tem de cair no mesmo estado de erro (R-02).
+      bloco: diaEMesDoEvento(evento.inicio),
     }));
   } catch {
     return null;
@@ -123,7 +134,7 @@ function prepararCartoes(eventos: EventoPublico[], agora: Date): CartaoDeEvento[
 }
 
 /** Um cartão, e nada nele recebe `Tab` (2.2). */
-function CartaoDoEvento({ evento, data }: CartaoDeEvento): ReactElement {
+function CartaoDoEvento({ evento, data, bloco }: CartaoDeEvento): ReactElement {
   /*
    * O cartaz desaparece do cartão quando a imagem não chega (6.3). Um 404 em
    * `/media/` é um caso normal e não uma avaria: a F2-08 importou nomes de
@@ -134,7 +145,7 @@ function CartaoDoEvento({ evento, data }: CartaoDeEvento): ReactElement {
   const comCartaz = evento.imagem !== null && evento.imagem !== "" && !cartazFalhou;
 
   return (
-    <li className="superficie-painel rounded-cartao border border-fio-interno p-4">
+    <Cartao como="li">
       {/*
        * **Um só cabeçalho por cartão, com a data lá dentro** (4.3). Quem usa
        * leitor de ecrã salta de cabeçalho em cabeçalho: com o `<h3>` a conter
@@ -146,18 +157,35 @@ function CartaoDoEvento({ evento, data }: CartaoDeEvento): ReactElement {
        * quem não vê a imagem.
        */}
       {/*
-       * Os espaços entre as três linhas são **texto, e de propósito**. O nome
-       * acessível de um cabeçalho junta-se a partir dos filhos, e quem lá põe
-       * os separadores é o `display: block` de cada `<span>` — ou seja, a
-       * folha de estilo. Sem eles escritos, uma folha que não chegue (e o
-       * jsdom é precisamente isso) dá "HojeA partir das 22:00Noite de samba",
-       * que é o cartão inteiro colado numa palavra só para quem o ouve. Um
-       * nome acessível não pode depender do CSS ter carregado.
+       * R-02 (`docs/ecras/R-02.md` 3.6): o bloco da data à esquerda e a
+       * coluna do texto à direita, e **dentro do `<h3>` só há `<span>`** — um
+       * `<div>` num título é HTML inválido. O bloco é `aria-hidden`: quem
+       * ouve tem a data por extenso na linha `grande · pequena`, e o nome
+       * acessível fica "nome, data, hora", como na maqueta.
+       *
+       * Os espaços entre o nome e a linha da data, e à volta do separador,
+       * são **texto, e de propósito**. O nome acessível de um cabeçalho
+       * junta-se a partir dos filhos, e sem eles escritos uma folha de estilo
+       * que não chegue (e o jsdom é precisamente isso) dá "Noite de
+       * sambaQuinta-feira" colado numa palavra só. O separador ` · ` é
+       * `aria-hidden`; o espaço antes dele fica fora, para "Quinta-feira" e
+       * "A partir das" não se colarem.
        */}
-      <h3>
-        <span className="block font-titulo text-destaque text-texto">{data.grande}</span>{" "}
-        <span className="mt-1 block text-nota text-texto-suave">{data.pequena}</span>{" "}
-        <span className="mt-2 block text-seccao font-forte text-texto">{evento.titulo}</span>
+      <h3 className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="superficie-destaque flex min-h-toque min-w-toque shrink-0 flex-col items-center justify-center rounded-botao px-3 py-2"
+        >
+          <span className="font-preco text-seccao">{bloco.dia}</span>
+          <span className="text-nota font-medio">{bloco.mes}</span>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-corpo font-forte text-texto">{evento.titulo}</span>{" "}
+          <span className="mt-1 block text-nota text-texto-suave">
+            {data.grande} <span aria-hidden="true">· </span>
+            {data.pequena}
+          </span>
+        </span>
       </h3>
 
       {/*
@@ -169,7 +197,7 @@ function CartaoDoEvento({ evento, data }: CartaoDeEvento): ReactElement {
        * de altura, e o cartão curto deixava de ser curto.
        */}
       {evento.descricao !== null && evento.descricao !== "" && (
-        <p className="mt-2 whitespace-pre-line text-corpo text-texto-suave">{evento.descricao}</p>
+        <p className="mt-2 whitespace-pre-line text-corpo text-texto">{evento.descricao}</p>
       )}
 
       {/*
@@ -201,7 +229,7 @@ function CartaoDoEvento({ evento, data }: CartaoDeEvento): ReactElement {
           />
         </div>
       )}
-    </li>
+    </Cartao>
   );
 }
 
@@ -397,7 +425,12 @@ export function Eventos(): ReactElement | null {
               que é a informação que o olho recebe de graça (3). */}
           <ul className="mx-auto flex max-w-coluna flex-col gap-4 px-4">
             {(cartoes ?? []).map((cartao) => (
-              <CartaoDoEvento key={cartao.evento.id} evento={cartao.evento} data={cartao.data} />
+              <CartaoDoEvento
+                key={cartao.evento.id}
+                evento={cartao.evento}
+                data={cartao.data}
+                bloco={cartao.bloco}
+              />
             ))}
           </ul>
 

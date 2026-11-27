@@ -41,7 +41,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ErroDaApi } from "../../lib/api/cliente";
 import type { OpcoesDePedido } from "../../lib/api/cliente";
-import { formatarDataDoEvento } from "../../lib/formato/data-do-evento";
+import { diaEMesDoEvento, formatarDataDoEvento } from "../../lib/formato/data-do-evento";
 import { obterEventos } from "../../lib/api/publico";
 import type { Eventos as RespostaDosEventos } from "../../lib/api/publico";
 import {
@@ -80,11 +80,17 @@ vi.mock("../../lib/api/publico", () => ({ obterEventos: vi.fn() }));
  */
 vi.mock("../../lib/formato/data-do-evento", async (importarOriginal) => {
   const original = await importarOriginal<typeof import("../../lib/formato/data-do-evento")>();
-  return { ...original, formatarDataDoEvento: vi.fn(original.formatarDataDoEvento) };
+  return {
+    ...original,
+    formatarDataDoEvento: vi.fn(original.formatarDataDoEvento),
+    // R-02: o bloco da data tem a sua função, e também tem de poder lançar.
+    diaEMesDoEvento: vi.fn(original.diaEMesDoEvento),
+  };
 });
 
 const pedir = vi.mocked(obterEventos);
 const formatar = vi.mocked(formatarDataDoEvento);
+const diaEMes = vi.mocked(diaEMesDoEvento);
 
 /** O nome do motivo de um `abort`, ou o motivo em texto quando não tem nome. */
 function nomeDaRazao(razao: unknown): string {
@@ -227,10 +233,16 @@ function paragensDeTab(dentro: HTMLElement): Element[] {
   ].filter((elemento) => elemento.getAttribute("tabindex") !== "-1");
 }
 
-/** O nome acessível que o `<h3>` de um evento tem de ter, por 4.3. */
+/**
+ * O nome acessível que o `<h3>` de um evento tem de ter, por 4.3.
+ *
+ * R-02 (docs/ecras/R-02.md 3.6): a ordem passa a ser nome, data, hora, como
+ * na maqueta. O bloco da data é `aria-hidden` e o separador ` · ` também, por
+ * isso nenhum dos dois entra aqui.
+ */
 function cabecalhoEsperado(evento: EventoPublico, agora: Date = AGORA): string {
   const data = formatarDataDoEvento(evento.inicio, agora);
-  return `${data.grande} ${data.pequena} ${evento.titulo}`;
+  return `${evento.titulo} ${data.grande} ${data.pequena}`;
 }
 
 beforeEach(() => {
@@ -458,7 +470,8 @@ describe("o corte nos três, e a linha dos excedentes (7.1, 7.2)", () => {
 });
 
 describe("o cabeçalho composto do cartão (4.3)", () => {
-  it("o nome acessível do `<h3>` traz a data, a hora e o nome, por esta ordem", async () => {
+  // R-02: a ordem passou a nome, data, hora (docs/ecras/R-02.md 3.6).
+  it("o nome acessível do `<h3>` traz o nome, a data e a hora, por esta ordem", async () => {
     // Quem salta de cabeçalho em cabeçalho ouve o cartão inteiro na ordem
     // em que ele está desenhado. Com o `<h3>` a conter só o nome, a data
     // ficava **acima** do cabeçalho e quem saltasse tinha de voltar atrás.
@@ -485,18 +498,20 @@ describe("o cabeçalho composto do cartão (4.3)", () => {
     expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
   });
 
-  it("as três linhas do cabeçalho são três, e separadas", async () => {
-    // "Hoje", "A partir das 22:00" e o nome vivem em três `<span>` com
-    // tamanhos diferentes (4.2). Uma só linha de texto corrido dava o mesmo
-    // nome acessível do primeiro teste deste bloco e um cartão sem escada
-    // tipográfica nenhuma — por isso o nome acessível sozinho não chega.
+  it("o nome e a linha da data são duas linhas, separadas, na coluna do texto", async () => {
+    // R-02 (docs/ecras/R-02.md 3.6): o `<h3>` tem o bloco da data e a coluna
+    // do texto; na coluna, o nome e a linha `grande · pequena` vivem em dois
+    // `<span>` com tamanhos diferentes. Uma só linha de texto corrido dava o
+    // mesmo nome acessível e um cartão sem escada tipográfica nenhuma.
     await comResposta(resposta([EVENTO_DE_HOJE]));
 
     const cabecalho = screen.getByRole("heading", { level: 3 });
     const data = formatarDataDoEvento(EVENTO_DE_HOJE.inicio, AGORA);
-    const linhas = [...cabecalho.children].map((filho) => filho.textContent);
+    const coluna = cabecalho.children[1];
+    expect(coluna, "guarda: o <h3> tem a coluna do texto a seguir ao bloco").toBeDefined();
+    const linhas = [...(coluna as Element).children].map((filho) => filho.textContent);
 
-    expect(linhas).toEqual([data.grande, data.pequena, EVENTO_DE_HOJE.titulo]);
+    expect(linhas).toEqual([EVENTO_DE_HOJE.titulo, `${data.grande} · ${data.pequena}`]);
   });
 
   it("a descrição aparece inteira, e fora do cabeçalho", async () => {
@@ -565,6 +580,76 @@ describe("o cabeçalho composto do cartão (4.3)", () => {
   });
 });
 
+/*
+ * R-02 (docs/ecras/R-02.md 3.6): o cartão do evento é o cartão papel, e o
+ * `<h3>` abre com o bloco da data (bordô com texto creme), decorativo para o
+ * leitor de ecrã.
+ */
+describe("R-02: o cartão papel e o bloco da data (3.6)", () => {
+  it("cada cartão é um `<li>` com a superfície papel", async () => {
+    await comResposta(TRES_EVENTOS);
+
+    const cartoes = screen.getAllByRole("listitem");
+    expect(cartoes, "guarda: três cartões").toHaveLength(3);
+    for (const cartao of cartoes) {
+      expect(cartao.tagName).toBe("LI");
+      expect(cartao).toHaveClass("superficie-papel");
+      expect(cartao, "o painel bordô era o cartão de antes do R-02").not.toHaveClass(
+        "superficie-painel",
+      );
+    }
+  });
+
+  it("dentro do `<h3>` há um bloco `aria-hidden`, destaque e `rounded-botao`, com o dia e o mês", async () => {
+    await comResposta(UM_EVENTO);
+
+    const cabecalho = screen.getByRole("heading", { level: 3 });
+    const bloco = cabecalho.querySelector('[aria-hidden="true"]');
+    expect(bloco, "guarda: não encontrei o bloco da data dentro do <h3>").not.toBeNull();
+    if (bloco === null) return;
+
+    expect(bloco.tagName, "dentro de um título só há <span> (3.6)").toBe("SPAN");
+    expect(bloco).toHaveClass("superficie-destaque", "rounded-botao");
+    expect([...bloco.children].map((parte) => parte.textContent)).toEqual(["5", "nov"]);
+    expect(
+      [...cabecalho.querySelectorAll("*")].filter((filho) => filho.tagName !== "SPAN"),
+      "um <div> dentro de um <h3> é HTML inválido",
+    ).toEqual([]);
+  });
+
+  it("o nome acessível do `<h3>` é exatamente nome, data e hora, sem o bloco nem o separador", async () => {
+    // Relógio preso no `AGORA` (segunda, 2 de novembro): o samba é na quinta,
+    // a três dias.
+    await comResposta(UM_EVENTO);
+
+    const data = formatarDataDoEvento(SAMBA_A_TRES_DIAS.inicio, AGORA);
+    const cabecalho = screen.getByRole("heading", { level: 3 });
+
+    expect(cabecalho).toHaveAccessibleName(
+      `${SAMBA_A_TRES_DIAS.titulo} ${data.grande} ${data.pequena}`,
+    );
+    expect(cabecalho.textContent, "guarda: o separador está desenhado").toContain(" · ");
+    expect(cabecalho.textContent, "guarda: o dia do bloco está desenhado").toMatch(/^5nov/);
+  });
+
+  it("sem Lisboa para o bloco, a secção mostra o erro de hoje e não rebenta", async () => {
+    // O `formatarDataDoEvento` passa; é o `diaEMesDoEvento` que lança. O
+    // `prepararCartoes` tem de apanhar os dois (regra 10).
+    diaEMes.mockImplementationOnce(() => {
+      throw new RangeError("Invalid time zone specified: Europe/Lisbon");
+    });
+
+    await comResposta(UM_EVENTO);
+
+    expect(screen.getByRole("heading", { name: TEXTOS_DOS_EVENTOS.titulo })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: TEXTOS_DOS_EVENTOS.erroSemLisboaTitulo }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(TEXTOS_DOS_EVENTOS.erroSemLisboa)).toBeInTheDocument();
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+  });
+});
+
 describe("as palavras da data calculam-se no browser (5.5, 5.6)", () => {
   it("a mesma resposta lê-se «Quinta-feira» hoje e «Hoje» na quinta", async () => {
     // **O defeito que o cache de 60 s transforma em mentira.** Se "hoje",
@@ -614,9 +699,11 @@ describe("as palavras da data calculam-se no browser (5.5, 5.6)", () => {
     // permite distinguir três cartões com o mesmo título (7.3).
     await comResposta(TRES_EVENTOS);
 
+    // R-02: a linha da data é a segunda da coluna do texto (o primeiro filho
+    // do `<h3>` passou a ser o bloco da data).
     const grandes = screen
       .getAllByRole("heading", { level: 3 })
-      .map((cabecalho) => cabecalho.children[0]?.textContent);
+      .map((cabecalho) => cabecalho.children[1]?.children[1]?.textContent?.split(" · ")[0]);
 
     expect(new Set(grandes).size, `as três datas grandes foram ${JSON.stringify(grandes)}`).toBe(3);
   });
