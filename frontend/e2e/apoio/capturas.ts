@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -86,44 +86,4 @@ export async function guardar(
 export async function capturarComAnel(pagina: Page, alvo: Locator, nome: string): Promise<void> {
   await focarPorTeclado(pagina, alvo);
   await guardar(nome, (caminho) => pagina.screenshot({ path: caminho }));
-}
-
-/**
- * R-02: onde a revisão e o PR vão buscar as capturas do redesign B.
- * Ancorado neste ficheiro, pela mesma razão que a `PASTA`.
- */
-export const PASTA_R02 = fileURLToPath(
-  new URL("../../../docs/ecras/capturas/R-02", import.meta.url),
-);
-
-/**
- * Guarda uma captura em `docs/ecras/capturas/R-02/` e uma cópia em `PASTA`.
- *
- * Confirma que o ficheiro de `R-02` existe, tem mais de 0 bytes e foi escrito
- * nesta corrida: "não ficou escrita", "ficou vazia" e "é de uma corrida
- * anterior" são três defeitos e lêem-se como três (regra 10).
- */
-export async function guardarR02(
-  nome: string,
-  escrever: (caminho: string) => Promise<unknown>,
-): Promise<void> {
-  mkdirSync(PASTA_R02, { recursive: true });
-  const caminho = `${PASTA_R02}/${nome}.png`;
-  await escrever(caminho);
-
-  let estado: ReturnType<typeof statSync>;
-  try {
-    estado = statSync(caminho);
-  } catch {
-    throw new Error(`A captura ${nome} não ficou em ${caminho}.`);
-  }
-  expect(estado.size, `a captura ${nome} em ${caminho} está vazia`).toBeGreaterThan(0);
-  expect(
-    estado.mtimeMs,
-    `a captura ${nome} em ${caminho} é de antes desta corrida: imagem velha a passar por nova`,
-  ).toBeGreaterThanOrEqual(CORRIDA_COMECOU_EM - 1000);
-
-  // A cópia na pasta de resultados, para quem abre a pasta do costume.
-  mkdirSync(PASTA, { recursive: true });
-  copyFileSync(caminho, `${PASTA}/R-02-${nome}.png`);
 }
