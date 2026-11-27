@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { Botao } from "../../components/ui/Botao";
+import { Botao, classesDeBotao } from "../../components/ui/Botao";
+import { Cartao } from "../../components/ui/Cartao";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
 import type { Info } from "../../lib/api/publico";
 import {
@@ -78,7 +79,8 @@ function Seccao({ ocupada, children }: { ocupada?: boolean; children: ReactNode 
   );
 }
 
-const CARTAO = "superficie-painel rounded-cartao border border-fio-interno p-4";
+/** O `<h3>` de cada cartão (R-02, 3.8: a letra das secções, sem `font-forte`). */
+const TITULO_DO_CARTAO = "font-seccao text-seccao text-texto";
 
 /** O corpo da secção: uma só coluna a todas as larguras (3). */
 function Coluna({ children }: { children: ReactNode }): ReactElement {
@@ -99,23 +101,35 @@ function Coluna({ children }: { children: ReactNode }): ReactElement {
  */
 const BARRA = "rounded-pequeno bg-fio-interno";
 
+/*
+ * A forma é a do cartão papel (R-02, 3.8); o `aria-hidden` fica num invólucro
+ * porque o `Cartao` não o recebe. A primitiva comum do esqueleto é da 13b.
+ */
 function Esqueleto(): ReactElement {
   return (
     <Seccao ocupada>
       <Coluna>
-        <div aria-hidden="true" className={`${CARTAO} flex flex-col gap-3`}>
-          <div className={`${BARRA} h-[var(--texto-seccao)] w-3/4`} />
-          {[1, 2, 3, 4, 5, 6, 7].map((dia) => (
-            <div key={dia} className={`${BARRA} h-[var(--texto-corpo)] w-full`} />
-          ))}
-        </div>
-        <div aria-hidden="true" className={`${CARTAO} flex flex-col gap-3`}>
-          {[1, 2, 3].map((par) => (
-            <div key={par} className="flex flex-col gap-1">
-              <div className={`${BARRA} h-[var(--texto-nota)] w-1/4`} />
-              <div className={`${BARRA} h-[var(--texto-corpo)] w-3/4`} />
+        <div aria-hidden="true">
+          <Cartao>
+            <div className="flex flex-col gap-3">
+              <div className={`${BARRA} h-[var(--texto-seccao)] w-3/4`} />
+              {[1, 2, 3, 4, 5, 6, 7].map((dia) => (
+                <div key={dia} className={`${BARRA} h-[var(--texto-corpo)] w-full`} />
+              ))}
             </div>
-          ))}
+          </Cartao>
+        </div>
+        <div aria-hidden="true">
+          <Cartao>
+            <div className="flex flex-col gap-3">
+              {[1, 2, 3].map((par) => (
+                <div key={par} className="flex flex-col gap-1">
+                  <div className={`${BARRA} h-[var(--texto-nota)] w-1/4`} />
+                  <div className={`${BARRA} h-[var(--texto-corpo)] w-3/4`} />
+                </div>
+              ))}
+            </div>
+          </Cartao>
         </div>
       </Coluna>
     </Seccao>
@@ -178,16 +192,23 @@ function CartaoDoHorario({ horario }: { horario: NonNullable<Info["horario"]> })
   const momento = useMomento(horario);
 
   return (
-    <div className={CARTAO}>
-      <h3 className="text-seccao font-forte text-texto">{TEXTOS.tituloDoHorario}</h3>
+    <Cartao>
+      <h3 className={TITULO_DO_CARTAO}>{TEXTOS.tituloDoHorario}</h3>
 
       {/*
        * Texto simples, **não é região viva**: muda no máximo duas vezes por dia
        * e anunciar sozinha incomodava quem está a ouvir outra coisa. Não
-       * depende da cor: «Aberto» e «Fechado» são palavras.
+       * depende da cor: «Aberto» e «Fechado» são palavras. O ponto verde só
+       * aparece aberto e é decorativo (`aria-hidden`); o texto fica `text-texto`
+       * (R-02, 3.8).
        */}
       {momento !== null && (
-        <p className="mt-2 text-seccao font-forte text-texto">{textoDaLinhaDoMomento(momento)}</p>
+        <p className="mt-2 flex items-center gap-2 text-corpo font-forte text-texto">
+          {momento.tipo === "aberto" && (
+            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-cheio bg-sucesso" />
+          )}
+          {textoDaLinhaDoMomento(momento)}
+        </p>
       )}
 
       <table className="mt-3 w-full text-corpo text-texto">
@@ -233,7 +254,7 @@ function CartaoDoHorario({ horario }: { horario: NonNullable<Info["horario"]> })
           })}
         </tbody>
       </table>
-    </div>
+    </Cartao>
   );
 }
 
@@ -243,14 +264,11 @@ function CartaoDoHorario({ horario }: { horario: NonNullable<Info["horario"]> })
 
 /*
  * A ligação com o aspeto do Botão secundário. O `Botao` é só `<button>`, e um
- * `<button>` dentro de um `<a>` é HTML inválido: as classes são as dele e os
- * valores são os mesmos papéis (`border-contorno`, `text-texto`), sem uma cor
- * copiada. Mesmo separador e sem `rel` (decisão do Tomás).
+ * `<button>` dentro de um `<a>` é HTML inválido: as classes vêm da mesma fonte
+ * que as dele (`classesDeBotao`, R-02 3.8), sem cópia que se desalinhe.
+ * Mesmo separador e sem `rel` (decisão do Tomás).
  */
-const COMO_BOTAO_SECUNDARIO =
-  "inline-flex min-h-toque min-w-toque items-center justify-center gap-2 rounded-pequeno " +
-  "border border-contorno px-6 text-center font-corpo text-corpo font-forte text-texto " +
-  "transition-transform duration-curta ease-curva active:translate-y-premido";
+const COMO_BOTAO_SECUNDARIO = classesDeBotao("secundario");
 
 /** Ligação creme sublinhada, com 44 px de altura, e do tamanho da linha inteira. */
 const LIGACAO_DE_TEXTO =
@@ -278,8 +296,8 @@ function CartaoDosContactos({ morada, maps, telefone, instagram }: Contactos): R
   const hrefDoTelefone = ligacaoDoTelefone(telefone);
 
   return (
-    <div className={CARTAO}>
-      <h3 className="text-seccao font-forte text-texto">{TEXTOS.tituloDosContactos}</h3>
+    <Cartao>
+      <h3 className={TITULO_DO_CARTAO}>{TEXTOS.tituloDosContactos}</h3>
       <dl className="mt-3 flex flex-col gap-4">
         {(morada !== null || maps !== null) && (
           // Sem morada mas com Maps o par chama-se «Localização» e só tem o botão.
@@ -319,7 +337,7 @@ function CartaoDosContactos({ morada, maps, telefone, instagram }: Contactos): R
           </Par>
         )}
       </dl>
-    </div>
+    </Cartao>
   );
 }
 

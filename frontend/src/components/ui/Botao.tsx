@@ -61,6 +61,17 @@ const BASE = juntar(
   "transition-transform duration-curta ease-curva active:translate-y-premido",
 );
 
+/**
+ * As classes de uma variante, sem os estados (desativado, largura total).
+ *
+ * Exportada para a ligação que tem de parecer um botão — um `<button>` dentro
+ * de um `<a>` é HTML inválido — vestir-se da mesma fonte em vez de uma cópia
+ * (R-02, 3.8: «Abrir no Google Maps»).
+ */
+export function classesDeBotao(variante: VarianteDeBotao): string {
+  return juntar(BASE, PELA_VARIANTE[variante]);
+}
+
 export type PropriedadesDoBotao = {
   children: ReactNode;
   variante?: VarianteDeBotao;
@@ -104,8 +115,7 @@ export function Botao({
       aria-describedby={descritoPor}
       type={tipo === "submit" ? "submit" : "button"}
       className={juntar(
-        BASE,
-        PELA_VARIANTE[variante],
+        classesDeBotao(variante),
         desativado && DESATIVADO,
         larguraTotal && "w-full",
       )}
