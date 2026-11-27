@@ -6,8 +6,8 @@
 ## Contexto
 
 O Tomás pediu, a 2026-11-27, durante o R-02 (o pedido é dele; os pormenores
-abaixo, como o 1/5, o cartaz e o cabeçalho, são do controlador e confirmam-se
-no PR): onde há conteúdo a carregar, a
+abaixo, como a etiqueta do preço, o cartaz, o cabeçalho e o tom do esqueleto,
+são do controlador e confirmam-se no PR): onde há conteúdo a carregar, a
 página mostra esqueletos, em vez de nada, de texto ou de spinners.
 
 O inventário da ui-ux (`.superpowers/sdd/2026-11-27-R-02-redesign-publico/esqueletos-inventario.md`)
@@ -35,13 +35,14 @@ encontrou três situações:
    interno (3,49 e 3,74), que pesava mais do que o cartão de cima. É
    decorativo e `aria-hidden`, por isso a 1.4.11 não se aplica. Nos âmbitos
    escuros não existe, e o Tailwind cai para o fio interno
-   (`var(--cor-esqueleto, var(--cor-fio-interno))`). As larguras são frações (1/5, 1/4, 1/3, 1/2, 3/4
-   e inteira), as alturas são os tokens da letra (nota, corpo, secção), a
+   (`var(--cor-esqueleto, var(--cor-fio-interno))`). As larguras são frações (1/4, 1/3, 1/2, 3/4 e
+   inteira), as alturas são os tokens da letra (nota, corpo, secção), a
    etiqueta do preço (`--altura-etiqueta`) e o alvo de toque, e as formas são
-   barra, bloco, cápsula e foto. O 1/5 e a altura da etiqueta acrescentam-se à
-   lista do inventário da ui-ux: são o que o esqueleto do preço precisa para
-   ter a forma da etiqueta real da `LinhaDeProduto` (`rounded-pequeno`,
-   `flex-none`, ≈ 33,5 px). `<RegiaoEmCarga
+   barra, bloco, cápsula e foto. A altura da etiqueta acrescenta-se à lista do
+   inventário da ui-ux: é o que o esqueleto do preço precisa para ter a forma
+   da etiqueta real da `LinhaDeProduto` (`rounded-pequeno`, ≈ 33,5 px). A
+   largura dele (1/5, `flex-none`) fica no invólucro do esqueleto, no
+   `Ementa.tsx`, e não na primitiva. `<RegiaoEmCarga
    ocupada>` põe `aria-busy` na região enquanto carrega, sem `role="status"`,
    sem texto e sem nada focável. O `Cartao` ganha `escondido` para o cartão de
    um esqueleto sair da árvore de acessibilidade sem um invólucro.

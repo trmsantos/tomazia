@@ -20,7 +20,9 @@ import configuracao from "../../../tailwind.config";
 import { Esqueleto, RegiaoEmCarga } from "./Esqueleto";
 import type { PropriedadesDoEsqueleto } from "./Esqueleto";
 
-const LARGURAS = ["1/5", "1/4", "1/3", "1/2", "3/4", "full"] as const;
+// R-02 / ADR 0024: sem o 1/5, que a primitiva deixou de usar (o preço da
+// ementa leva-o no invólucro, não no esqueleto).
+const LARGURAS = ["1/4", "1/3", "1/2", "3/4", "full"] as const;
 // R-02 / ADR 0024: `etiqueta` é a altura da etiqueta do preço (`LinhaDeProduto`).
 const ALTURAS = ["nota", "corpo", "seccao", "etiqueta", "toque"] as const;
 const FORMAS = ["barra", "bloco", "capsula"] as const;

@@ -263,8 +263,10 @@ function CartaoDeCategoria({ categoria }: { categoria: CategoriaPublica }): Reac
  * O esqueleto (R-02.md 3.5, ADR 0024): a forma do que vem a seguir, para o
  * layout quase não saltar quando os dados chegam (5.1). Um bloco é uma barra
  * de título e três cartões papel vazios, cada um com duas barras de texto e a
- * etiqueta do preço (`w-1/5`, `rounded-pequeno`, sem pontilhado), com a forma
- * e a altura da de `LinhaDeProduto`. As barras são a primitiva
+ * etiqueta do preço, com a forma e a altura da de `LinhaDeProduto`
+ * (`rounded-pequeno`, `h-etiqueta`, sem pontilhado): um invólucro `w-1/5
+ * flex-none` com um esqueleto de largura inteira lá dentro. O 1/5 é do
+ * invólucro e não da primitiva. As barras são a primitiva
  * `Esqueleto`: `bg-esqueleto`, estáticas e fora da árvore de acessibilidade.
  */
 function EsqueletoDeCartao(): ReactElement {

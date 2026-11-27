@@ -30,7 +30,7 @@ import type { ReactElement, ReactNode } from "react";
  * uma classe que o Tailwind não gera não dá erro, desaparece, e o
  * `Esqueleto.test.tsx` passa cada uma pelo Tailwind de verdade.
  */
-export type LarguraDoEsqueleto = "1/5" | "1/4" | "1/3" | "1/2" | "3/4" | "full";
+export type LarguraDoEsqueleto = "1/4" | "1/3" | "1/2" | "3/4" | "full";
 export type AlturaDoEsqueleto = "nota" | "corpo" | "seccao" | "etiqueta" | "toque";
 
 /**
@@ -48,7 +48,6 @@ export type PropriedadesDoEsqueleto =
   | { largura: LarguraDoEsqueleto; altura?: never; forma: "foto" };
 
 const LARGURAS = {
-  "1/5": "w-1/5",
   "1/4": "w-1/4",
   "1/3": "w-1/3",
   "1/2": "w-1/2",
