@@ -38,7 +38,7 @@
 | Ação | Caminho | Responsabilidade |
 | --- | --- | --- |
 | Criar | `docs/ecras/R-02.md` | Valores do ecrã (já escrito pelo arquiteto; a ui-ux confirma) |
-| Modificar | `docs/ESPECIFICACAO.md` | "Ecrãs públicos" pontos 1, 4 e a linha de componentes (Linha de produto sem pontilhado; cartão de cima) |
+| Modificar | `docs/ESPECIFICACAO.md` | "Ecrãs públicos" pontos 1, 5 (depois da Tarefa 6 o cartão de cima é o 2 e a ementa passa a 5) e a linha de componentes (Linha de produto sem pontilhado; cartão de cima) |
 | Criar | `docs/ecras/capturas/R-02/*.png` | Capturas 390 × 844 e 1024 |
 | Modificar | `frontend/e2e/apoio/cabecalho.ts` | `medirDourados` com guarda |
 | Modificar | `frontend/src/App.tsx` | Invólucro creme, `CartaoDeCima`, `Rodape` |
@@ -166,7 +166,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 **Interfaces:**
 ```ts
 export function CartaoDeCima({ info }: { info: EstadoDoInfo }): ReactElement;
-const TEXTOS = { nome: "Bar da Tomazia", frase: "Estarreja · café, cervejas e petiscos" } as const;
+const TEXTOS = { nome: "Bar da Tomazia", frase: "Estarreja · café e bar" } as const; // corrigida em 2026-11-27 (decisão do Tomás, Tarefa 2)
 ```
 Classes de `docs/ecras/R-02.md` 3.3. Usa `Cartao tom="destaque"`, `useMomento` e `textoDaLinhaDoMomento`. O `App` põe-no como primeiro filho do `<main>`.
 
@@ -207,7 +207,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 
 ### Task 8: um cartão por produto, sem pontilhado (qa escreve, frontend implementa)
 
-**Ficheiros:** Modificar `frontend/src/components/ui/LinhaDeProduto.tsx`, `frontend/src/pages/publico/Ementa.tsx` (`CartaoDeCategoria`, `EsqueletoDeCartao`, lista ≈ 804–811), `docs/ESPECIFICACAO.md` (linha de componentes, "Linha de produto (nome, pontilhado, preço, até ao R-02)" → "Linha de produto (cartão papel com nome, descrição e preço numa etiqueta)"; "Ecrãs públicos" ponto 4 → "um cartão por produto, com nome, descrição opcional e o preço numa etiqueta; títulos de categoria por cima"); Teste `src/components/ui/LinhaDeProduto.test.tsx` (≈ 180–220), `src/pages/publico/Ementa.test.tsx:209`, `src/pages/publico/lista-da-ementa.test.tsx`, `e2e/ementa-pixeis.spec.ts` ("a aresta do cartão", ≈ 320–345; o varrimento "12.9", ≈ 164–250), `e2e/capturas-ementa.spec.ts:39–45`, `src/demonstracao/PaginaDemonstracao.tsx` se fixar o pontilhado.
+**Ficheiros:** Modificar `frontend/src/components/ui/LinhaDeProduto.tsx`, `frontend/src/pages/publico/Ementa.tsx` (`CartaoDeCategoria`, `EsqueletoDeCartao`, lista ≈ 804–811), `docs/ESPECIFICACAO.md` (linha de componentes, "Linha de produto (nome, pontilhado, preço, até ao R-02)" → "Linha de produto (cartão papel com nome, descrição e preço numa etiqueta)"; "Ecrãs públicos" ponto 5 (era o 4 antes da Tarefa 6; os chips são o 4 e não se tocam) → "um cartão por produto, com nome, descrição opcional e o preço numa etiqueta; títulos de categoria por cima"); Teste `src/components/ui/LinhaDeProduto.test.tsx` (≈ 180–220), `src/pages/publico/Ementa.test.tsx:209`, `src/pages/publico/lista-da-ementa.test.tsx`, `e2e/ementa-pixeis.spec.ts` ("a aresta do cartão", ≈ 320–345; o varrimento "12.9", ≈ 164–250), `e2e/capturas-ementa.spec.ts:39–45`, `src/demonstracao/PaginaDemonstracao.tsx` se fixar o pontilhado.
 **Interfaces:** `PropriedadesDaLinhaDeProduto` não muda (`nome`, `precoCent`, `descricao?`). O elemento raiz passa a `<Cartao como="li">`. Classes de `docs/ecras/R-02.md` 3.5.
 
 - [ ] Testes a falhar:
@@ -319,6 +319,34 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 - [ ] Commit:
 ```
 feat(folha): Folhas públicas no papel e um só dourado medido pela cor
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+```
+
+### Task 13b: esqueletos em todo o carregamento público (frontend) — ADR 0024
+
+Pedido do Tomás (2026-11-27): onde há conteúdo a carregar, aparecem esqueletos, em vez de nada, de texto ou de spinners. As ações (o Botão a trabalhar, "A tentar…") ficam como estão. O inventário e as decisões estão em `.superpowers/sdd/2026-11-27-R-02-redesign-publico/esqueletos-inventario.md`, que tem prioridade sobre o que aqui se resume.
+
+**Ficheiros:** Criar `frontend/src/components/ui/Esqueleto.tsx` e `Esqueleto.test.tsx`, e `docs/decisoes/0024-esqueletos-em-todo-o-carregamento.md`. Modificar `pages/publico/Ementa.tsx` (`EsqueletoDeCartao`, barra), `VisitaNos.tsx`, `FolhaWifi.tsx`, `Galeria.tsx`, `Eventos.tsx` (≈312, `return null` a carregar) e as caixas das imagens lazy (`Galeria`, `Eventos`, `Cabecalho`). Atualizar `docs/ecras/F3-04.md` 8.1 (remete para o ADR), `docs/ESPECIFICACAO.md` (Eventos: a secção existe enquanto carrega; a lista de componentes ganha "Esqueleto") e `docs/ecras/R-01.md:387` (nota a remeter para o ADR).
+**Interfaces:**
+```ts
+export function Esqueleto(p: { largura: "1/4"|"1/3"|"1/2"|"3/4"|"full"; altura?: "nota"|"corpo"|"seccao"|"toque"; forma?: "barra"|"bloco"|"capsula"|"foto" }): ReactElement; // aria-hidden, bg-fio-interno, estático
+export function RegiaoEmCarga(p: { ocupada: boolean; children: ReactNode; className?: string }): ReactElement; // aria-busy, sem role="status", sem texto
+```
+
+- [ ] Testes a falhar:
+  - `Esqueleto.test.tsx`:
+    - `aria-hidden`, sem `style`, sem animação (nenhuma classe `animate-*`);
+    - cada largura, altura e forma dá uma classe que existe;
+    - `RegiaoEmCarga` tem `aria-busy="true"` só quando está ocupada e não leva `role` nem texto.
+  - `Eventos.test.tsx`: a carregar, a secção tem `aria-busy` e um cartão em esqueleto, sem `<h2>`. Quando a resposta vem vazia, a secção desaparece (ADR 0015 mantido).
+  - Imagens: a caixa de cada `<img loading="lazy">` tem `bg-fio-interno`.
+  - Os testes de esqueleto que já existem (Ementa, Visita-nos, Folha do WiFi, Galeria) e `testes/comum-gestao.tsx` `esqueletos()` continuam verdes.
+- [ ] Implementar e migrar os quatro esqueletos públicos para a primitiva. No cartão de produto da Ementa, o preço passa a cápsula `w-1/5`. Escrever o ADR 0024 e atualizar os docs.
+- [ ] Correr `npm test -- --run src/components/ui src/pages/publico src/testes` e `npx playwright test e2e/eventos.spec.ts e2e/galeria*.spec.ts` → passa.
+- [ ] Commit:
+```
+feat(publico): esqueletos em todo o carregamento de conteúdo
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ```
