@@ -7,6 +7,7 @@ import { Cabecalho } from "./pages/publico/Cabecalho";
 import { Ementa } from "./pages/publico/Ementa";
 import { Eventos } from "./pages/publico/Eventos";
 import { Galeria } from "./pages/publico/Galeria";
+import { Rodape } from "./pages/publico/Rodape";
 import { VisitaNos } from "./pages/publico/VisitaNos";
 import type { EstadoDaSeccao } from "./pages/publico/VisitaNos";
 
@@ -112,7 +113,18 @@ function App(): ReactElement {
   );
 
   return (
-    <>
+    /*
+     * O invólucro creme (R-02, secção 2 e 3.1). O `<body>` continua a pintar
+     * o bordo-noite do `:root`, porque o `index.html` é o mesmo da gestão; a
+     * página pública passa a creme aqui dentro. O `min-h-dvh` leva o creme
+     * até ao fundo da janela quando a página é curta.
+     *
+     * Tudo o que o `App` desenha fica cá dentro, as Folhas incluídas: um
+     * `<dialog>` herda os papéis do antepassado no DOM, e não da camada de
+     * topo. Por isso quem tem de continuar escuro ou painel escreve o seu
+     * próprio âmbito (o Visualizador, o rodapé).
+     */
+    <div className="superficie-creme min-h-dvh">
       <Cabecalho info={info} />
       {/*
        * `pt-cabecalho` e não uma margem: um elemento fixo sai do fluxo e não
@@ -153,7 +165,9 @@ function App(): ReactElement {
          */}
         <VisitaNos info={info} aoTentarOutraVez={tentarOutraVez} />
       </main>
-    </>
+      {/* Fora do `<main>`, dentro do invólucro: é o `contentinfo` da página (R-02, 3.9). */}
+      <Rodape />
+    </div>
   );
 }
 

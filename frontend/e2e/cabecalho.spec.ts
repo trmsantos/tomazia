@@ -170,13 +170,18 @@ test.describe("as duas camadas, a 390", () => {
   test("o fio separa mais do que o fundo", async ({ page }) => {
     await abrirAPaginaPublica(page);
 
+    // R-02: o fundo da página lê-se do invólucro creme do `App` (`#root > div`)
+    // e não do `<body>`, que continua bordo-noite por ser partilhado com a
+    // gestão. Sem invólucro lança, em vez de comparar com uma cor qualquer.
     const cores = await cabecalho(page).evaluate((elemento) => {
       const estilo = getComputedStyle(elemento);
+      const pagina = document.querySelector("#root > div");
+      if (pagina === null) throw new Error("não encontrei o invólucro da página (#root > div)");
       return {
         fio: estilo.borderBottomColor,
         espessura: Number.parseFloat(estilo.borderBottomWidth),
         fundoDoCabecalho: estilo.backgroundColor,
-        fundoDaPagina: getComputedStyle(document.body).backgroundColor,
+        fundoDaPagina: getComputedStyle(pagina).backgroundColor,
       };
     });
 
@@ -187,7 +192,7 @@ test.describe("as duas camadas, a 390", () => {
 
     expect(
       doFio,
-      `o fio dá ${doFio.toFixed(2)} contra o painel e o fundo do cabeçalho dá ` +
+      `o fio dá ${doFio.toFixed(2)} contra o cabeçalho e o fundo do cabeçalho dá ` +
         `${doFundo.toFixed(2)} contra a página. O fundo sozinho não chega — quem faz ` +
         "a separação é o fio (14).",
     ).toBeGreaterThan(doFundo);
@@ -378,10 +383,25 @@ test.describe("a ligação de salto, com teclado", () => {
 
     const anel = await ligacaoDeSalto(page).evaluate((elemento) => {
       const estilo = getComputedStyle(elemento);
-      return { estilo: estilo.outlineStyle, espessura: Number.parseFloat(estilo.outlineWidth) };
+      const cabecalhoDaPagina = document.querySelector("header");
+      if (cabecalhoDaPagina === null) throw new Error("não encontrei o `<header>`");
+      return {
+        estilo: estilo.outlineStyle,
+        espessura: Number.parseFloat(estilo.outlineWidth),
+        cor: estilo.outlineColor,
+        fundoDoCabecalho: getComputedStyle(cabecalhoDaPagina).backgroundColor,
+      };
     });
-    expect(anel.estilo, "com foco, o anel dourado da camada base").not.toBe("none");
+    expect(anel.estilo, "com foco, o anel da camada base").not.toBe("none");
     expect(anel.espessura).toBeGreaterThan(0);
+    // R-02: com o afastamento, o anel desenha-se por cima do cabeçalho, que
+    // passou a creme. Era dourado (painel) e dava 1,72; no papel é
+    // bordo-tomazia e dá 9,95 (R-02.md, 3.2). Q-04 pede pelo menos 3.
+    const doAnel = contraste(anel.cor, anel.fundoDoCabecalho);
+    expect(
+      doAnel,
+      `o anel da ligação de salto dá ${doAnel.toFixed(2)} contra o cabeçalho (Q-04 pede 3)`,
+    ).toBeGreaterThanOrEqual(3);
   });
 
   /**
@@ -609,10 +629,12 @@ test.describe("a Folha do WiFi", () => {
    * **Prova:** que há no máximo **um** retângulo dourado utilizável, com e
    * sem a Folha aberta — contando píxeis pintados, não classes.
    *
-   * A palavra que carrega a regra é *utilizável*: com a Folha aberta, o
-   * "WiFi" está por baixo de uma cortina a 88%, a 1,35 de contraste e fora
-   * do alcance do foco. Não é um dourado concorrente; é um botão que naquele
-   * momento não existe para ninguém (7.5).
+   * A palavra que carrega a regra é *utilizável*: um dourado por baixo da
+   * cortina da Folha está fora do alcance do foco e não conta (7.5).
+   *
+   * R-02: o "WiFi" deixou de ser dourado (bordo-noite no creme), por isso a
+   * página sem a Folha não tem dourado nenhum, e o guarda é a prova do
+   * medidor e não o WiFi.
    */
   test("um retângulo dourado utilizável de cada vez", async ({ page }) => {
     // R-02: depois do redesign a página não tem dourado nenhum; o guarda deixa

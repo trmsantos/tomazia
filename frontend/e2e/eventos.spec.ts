@@ -26,7 +26,7 @@ import {
   resposta,
 } from "../src/testes/eventos";
 import { TEXTOS_DA_GALERIA } from "../src/testes/galeria";
-import { botaoDoWifi, fingirInfoFixo } from "./apoio/cabecalho";
+import { fingirInfoFixo } from "./apoio/cabecalho";
 import { SELETOR_DOS_CARTOES, SELETOR_DOS_CHIPS, fingirEmentaFixa } from "./apoio/ementa";
 import { fingirAGaleria } from "./apoio/galeria";
 import {
@@ -241,12 +241,26 @@ function aMesmaCor(bruta: string, alvo: Rgb): boolean {
   return lida.vermelho === alvo.vermelho && lida.verde === alvo.verde && lida.azul === alvo.azul;
 }
 
-/** Um token de cor da raiz, já lido e com o guarda de «não existe». */
-async function corDoToken(pagina: Page, nome: string): Promise<Rgb> {
-  const bruto = await pagina.evaluate(
-    (chave) => getComputedStyle(document.documentElement).getPropertyValue(chave).trim(),
-    nome,
-  );
+/**
+ * Um token de cor, já lido e com o guarda de «não existe». Lê-se da raiz, ou
+ * da secção dos eventos com `{ naSeccao: true }`: os papéis (`--cor-erro`,
+ * `--cor-acao`…) mudam de valor com o âmbito, e desde o R-02 a secção vive
+ * no invólucro creme do `App`, não no escuro do `:root`.
+ */
+async function corDoToken(
+  pagina: Page,
+  nome: string,
+  { naSeccao = false }: { naSeccao?: boolean } = {},
+): Promise<Rgb> {
+  const bruto = naSeccao
+    ? await seccaoDosEventos(pagina).evaluate(
+        (seccao, chave) => getComputedStyle(seccao).getPropertyValue(chave).trim(),
+        nome,
+      )
+    : await pagina.evaluate(
+        (chave) => getComputedStyle(document.documentElement).getPropertyValue(chave).trim(),
+        nome,
+      );
 
   expect(
     bruto,
@@ -258,6 +272,45 @@ async function corDoToken(pagina: Page, nome: string): Promise<Rgb> {
   if (lida === null) throw new Error(`não soube ler o token «${nome}»`);
 
   return lida;
+}
+
+/**
+ * R-02: a sonda do dourado. Planta dentro da secção dos eventos um `<span>`
+ * com o fundo a `--cor-dourado-latao` e exige que a varredura `ler` o
+ * reconheça; retira-o sempre, mesmo que a leitura falhe.
+ *
+ * Substitui o guarda que era o "WiFi" dourado, que no R-02 passou a
+ * bordo-noite. Sem guarda, uma comparação de cores que deixasse de condizer
+ * devolvia zero dourados e dava a secção por limpa: "não consegui comparar"
+ * não pode valer "não encontrei" (regra 10). O `<span>` pinta-se por CSSOM,
+ * que a CSP não bloqueia.
+ */
+async function provarQueReconheceODourado(
+  pagina: Page,
+  dourado: Rgb,
+  ler: () => Promise<string[]>,
+): Promise<void> {
+  await seccaoDosEventos(pagina).evaluate((seccao) => {
+    const sonda = document.createElement("span");
+    sonda.id = "sonda-do-dourado";
+    sonda.style.display = "block";
+    sonda.style.width = "8px";
+    sonda.style.height = "8px";
+    sonda.style.background = "var(--cor-dourado-latao)";
+    seccao.append(sonda);
+  });
+  try {
+    const lidas = await ler();
+    expect(
+      lidas.some((cor) => aMesmaCor(cor, dourado)),
+      "guarda: plantei um dourado na secção e a varredura não o reconheceu. Se não " +
+        "reconheço o dourado onde ele está, não posso afirmar que não está nos eventos.",
+    ).toBe(true);
+  } finally {
+    await pagina.evaluate(() => {
+      document.getElementById("sonda-do-dourado")?.remove();
+    });
+  }
 }
 
 test.describe("onde a secção vive (2.1)", () => {
@@ -1090,21 +1143,21 @@ test.describe("o tom do erro e o dourado (8.2, 13)", () => {
    *
    * São as duas metades de uma decisão só. O `EstadoVazio` em `tom="erro"`
    * distingue-se do neutro por uma coisa: o título a `--cor-erro`. E o
-   * "Tentar outra vez" é **secundário** porque o dourado da página pública
-   * está gasto no "WiFi" do cabeçalho (F3-03, 6.1) e esta não é a ação
-   * principal de ecrã nenhum — um segundo botão dourado na mesma página
-   * punha dois primeiros lugares à vista ao mesmo tempo.
+   * "Tentar outra vez" é **secundário** porque esta não é a ação principal
+   * de ecrã nenhum (F3-03, 6.1). R-02: o "WiFi" já não é dourado, mas a
+   * regra fica — um principal aqui punha dois primeiros lugares à vista.
    *
-   * O terceiro bloco é o guarda, e sem ele o segundo não prova nada: se o
-   * token tivesse deixado de ser dourado, "não há dourado nos eventos" era
-   * verdade por uma razão que não tem nada a ver com esta secção. Por isso
-   * exige-se que o dourado **exista** nesta página, e que esteja no WiFi.
+   * O guarda vem antes, e sem ele o segundo bloco não prova nada: se a
+   * comparação deixasse de reconhecer o dourado, "não há dourado nos
+   * eventos" era verdade por uma razão que não tem nada a ver com esta
+   * secção. R-02: o guarda era o "WiFi" dourado; passou a bordo-noite, e o
+   * guarda é agora uma sonda plantada na secção.
    *
    * **O que deixa passar:** o anel de foco, que é dourado e é o único que
    * aqui pode ser (13) — não entra na varredura porque esta não lê
    * `outline`, e porque nada está focado quando ela corre.
    */
-  test("o erro é `--cor-erro` e o dourado desta página fica todo no WiFi", async ({ page }) => {
+  test("o erro é `--cor-erro` e não há dourado nos eventos", async ({ page }) => {
     await prenderORelogio(page);
     await fingirInfoFixo(page);
     await fingirEmentaFixa(page);
@@ -1112,8 +1165,12 @@ test.describe("o tom do erro e o dourado (8.2, 13)", () => {
     await page.goto("/");
     await expect(botaoDeTentarOutraVez(page)).toBeVisible();
 
-    const corDeErro = await corDoToken(page, "--cor-erro");
-    const corDeAcao = await corDoToken(page, "--cor-acao");
+    // R-02: o papel lê-se no âmbito da secção, que é o creme do invólucro; o
+    // `--cor-erro` da raiz é o do escuro e já não é o que pinta aqui.
+    const corDeErro = await corDoToken(page, "--cor-erro", { naSeccao: true });
+    // R-02: o dourado lê-se do seu próprio token. O `--cor-acao` só é dourado
+    // nos âmbitos escuros; dentro do invólucro creme é bordo-noite.
+    const dourado = await corDoToken(page, "--cor-dourado-latao");
 
     const noTitulo = await seccaoDosEventos(page)
       .getByText(TEXTOS_DOS_EVENTOS.erroTitulo)
@@ -1125,24 +1182,28 @@ test.describe("o tom do erro e o dourado (8.2, 13)", () => {
         "desenhar-se igual (8.2).",
     ).toBe(true);
 
-    const cores = await seccaoDosEventos(page)
-      .locator("*")
-      .evaluateAll((elementos) =>
-        elementos.flatMap((elemento) => {
-          const estilo = getComputedStyle(elemento);
-          const lidas = [estilo.color, estilo.backgroundColor];
-          for (const lado of ["top", "right", "bottom", "left"]) {
-            const largura = Number.parseFloat(estilo.getPropertyValue(`border-${lado}-width`));
-            // Só as arestas que existem: um `border-style: none` continua a
-            // ter uma cor computada, e contá-la era acusar uma peça que
-            // ninguém vê.
-            if (Number.isFinite(largura) && largura > 0) {
-              lidas.push(estilo.getPropertyValue(`border-${lado}-color`));
+    const lerAsCores = () =>
+      seccaoDosEventos(page)
+        .locator("*")
+        .evaluateAll((elementos) =>
+          elementos.flatMap((elemento) => {
+            const estilo = getComputedStyle(elemento);
+            const lidas = [estilo.color, estilo.backgroundColor];
+            for (const lado of ["top", "right", "bottom", "left"]) {
+              const largura = Number.parseFloat(estilo.getPropertyValue(`border-${lado}-width`));
+              // Só as arestas que existem: um `border-style: none` continua a
+              // ter uma cor computada, e contá-la era acusar uma peça que
+              // ninguém vê.
+              if (Number.isFinite(largura) && largura > 0) {
+                lidas.push(estilo.getPropertyValue(`border-${lado}-color`));
+              }
             }
-          }
-          return lidas;
-        }),
-      );
+            return lidas;
+          }),
+        );
+
+    await provarQueReconheceODourado(page, dourado, lerAsCores);
+    const cores = await lerAsCores();
 
     expect(
       cores.length,
@@ -1150,20 +1211,9 @@ test.describe("o tom do erro e o dourado (8.2, 13)", () => {
         "andou, e «não encontrei dourado» não pode querer dizer «não procurei»",
     ).toBeGreaterThan(0);
     expect(
-      cores.filter((cor) => aMesmaCor(cor, corDeAcao)),
-      "o dourado da página pública está gasto no «WiFi» (F3-03, 6.1); aqui o único " +
-        "dourado que pode haver é o anel de foco (13)",
+      cores.filter((cor) => aMesmaCor(cor, dourado)),
+      "nos eventos o único dourado que pode haver é o anel de foco (13)",
     ).toEqual([]);
-
-    const noWifi = await botaoDoWifi(page).evaluate(
-      (elemento) => getComputedStyle(elemento).backgroundColor,
-    );
-    expect(
-      aMesmaCor(noWifi, corDeAcao),
-      `guarda: o botão «${TEXTOS_DO_WIFI.wifi}» ficou a «${noWifi}» e não a ` +
-        "`--cor-acao`. Sem isto, a asserção de cima passava com o token a apontar " +
-        "para outra cor qualquer e não provava nada sobre esta secção.",
-    ).toBe(true);
   });
 });
 
@@ -1235,39 +1285,38 @@ test.describe("cor: o cartão não é creme e o dourado está gasto (4.1, 13)", 
     //
     //  - "a ementa continua a ser o objeto mais forte da página": os
     //    cartões de evento não são creme, senão competem com a carta (4.1);
-    //  - "o único dourado desta secção é o anel de foco": o dourado da
-    //    página pública está gasto no WiFi do cabeçalho (F3-03, 6.1).
+    //  - "o único dourado desta secção é o anel de foco" (13).
     //
-    // **O guarda é o botão do WiFi.** Sem ele, uma comparação de cores que
-    // deixasse de condizer — um `rgb()` que virasse `color(srgb …)`, um
+    // **O guarda é uma sonda dourada plantada na secção** (R-02: era o botão
+    // do WiFi, que deixou de ser dourado). Sem ele, uma comparação de cores
+    // que deixasse de condizer — um `rgb()` que virasse `color(srgb …)`, um
     // token renomeado — devolvia zero ocorrências de dourado e passava a
     // dizer que a secção está limpa. "Não consegui comparar" não pode valer
     // "não encontrei".
     await abrirComFixtura(page, TRES_EVENTOS);
 
-    const dourado = await corDoToken(page, "--cor-acao");
+    // R-02: o dourado lê-se do seu próprio token; o `--cor-acao` dentro do
+    // invólucro creme é bordo-noite.
+    const dourado = await corDoToken(page, "--cor-dourado-latao");
     const creme = await corDoToken(page, "--cor-creme-papel");
 
-    const fundoDoWifi = await botaoDoWifi(page).evaluate(
-      (elemento) => getComputedStyle(elemento).backgroundColor,
-    );
-    expect(
-      aMesmaCor(fundoDoWifi, dourado),
-      `guarda: o botão do WiFi devia ser dourado e mediu «${fundoDoWifi}». Se não ` +
-        "reconheço o dourado onde ele está, não posso afirmar que não está nos eventos.",
-    ).toBe(true);
+    const lerAsPintadas = () =>
+      seccaoDosEventos(page).evaluate((seccao) =>
+        [seccao, ...seccao.querySelectorAll("*")].map((elemento) => {
+          const estilo = getComputedStyle(elemento);
+          return {
+            marca: `${elemento.tagName.toLowerCase()}.${elemento.getAttribute("class") ?? ""}`,
+            fundo: estilo.backgroundColor,
+            texto: estilo.color,
+            fio: estilo.borderTopColor,
+          };
+        }),
+      );
 
-    const pintados = await seccaoDosEventos(page).evaluate((seccao) =>
-      [seccao, ...seccao.querySelectorAll("*")].map((elemento) => {
-        const estilo = getComputedStyle(elemento);
-        return {
-          marca: `${elemento.tagName.toLowerCase()}.${elemento.getAttribute("class") ?? ""}`,
-          fundo: estilo.backgroundColor,
-          texto: estilo.color,
-          fio: estilo.borderTopColor,
-        };
-      }),
+    await provarQueReconheceODourado(page, dourado, async () =>
+      (await lerAsPintadas()).flatMap((pintado) => [pintado.fundo, pintado.texto, pintado.fio]),
     );
+    const pintados = await lerAsPintadas();
 
     expect(pintados.length, "guarda: a secção não tinha elementos para medir").toBeGreaterThan(3);
 

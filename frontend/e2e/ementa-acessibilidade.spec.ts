@@ -181,7 +181,12 @@ test.describe("Q-04: alvos de toque", () => {
         // passam a apanhar a página inteira. Escrito à mão, este teste
         // contava os botões todos do ecrã e dizia que estavam dentro do
         // creme.
-        document.querySelectorAll(`.superficie-creme :is(${seletor})`).length,
+        //
+        // R-02: o âmbito passa a ser a lista da ementa. Com o invólucro creme
+        // do `App`, `.superficie-creme` era a página inteira, com o "WiFi" e
+        // os chips lá dentro. `#lista-da-ementa` serve com os cartões creme
+        // de hoje e com os cartões papel da Tarefa 8.
+        document.querySelectorAll(`#lista-da-ementa :is(${seletor})`).length,
       SELETOR_INTERATIVO,
     );
 

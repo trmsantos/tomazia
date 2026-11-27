@@ -191,7 +191,13 @@ test.describe("12.9: o dourado nunca dentro do creme", () => {
     await abrirAEmenta(page);
     await expect(cartoes(page)).not.toHaveCount(0);
 
-    const quantos = await page.locator(".superficie-creme").count();
+    // R-02: os cartões da carta, e não toda a `.superficie-creme`. Com o
+    // invólucro creme do `App`, o primeiro `.superficie-creme` passou a ser a
+    // página inteira, com a barra dos chips (painel, chip ativo dourado) lá
+    // dentro — o dourado que esta varredura deixa passar. Na Tarefa 8 os
+    // cartões passam a papel e o seletor acompanha.
+    const CARTOES_CREME = "#lista-da-ementa .superficie-creme";
+    const quantos = await page.locator(CARTOES_CREME).count();
     expect(
       quantos,
       "guarda: não há superfícies creme nesta página — não varri nada",
@@ -201,7 +207,7 @@ test.describe("12.9: o dourado nunca dentro do creme", () => {
     const achados: string[] = [];
 
     for (let indice = 0; indice < quantos; indice += 1) {
-      const cartao = page.locator(".superficie-creme").nth(indice);
+      const cartao = page.locator(CARTOES_CREME).nth(indice);
       await cartao.scrollIntoViewIfNeeded();
       const imagem = await cartao.screenshot();
 
@@ -281,7 +287,11 @@ test.describe("12.9: o dourado nunca dentro do creme", () => {
           );
         };
 
-        const dentro = [...document.querySelectorAll(".superficie-creme *")];
+        // R-02: `#lista-da-ementa *` e não `.superficie-creme *`. Com o
+        // invólucro creme do `App`, este apanhava a página inteira, incluindo
+        // a `FolhaEnviarFoto` fechada, cujo principal é dourado até à
+        // Tarefa 13. O que a regra protege é a carta.
+        const dentro = [...document.querySelectorAll("#lista-da-ementa *")];
         return {
           total: dentro.length,
           comDourado: dentro

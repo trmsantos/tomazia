@@ -95,6 +95,12 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
        * que havia a tapar era o nome em texto, e fica só porque mudar o
        * espaçamento não é desta tarefa.
        *
+       * **Papel e não painel (R-02, 3.2).** No painel o anel é dourado, e com o
+       * afastamento desenha-se por cima do cabeçalho, que passou a creme:
+       * dourado contra creme dá 1,72, abaixo dos 3 do foco visível. No papel o
+       * anel é o `--cor-foco` do papel (9,95 contra o creme), e a borda dos botões
+       * separa a ligação do cabeçalho.
+       *
        * **`:focus` e não `:focus-visible`**, ao contrário do que a 5.3 escreve.
        * A razão que a 5.3 dá para o `:focus-visible` é "não aparece a quem
        * carrega com o rato" — e aqui esse caso não existe: uma ligação que
@@ -109,21 +115,24 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
       <a
         href={`#${ID_DA_LISTA_DA_EMENTA}`}
         className={
-          "superficie-painel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
-          "items-center rounded-pequeno px-6 font-corpo font-forte text-corpo text-texto " +
-          "focus:translate-y-2"
+          "superficie-papel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
+          "items-center rounded-botao border-medio border-contorno px-6 font-corpo font-forte " +
+          "text-corpo text-texto focus:translate-y-2"
         }
       >
         {TEXTOS.saltar}
       </a>
 
-      <header className="superficie-painel fixed inset-x-0 top-0 z-20 h-cabecalho border-b border-contorno-superficie">
+      <header className="superficie-creme fixed inset-x-0 top-0 z-20 h-cabecalho border-b border-contorno-superficie">
         {/*
          * Superfície de ponta a ponta com conteúdo contido, como a barra de
          * chips: o fundo e o fio atravessam a janela, o nome e o botão vivem
          * nos mesmos 640 px da coluna. É esse alinhamento — logótipo, chips e
          * cartões na mesma coluna — que faz as duas camadas lerem como uma
          * peça só em vez de duas barras empilhadas (11).
+         *
+         * Creme desde o R-02 (3.2), como a página por baixo: o fio
+         * `border-contorno-superficie` é o que o separa dela.
          */}
         <div className="mx-auto flex h-full max-w-coluna items-center justify-between gap-4 px-4">
           {/*
@@ -152,10 +161,11 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
           </h1>
 
           {/*
-           * O único retângulo dourado **utilizável** da página. Com a Folha
-           * aberta passa a ser o "Copiar password", e este fica debaixo da
-           * cortina a 1,35 de contraste, fora do foco e fora do `aria-modal`
-           * (7.5).
+           * O "WiFi" é o principal do cabeçalho: no creme, o `--cor-acao` cheio
+           * do âmbito creme, com texto creme (13,27). Deixou de ser dourado no R-02 (3.2 e
+           * 3.10), e com ele caiu o argumento dos 1,35 de contraste debaixo
+           * da cortina (F3-03, 7.5): não há dourado na página para competir
+           * com o da Folha.
            */}
           <Botao
             variante="principal"

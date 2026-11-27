@@ -273,6 +273,41 @@ describe("o cabeçalho não tem estados", () => {
   });
 });
 
+/**
+ * R-02, 3.2 — o cabeçalho passa a creme, como a página.
+ *
+ * **Prova:** que o `<header>` escreve o âmbito creme e já não o painel, e
+ * que a ligação de salto passa ao papel com o raio e a borda dos botões. No
+ * painel o anel de foco era dourado, e com o afastamento desenhava-se por
+ * cima do cabeçalho creme a 1,72 de contraste, abaixo dos 3 do foco visível
+ * (Q-04). No papel o anel é bordo-tomazia (9,95 contra o creme).
+ *
+ * **Deixa passar:** as cores que as classes dão. Em jsdom o Tailwind não
+ * pinta nada; os rácios medem-se no `e2e/cabecalho.spec.ts`.
+ */
+describe("R-02: o cabeçalho no creme", () => {
+  it("o `<header>` é creme e não painel", () => {
+    const { container } = desenhar(A_CARREGAR);
+
+    expect(cabecalho(container)).toHaveClass("superficie-creme");
+    expect(cabecalho(container)).not.toHaveClass("superficie-painel");
+  });
+
+  it("a ligação de salto é papel, com o raio e a borda dos botões", () => {
+    desenhar(A_CARREGAR);
+    const ligacao = screen.getByRole("link", { name: TEXTOS_DO_WIFI.saltar });
+
+    expect(ligacao).toHaveClass(
+      "superficie-papel",
+      "rounded-botao",
+      "border-medio",
+      "border-contorno",
+    );
+    expect(ligacao).not.toHaveClass("superficie-painel");
+    expect(ligacao).not.toHaveClass("rounded-pequeno");
+  });
+});
+
 describe("a ligação «Saltar para a ementa»", () => {
   /**
    * **Prova:** que a ligação existe, que diz o que a tabela de 10 manda, que
