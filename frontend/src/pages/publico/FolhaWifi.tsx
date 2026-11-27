@@ -112,7 +112,7 @@ export type PropriedadesDaFolhaWifi = {
 
 export function FolhaWifi({ aberta, info, aoFechar }: PropriedadesDaFolhaWifi): ReactElement {
   return (
-    <Folha aberta={aberta} titulo={TEXTOS.wifi} aoFechar={aoFechar}>
+    <Folha aberta={aberta} titulo={TEXTOS.wifi} superficie="papel" aoFechar={aoFechar}>
       {/*
        * O conteúdo só existe com a Folha aberta, e é **isso** que leva a
        * mensagem da cópia embora quando ela fecha.
@@ -194,15 +194,15 @@ function ConteudoDoWifi({ info }: { info: EstadoDoInfo }): ReactElement {
           <div>
             <Etiqueta>{TEXTOS.password}</Etiqueta>
             {/*
-             * Tabular porque uma password lê-se caractere a caractere contra
-             * um teclado, e algarismos de largura variável desenham grupos que
-             * não existem. `select-all` para que um toque longo a apanhe
-             * inteira, sem pegas para acertar no escuro. E parte onde calhar,
-             * porque uma password não tem fronteiras de palavra (7.2).
+             * Sem `tabular-nums` (R-02, por R-01.md 6.8): a password herda o
+             * DM Sans do corpo, que não tem `tnum`, e a classe não fazia
+             * nada. `select-all` para que um toque longo a apanhe inteira,
+             * sem pegas para acertar no escuro. E parte onde calhar, porque
+             * uma password não tem fronteiras de palavra (7.2).
              */}
             <p
               id={ID_DA_PASSWORD}
-              className="quebra-onde-calhar select-all text-destaque font-forte tabular-nums text-texto"
+              className="quebra-onde-calhar select-all text-destaque font-forte text-texto"
             >
               {configurado.password}
             </p>

@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { contraste } from "../src/testes/contraste";
+import { TEXTOS_DA_GALERIA } from "../src/testes/galeria";
 import { horarioPadrao } from "../src/testes/visita-nos";
 import {
   ID_DA_PASSWORD,
@@ -32,6 +33,7 @@ import {
   esperarQueAPaginaPare,
   noFimDaPagina,
 } from "./apoio/ementa";
+import { botaoEnviarUmaFoto, fingirAGaleria } from "./apoio/galeria";
 
 /**
  * F3-03, 13.4 — as duas camadas no topo, medidas num browser a sério.
@@ -669,44 +671,62 @@ test.describe("a Folha do WiFi", () => {
   });
 
   /**
-   * **Prova:** que há no máximo **um** retângulo dourado utilizável, com e
-   * sem a Folha aberta — contando píxeis pintados, não classes.
+   * **Prova:** que há no máximo **um** retângulo dourado utilizável — na
+   * página, com a Folha do WiFi aberta e com a Folha de enviar foto aberta —
+   * contando píxeis pintados, não classes.
    *
    * A palavra que carrega a regra é *utilizável*: um dourado por baixo da
    * cortina da Folha está fora do alcance do foco e não conta (7.5).
    *
-   * R-02: o "WiFi" deixou de ser dourado (bordo-noite no creme), por isso a
-   * página sem a Folha não tem dourado nenhum, e o guarda é a prova do
-   * medidor e não o WiFi.
+   * R-02, D2: as duas Folhas públicas passaram ao papel, onde o único papel
+   * que resolve para dourado é `--cor-acao-dourada`. Por isso, além de contar,
+   * exige que **todo** o dourado alcançável seja `[data-variante="dourado"]`:
+   * um `principal` pintado de dourado (a Folha ainda no painel) falha aqui
+   * mesmo sendo um só. Na página pública de hoje o número esperado é 0.
    */
-  test("um retângulo dourado utilizável de cada vez", async ({ page }) => {
-    // R-02: depois do redesign a página não tem dourado nenhum; o guarda deixa
-    // de ser o WiFi e passa a ser a prova do medidor (regra 10). "Não li" e
-    // "não há" não podem dar o mesmo resultado: o medidor tem de acusar um
-    // dourado plantado e de ter olhado para mais de 20 elementos.
+  test("R-02, D2: um só dourado utilizável, e só da variante dourada", async ({ page }) => {
+    // R-02, D2: a galeria fingida, para o «Enviar uma foto» existir.
+    await fingirAGaleria(page);
     await abrirAPaginaPublica(page);
-    await provaDoMedidor(page);
 
-    const naPagina = await medirDourados(page);
-    expect(
-      naPagina.vistos,
-      "guarda: o medidor comparou 20 elementos ou menos — não mediu a página",
-    ).toBeGreaterThan(20);
-    const utilizaveis = naPagina.dourados.filter((um) => um.alcancavel);
-    expect(
-      utilizaveis.length,
-      `dourados utilizáveis: ${utilizaveis.map((um) => um.descricao).join("; ")}`,
-    ).toBeLessThanOrEqual(1);
+    async function medirAqui(ecra: string): Promise<void> {
+      // Regra 10: "não li" e "não há" não podem dar o mesmo resultado. O
+      // medidor tem de acusar um dourado plantado e de ter olhado para mais
+      // de 20 elementos, em cada ecrã.
+      await provaDoMedidor(page);
+      const medicao = await medirDourados(page);
+      expect(
+        medicao.vistos,
+        `[${ecra}] guarda: o medidor comparou 20 elementos ou menos — não mediu o ecrã`,
+      ).toBeGreaterThan(20);
+      const utilizaveis = medicao.dourados.filter((um) => um.alcancavel);
+      const descritos = utilizaveis.map((um) => um.descricao).join("; ");
+      expect(
+        utilizaveis.length,
+        `[${ecra}] dourados utilizáveis: ${descritos}`,
+      ).toBeLessThanOrEqual(1);
+      expect(
+        utilizaveis.filter((um) => !um.dourado).map((um) => um.descricao),
+        `[${ecra}] dourado pintado fora de \`[data-variante="dourado"]\` (D2)`,
+      ).toEqual([]);
+    }
+
+    await medirAqui("página");
 
     await abrirAFolha(page);
+    await medirAqui("Folha do WiFi");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
 
-    const comAFolha = await medirDourados(page);
-    expect(comAFolha.vistos).toBeGreaterThan(20);
-    const comFolha = comAFolha.dourados.filter((um) => um.alcancavel);
-    expect(
-      comFolha.length,
-      `com a Folha aberta há, no máximo, um dourado utilizável (7.5): ${comFolha.map((um) => um.descricao).join("; ")}`,
-    ).toBeLessThanOrEqual(1);
+    await expect(
+      botaoEnviarUmaFoto(page),
+      "não encontrei o «Enviar uma foto»: isto é a ausência do botão, não uma Folha que não abriu",
+    ).toBeVisible({ timeout: 5_000 });
+    await botaoEnviarUmaFoto(page).click();
+    await expect(
+      page.getByRole("dialog").getByRole("heading", { name: TEXTOS_DA_GALERIA.folhaTitulo }),
+    ).toBeVisible();
+    await medirAqui("Folha de enviar foto");
   });
 
   // R-02: o caminho de erro do medidor. Um token vazio ou inválido tem de

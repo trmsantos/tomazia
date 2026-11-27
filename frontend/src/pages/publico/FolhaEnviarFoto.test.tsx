@@ -1144,3 +1144,27 @@ describe("a enviar (6.5, 6.6)", () => {
     expect(botao).toHaveAttribute("aria-disabled", "true");
   });
 });
+
+/**
+ * R-02, D2: a Folha de enviar foto é pública e assenta no papel, onde o
+ * `principal` é bordo-noite cheio e não dourado.
+ *
+ * **Deixa passar:** a cor pintada. Mede-se em `e2e/cabecalho.spec.ts`.
+ */
+describe("R-02, D2: a Folha no papel", () => {
+  it("o painel da Folha tem `superficie-papel` e não `superficie-painel`", () => {
+    render(<FolhaEnviarFoto aberta aoFechar={vi.fn()} />);
+
+    const painel = screen.getByRole("dialog").firstElementChild;
+    if (painel === null) throw new Error("o <dialog> não tem o painel por dentro");
+    const classes = painel.className.split(/\s+/);
+    expect(classes).toContain("superficie-papel");
+    expect(classes).not.toContain("superficie-painel");
+  });
+
+  it("«Enviar foto» é `principal`", () => {
+    render(<FolhaEnviarFoto aberta aoFechar={vi.fn()} />);
+
+    expect(botaoDeEnviar()).toHaveAttribute("data-variante", "principal");
+  });
+});

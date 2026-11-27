@@ -312,6 +312,11 @@ export function medirDourados(pagina: Page): Promise<MedicaoDeDourados> {
  * (`style.background = ...`): a CSP só bloqueia o atributo `style` escrito
  * no HTML, não as propriedades. Fica no canto, por cima de tudo, para ser
  * alcançável; retira-se sempre, mesmo que a medição falhe.
+ *
+ * R-02, D2: com uma Folha aberta, o `<dialog>` está na camada de topo e tapa
+ * o `<body>` inteiro, por isso um dourado plantado no `<body>` nunca seria
+ * alcançável e a prova falhava sem o medidor ter culpa. Planta-se dentro do
+ * `<dialog>` aberto, quando há um, que é onde o foco está.
  */
 export async function provaDoMedidor(pagina: Page): Promise<void> {
   const antes = await medirDourados(pagina);
@@ -325,7 +330,8 @@ export async function provaDoMedidor(pagina: Page): Promise<void> {
     prova.style.height = "20px";
     prova.style.zIndex = "2147483647";
     prova.style.background = "var(--cor-dourado-latao)";
-    document.body.append(prova);
+    const abertos = document.querySelectorAll("dialog[open]");
+    (abertos.item(abertos.length - 1) ?? document.body).append(prova);
   });
   try {
     const depois = await medirDourados(pagina);

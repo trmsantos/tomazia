@@ -9,6 +9,7 @@
  *   aberta: boolean;
  *   titulo: string;
  *   aoFechar: () => void;
+ *   superficie?: "painel" | "papel"; // R-02, D2; omissão "painel"
  *   children: ReactNode;
  * }): JSX.Element
  * ```
@@ -308,6 +309,37 @@ describe("Folha", () => {
     expect(classes).toContain("font-titulo");
     expect(classes).toContain("text-titulo");
     expect(classes.filter((classe) => /^font-(normal|medio|forte)$/.test(classe))).toEqual([]);
+  });
+
+  // R-02, D2: a Folha escolhe o âmbito do painel. Por omissão continua no
+  // painel (a gestão fica lá até ao R-03); com `superficie="papel"` muda de
+  // âmbito e não fica com as duas classes, que se pisariam uma à outra.
+  function classesDoPainel(): string[] {
+    const painel = dialogoNoDocumento().firstElementChild;
+    if (painel === null) throw new Error("o <dialog> não tem o painel por dentro");
+    return painel.className.split(/\s+/);
+  }
+
+  it("R-02, D2: sem `superficie`, o painel fica no âmbito painel", () => {
+    render(
+      <Folha aberta titulo="WiFi" aoFechar={vi.fn()}>
+        <p>Rede: Bar da Tomazia</p>
+      </Folha>,
+    );
+
+    expect(classesDoPainel()).toContain("superficie-painel");
+    expect(classesDoPainel()).not.toContain("superficie-papel");
+  });
+
+  it('R-02, D2: com `superficie="papel"`, o painel passa ao papel e deixa o painel', () => {
+    render(
+      <Folha aberta titulo="WiFi" superficie="papel" aoFechar={vi.fn()}>
+        <p>Rede: Bar da Tomazia</p>
+      </Folha>,
+    );
+
+    expect(classesDoPainel()).toContain("superficie-papel");
+    expect(classesDoPainel()).not.toContain("superficie-painel");
   });
 
   it("nada dentro da Folha tem style inline", () => {
