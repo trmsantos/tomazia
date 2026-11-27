@@ -330,6 +330,10 @@ export async function provaDoMedidor(pagina: Page): Promise<void> {
     prova.style.height = "20px";
     prova.style.zIndex = "2147483647";
     prova.style.background = "var(--cor-dourado-latao)";
+    // O último `dialog[open]` pela ordem do DOM, não pelo topo da camada de
+    // topo: hoje só há um modal aberto de cada vez e os dois coincidem. Com
+    // dois modais abertos ao mesmo tempo, isto teria de mudar para o que foi
+    // aberto por último (o que está por cima), que o DOM não diz.
     const abertos = document.querySelectorAll("dialog[open]");
     (abertos.item(abertos.length - 1) ?? document.body).append(prova);
   });

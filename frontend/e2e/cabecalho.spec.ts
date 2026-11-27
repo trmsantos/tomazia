@@ -33,7 +33,9 @@ import {
   esperarQueAPaginaPare,
   noFimDaPagina,
 } from "./apoio/ementa";
-import { botaoEnviarUmaFoto, fingirAGaleria } from "./apoio/galeria";
+import { focarPorTeclado } from "./apoio/foco";
+import { botaoDeEnviarFoto, botaoEnviarUmaFoto, fingirAGaleria } from "./apoio/galeria";
+import { aMesmaCor, corDoToken } from "./apoio/visita-nos";
 
 /**
  * F3-03, 13.4 — as duas camadas no topo, medidas num browser a sério.
@@ -709,12 +711,61 @@ test.describe("a Folha do WiFi", () => {
         utilizaveis.filter((um) => !um.dourado).map((um) => um.descricao),
         `[${ecra}] dourado pintado fora de \`[data-variante="dourado"]\` (D2)`,
       ).toEqual([]);
+      // R-02: a página pública não tem nenhum botão dourado.
+      expect(utilizaveis, `[${ecra}] dourados utilizáveis: ${descritos}`).toHaveLength(0);
+    }
+
+    /**
+     * R-02, D2 (regra 10): numa Folha, só se mede com ela parada e com o
+     * principal inteiro na janela. A meio do `folha-sobe` (`translateY`) ou
+     * com o botão abaixo da dobra, um dourado dava "não alcançável" e o teste
+     * passava sem razão. O `toBeVisible` não chega: mede a caixa, não a
+     * janela. Depois da medição, o controlo positivo: o fundo do principal é
+     * o bordo-noite lido no âmbito da Folha, o que prova que o botão estava lá
+     * para ser medido e que não é dourado.
+     */
+    async function medirNaFolha(ecra: string, principal: Locator): Promise<void> {
+      const pendentes = await page.evaluate(async () => {
+        const finitas = document
+          .getAnimations()
+          .filter((animacao) => animacao.effect?.getComputedTiming().iterations !== Infinity);
+        await Promise.all(finitas.map((animacao) => animacao.finished));
+        return document.getAnimations().filter((animacao) => animacao.playState === "running")
+          .length;
+      });
+      expect(pendentes, `[${ecra}] guarda: ainda há animações a correr`).toBe(0);
+
+      await principal.scrollIntoViewIfNeeded();
+      await expect(
+        principal,
+        `[${ecra}] o principal tem de estar inteiro na janela`,
+      ).toBeInViewport({ ratio: 1 });
+
+      await medirAqui(ecra);
+
+      const cores = await principal.evaluate((botao) => {
+        const ambito = botao.closest("dialog[open] > div");
+        if (ambito === null) return null;
+        const prova = document.createElement("span");
+        prova.style.color = "var(--cor-bordo-noite)";
+        ambito.append(prova);
+        const bordoNoite = getComputedStyle(prova).color;
+        prova.remove();
+        return { fundo: getComputedStyle(botao).backgroundColor, bordoNoite };
+      });
+      expect(
+        cores,
+        `[${ecra}] guarda: o principal não está dentro do painel da Folha`,
+      ).not.toBeNull();
+      expect(cores?.fundo, `[${ecra}] o principal devia ser bordo-noite cheio no papel (D2)`).toBe(
+        cores?.bordoNoite,
+      );
     }
 
     await medirAqui("página");
 
     await abrirAFolha(page);
-    await medirAqui("Folha do WiFi");
+    await medirNaFolha("Folha do WiFi", botaoDeCopiar(page));
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog[open]")).toHaveCount(0);
 
@@ -726,7 +777,36 @@ test.describe("a Folha do WiFi", () => {
     await expect(
       page.getByRole("dialog").getByRole("heading", { name: TEXTOS_DA_GALERIA.folhaTitulo }),
     ).toBeVisible();
-    await medirAqui("Folha de enviar foto");
+    await medirNaFolha("Folha de enviar foto", botaoDeEnviarFoto(page));
+  });
+
+  // R-02 (Task 11): no papel o `--cor-foco` é o bordo-tomazia, não o dourado
+  // da raiz. O "Copiar password" vive na Folha papel, e o anel compara-se com
+  // o bordo-tomazia, no padrão de `visita-nos.spec.ts`.
+  test("R-02: na Folha papel, o anel de foco do «Copiar password» é bordo-tomazia", async ({
+    page,
+  }) => {
+    await abrirAPaginaPublica(page);
+    await abrirAFolha(page);
+    await expect(botaoDeCopiar(page)).toBeVisible();
+    const foco = await corDoToken(page, "--cor-bordo-tomazia");
+
+    await focarPorTeclado(page, botaoDeCopiar(page));
+    const anel = await botaoDeCopiar(page).evaluate((el) => {
+      const estilo = getComputedStyle(el);
+      return {
+        estilo: estilo.outlineStyle,
+        espessura: Number.parseFloat(estilo.outlineWidth),
+        cor: estilo.outlineColor,
+      };
+    });
+
+    expect(anel.estilo, "«Copiar password»: sem anel").not.toBe("none");
+    expect(anel.espessura, "«Copiar password»: espessura do anel").toBeGreaterThanOrEqual(2);
+    expect(
+      aMesmaCor(anel.cor, foco),
+      `«Copiar password»: o anel devia ser o bordo-tomazia do papel, é ${anel.cor}`,
+    ).toBe(true);
   });
 
   // R-02: o caminho de erro do medidor. Um token vazio ou inválido tem de
