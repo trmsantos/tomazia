@@ -129,15 +129,35 @@ trap "rm -f '${corpo_tmp}'" EXIT
 # sai texto imprimível: bytes de controlo e binário são descartados.
 mostrar_resposta() {
   local etiqueta="$1" codigo="$2" tipo="$3"
-  local excerto
+  local excerto estado_leitura tamanho
   tipo=$(printf '%s' "$tipo" | LC_ALL=C tr -cd '[:print:]')
   tipo="${tipo//"$TOMAZIA_CPANEL_TOKEN"/[REDIGIDO]}"
+  echo "pedir-deploy.sh: resposta em ${etiqueta}: HTTP ${codigo}, Content-Type: ${tipo:-desconhecido}." >&2
   # LC_ALL=C: `[:print:]` por bytes, sem depender do locale do runner.
-  # Lê no máximo 64 KiB (o resto nunca é lido) e só depois redige e corta.
+  # Lê no máximo 64 KiB (o resto nunca é lido). O estado da leitura é
+  # capturado à mão (regra 10): não conseguir ler não é "corpo vazio".
+  set +e
   excerto=$(head -c 65536 "$corpo_tmp" | LC_ALL=C tr '\n\r\t' '   ' | LC_ALL=C tr -cd '[:print:]')
+  estado_leitura=$?
+  tamanho=$(wc -c <"$corpo_tmp")
+  set -e
+  if [ "$estado_leitura" -ne 0 ]; then
+    echo "pedir-deploy.sh: não consegui ler o corpo da resposta." >&2
+    return 0
+  fi
+  # Se o corpo passa dos 64 KiB, o fim do excerto pode ter um prefixo do
+  # token cortado pela leitura (que a redação literal não apanharia): tiram-se
+  # os últimos ${#TOKEN} caracteres. O excerto final tem 400, por isso nada
+  # que se mostre depende dessa cauda. Redige-se antes de cortar aos 400.
+  if [ -z "$tamanho" ] || [ "$tamanho" -gt 65536 ] 2>/dev/null; then
+    if [ "${#excerto}" -ge "${#TOMAZIA_CPANEL_TOKEN}" ]; then
+      excerto="${excerto:0:${#excerto}-${#TOMAZIA_CPANEL_TOKEN}}"
+    else
+      excerto=""
+    fi
+  fi
   excerto="${excerto//"$TOMAZIA_CPANEL_TOKEN"/[REDIGIDO]}"
   excerto="${excerto:0:400}"
-  echo "pedir-deploy.sh: resposta em ${etiqueta}: HTTP ${codigo}, Content-Type: ${tipo:-desconhecido}." >&2
   echo "pedir-deploy.sh: corpo> ${excerto}" >&2
 }
 
@@ -192,8 +212,23 @@ chamar_uapi() {
   # A UAPI responde sempre 200, mesmo quando falha: o que importa é o campo
   # `status` do JSON, nunca o código HTTP. O estado do jq é distinguido
   # explicitamente (regra 10): um erro de JSON é uma avaria (HTML de login,
-  # corpo truncado, corpo vazio), nunca "sucesso silencioso".
-  local status_bruto estado_jq mensagem
+  # corpo truncado), nunca "sucesso silencioso". O corpo vazio (ou só com
+  # espaços) é tratado à parte, antes do jq: `jq` sobre um ficheiro vazio
+  # sai com 0 e sem saída, o que passava por "status ausente".
+  local status_bruto estado_jq mensagem conteudo estado_tr
+  set +e
+  conteudo=$(LC_ALL=C tr -d '[:space:]' <"$corpo_tmp")
+  estado_tr=$?
+  set -e
+  if [ "$estado_tr" -ne 0 ]; then
+    echo "pedir-deploy.sh: não consegui ler o corpo da resposta em ${etiqueta}." >&2
+    exit 1
+  fi
+  if [ -z "$conteudo" ]; then
+    echo "pedir-deploy.sh: a resposta da UAPI em ${etiqueta} veio vazia." >&2
+    mostrar_resposta "$etiqueta" "$codigo_http" "$tipo_conteudo"
+    exit 1
+  fi
   set +e
   status_bruto=$(jq -r '.status // empty' "$corpo_tmp" 2>/dev/null)
   estado_jq=$?

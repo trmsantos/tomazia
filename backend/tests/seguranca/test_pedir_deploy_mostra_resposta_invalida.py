@@ -134,6 +134,7 @@ def test_token_no_corpo_cortado_pelo_limite_sai_redigido(tmp_path: Path) -> None
 def test_token_no_content_type_sai_redigido(tmp_path: Path) -> None:
     p, _ = _correr(tmp_path, b"<html></html>", tipo=f"text/html; x={TOKEN}")
     assert TOKEN not in p.stderr
+    assert "[REDIGIDO]" in p.stderr
 
 
 def test_corpo_binario_sai_sem_caracteres_de_controlo(tmp_path: Path) -> None:
@@ -155,3 +156,35 @@ def test_corpo_muito_comprido_e_truncado_a_400_bytes(tmp_path: Path) -> None:
     assert len(excerto) == 400
     assert "FIM-NUNCA-VISTO" not in p.stderr
     assert len(p.stderr) < 1500
+
+
+def test_corpo_vazio_com_http_200_e_resposta_invalida(tmp_path: Path) -> None:
+    p, urls = _correr(tmp_path, b"")
+    assert p.returncode != 0
+    assert urls == [URL_UPDATE], urls
+    assert "veio vazia" in p.stderr
+    assert "HTTP 200" in p.stderr
+    assert "status=ausente" not in p.stderr
+
+
+def test_corpo_so_com_espacos_tambem_e_vazio(tmp_path: Path) -> None:
+    p, urls = _correr(tmp_path, b" \n\t\r\n ")
+    assert p.returncode != 0
+    assert urls == [URL_UPDATE], urls
+    assert "veio vazia" in p.stderr
+    assert "status=ausente" not in p.stderr
+
+
+def test_token_na_fronteira_dos_64_kib_nao_deixa_prefixo(tmp_path: Path) -> None:
+    corpo = b"\x01" * 65526 + TOKEN.encode() + b"<html>"
+    p, _ = _correr(tmp_path, corpo)
+    assert p.returncode != 0
+    assert TOKEN not in p.stderr
+    assert TOKEN[:6] not in p.stderr
+
+
+def test_sem_content_type_diz_desconhecido(tmp_path: Path) -> None:
+    p, _ = _correr(tmp_path, b"<html></html>", tipo="")
+    assert p.returncode != 0
+    assert "HTTP 200" in p.stderr
+    assert "Content-Type: desconhecido" in p.stderr
