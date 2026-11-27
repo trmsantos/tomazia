@@ -145,18 +145,22 @@ mostrar_resposta() {
     echo "pedir-deploy.sh: não consegui ler o corpo da resposta." >&2
     return 0
   fi
-  # Se o corpo passa dos 64 KiB, o fim do excerto pode ter um prefixo do
-  # token cortado pela leitura (que a redação literal não apanharia): tiram-se
-  # os últimos ${#TOKEN} caracteres. O excerto final tem 400, por isso nada
-  # que se mostre depende dessa cauda. Redige-se antes de cortar aos 400.
-  if [ -z "$tamanho" ] || [ "$tamanho" -gt 65536 ] 2>/dev/null; then
-    if [ "${#excerto}" -ge "${#TOMAZIA_CPANEL_TOKEN}" ]; then
-      excerto="${excerto:0:${#excerto}-${#TOMAZIA_CPANEL_TOKEN}}"
+  # Ordem importa: 1) redigir o token inteiro; 2) se o corpo passa dos 64 KiB,
+  # o fim do excerto pode ter um PREFIXO do token cortado pela leitura (que a
+  # redação literal não apanha), por isso aparam-se os últimos ${#TOKEN}-1
+  # caracteres (um prefixo tem no máximo esse tamanho); 3) cortar aos 400.
+  # Aparar antes de redigir deixava prefixos de tokens inteiros perto do fim.
+  excerto="${excerto//"$TOMAZIA_CPANEL_TOKEN"/[REDIGIDO]}"
+  tamanho="${tamanho//[^0-9]/}"
+  # Sem um número fiável, apara-se sempre (falha fechada, regra 10).
+  if [ -z "$tamanho" ] || [ "$tamanho" -gt 65536 ]; then
+    local cauda=$((${#TOMAZIA_CPANEL_TOKEN} - 1))
+    if [ "${#excerto}" -gt "$cauda" ]; then
+      excerto="${excerto:0:${#excerto}-cauda}"
     else
       excerto=""
     fi
   fi
-  excerto="${excerto//"$TOMAZIA_CPANEL_TOKEN"/[REDIGIDO]}"
   excerto="${excerto:0:400}"
   echo "pedir-deploy.sh: corpo> ${excerto}" >&2
 }
@@ -215,20 +219,23 @@ chamar_uapi() {
   # corpo truncado), nunca "sucesso silencioso". O corpo vazio (ou só com
   # espaços) é tratado à parte, antes do jq: `jq` sobre um ficheiro vazio
   # sai com 0 e sem saída, o que passava por "status ausente".
-  local status_bruto estado_jq mensagem conteudo estado_tr
+  local status_bruto estado_jq mensagem estado_grep
   set +e
-  conteudo=$(LC_ALL=C tr -d '[:space:]' <"$corpo_tmp")
-  estado_tr=$?
+  LC_ALL=C grep -q '[^[:space:]]' "$corpo_tmp"
+  estado_grep=$?
   set -e
-  if [ "$estado_tr" -ne 0 ]; then
-    echo "pedir-deploy.sh: não consegui ler o corpo da resposta em ${etiqueta}." >&2
-    exit 1
-  fi
-  if [ -z "$conteudo" ]; then
-    echo "pedir-deploy.sh: a resposta da UAPI em ${etiqueta} veio vazia." >&2
-    mostrar_resposta "$etiqueta" "$codigo_http" "$tipo_conteudo"
-    exit 1
-  fi
+  case "$estado_grep" in
+    0) ;; # tem conteúdo
+    1)
+      echo "pedir-deploy.sh: a resposta da UAPI em ${etiqueta} veio vazia." >&2
+      mostrar_resposta "$etiqueta" "$codigo_http" "$tipo_conteudo"
+      exit 1
+      ;;
+    *)
+      echo "pedir-deploy.sh: não consegui ler o corpo da resposta em ${etiqueta}." >&2
+      exit 1
+      ;;
+  esac
   set +e
   status_bruto=$(jq -r '.status // empty' "$corpo_tmp" 2>/dev/null)
   estado_jq=$?

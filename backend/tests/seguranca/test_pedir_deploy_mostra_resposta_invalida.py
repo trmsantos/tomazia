@@ -21,6 +21,8 @@ import stat
 import subprocess
 from pathlib import Path
 
+import pytest
+
 RAIZ_REPO = Path(__file__).resolve().parents[3]
 CAMINHO_SCRIPT = RAIZ_REPO / "deploy" / "pedir-deploy.sh"
 
@@ -188,3 +190,16 @@ def test_sem_content_type_diz_desconhecido(tmp_path: Path) -> None:
     assert p.returncode != 0
     assert "HTTP 200" in p.stderr
     assert "Content-Type: desconhecido" in p.stderr
+
+
+@pytest.mark.parametrize("k", [3, len(TOKEN) - 1])
+def test_token_inteiro_perto_do_fim_da_janela_sai_redigido(
+    tmp_path: Path, k: int
+) -> None:
+    # O token cabe inteiro na janela de 64 KiB, mas fica a menos de len(TOKEN)
+    # caracteres do fim: aparar antes de redigir deixava-lhe um prefixo.
+    corpo = b"\x01" * 65000 + TOKEN.encode() + b"z" * k + b"\x01" * 2000
+    p, _ = _correr(tmp_path, corpo)
+    assert p.returncode != 0
+    assert TOKEN not in p.stderr
+    assert TOKEN[:3] not in p.stderr
