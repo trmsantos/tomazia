@@ -245,19 +245,24 @@ export function medirDourados(pagina: Page): Promise<MedicaoDeDourados> {
       .getPropertyValue("--cor-dourado-latao")
       .trim();
 
-    const paraRgb = (cor: string): string | null => {
+    // R-02: "não consegui ler" lança, e lança também quando o token está
+    // vazio ou é inválido. Aí `style.color = cor` é ignorado e a cor
+    // computada é a herdada: o alvo ficava errado sem erro nenhum e dava
+    // `dourados: []` com `vistos > 0` (regra 10).
+    const erroDeLeitura = "não consegui ler --cor-dourado-latao";
+    if (dourado === "") throw new Error(erroDeLeitura);
+
+    const corComputada = (cor: string | null): string => {
       const prova = document.createElement("span");
-      prova.style.color = cor;
+      if (cor !== null) prova.style.color = cor;
       document.body.append(prova);
       const lido = getComputedStyle(prova).color;
       prova.remove();
-      return lido === "" ? null : lido;
+      return lido;
     };
 
-    const alvo = paraRgb(dourado);
-    // R-02: "não consegui ler" já não devolve `[]`, que se confundia com
-    // "não há dourados" (regra 10).
-    if (alvo === null) throw new Error("não consegui ler --cor-dourado-latao");
+    const alvo = corComputada(dourado);
+    if (alvo === "" || alvo === corComputada(null)) throw new Error(erroDeLeitura);
 
     const encontrados: { descricao: string; alcancavel: boolean; dourado: boolean }[] = [];
     let vistos = 0;

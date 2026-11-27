@@ -644,6 +644,20 @@ test.describe("a Folha do WiFi", () => {
     ).toBeLessThanOrEqual(1);
   });
 
+  // R-02: o caminho de erro do medidor. Um token vazio ou inválido tem de
+  // rejeitar, e não dar `dourados: []` (regra 10).
+  for (const [nome, valor] of [
+    ["vazio", " "],
+    ["inválido", "isto-nao-e-uma-cor"],
+  ] as const) {
+    test(`o medidor de dourados rejeita com o token ${nome}`, async ({ page }) => {
+      await abrirAPaginaPublica(page);
+      await page.addStyleTag({ content: `:root { --cor-dourado-latao: ${valor}; }` });
+
+      await expect(medirDourados(page)).rejects.toThrow("não consegui ler --cor-dourado-latao");
+    });
+  }
+
   /**
    * **Prova:** que a password se lê à distância de um braço, que se
    * seleciona inteira com um toque e que parte onde calha.
