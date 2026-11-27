@@ -424,3 +424,29 @@ describe("o nome acessível da secção vem do <h2>, pelo id do contrato (3)", (
     );
   });
 });
+
+// R-02 (3.7): a grelha no estilo B.
+describe("R-02: a grelha no estilo B", () => {
+  it("o esqueleto tem gap-2 e não gap-1", () => {
+    clienteFalso();
+    render(<Galeria />);
+
+    const grelha = within(seccao()).getByRole("list", { hidden: true });
+    expect(grelha).toHaveClass("gap-2");
+    expect(grelha).not.toHaveClass("gap-1");
+  });
+
+  it("a grelha tem gap-2 e não gap-1, e o botão de cada foto tem rounded-pequeno", async () => {
+    await comResposta(SEIS_FOTOS);
+
+    const grelha = within(seccao()).getByRole("list");
+    expect(grelha).toHaveClass("gap-2");
+    expect(grelha).not.toHaveClass("gap-1");
+
+    const botoes = within(grelha).getAllByRole("button");
+    expect(botoes).toHaveLength(6);
+    for (const botao of botoes) {
+      expect(botao).toHaveClass("rounded-pequeno");
+    }
+  });
+});

@@ -81,7 +81,7 @@ function Esqueleto(): ReactElement {
   return (
     <ul
       aria-busy="true"
-      className="mx-auto grid max-w-coluna grid-cols-2 gap-1 px-4 lg:grid-cols-3"
+      className="mx-auto grid max-w-coluna grid-cols-2 gap-2 px-4 lg:grid-cols-3"
     >
       {Array.from({ length: QUANTAS_CABEM }, (_valor, indice) => (
         <li
@@ -114,7 +114,7 @@ function ItemDaGrelha({ foto, onAbrir }: { foto: FotoPublica; onAbrir: () => voi
       <button
         type="button"
         aria-label={falhou ? altDaFoto(foto) : undefined}
-        className="block w-full"
+        className="block w-full rounded-pequeno"
         onClick={onAbrir}
       >
         {falhou ? (
@@ -244,7 +244,7 @@ export function Galeria(): ReactElement {
             </Botao>
           </div>
 
-          <ul className="mx-auto grid max-w-coluna grid-cols-2 gap-1 px-4 lg:grid-cols-3">
+          <ul className="mx-auto grid max-w-coluna grid-cols-2 gap-2 px-4 lg:grid-cols-3">
             {visiveis.map((foto, indice) => (
               <ItemDaGrelha
                 key={foto.id}
