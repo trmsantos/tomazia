@@ -613,7 +613,7 @@ export function Ementa(): ReactElement {
           id={ID_DA_BARRA}
           ref={barraRef}
           aria-hidden={estado.estado === "a-carregar" || undefined}
-          className="superficie-painel sticky top-cabecalho z-10 h-barra border-b border-contorno-superficie"
+          className="superficie-creme sticky top-cabecalho z-10 h-barra border-b border-contorno-superficie"
         >
           {estado.estado === "a-carregar" && (
             <div className="mx-auto flex h-full max-w-coluna items-center gap-2 px-4">
@@ -632,9 +632,9 @@ export function Ementa(): ReactElement {
                * página para alguém escrever um `w-5`, que não existe e
                * desaparece sem dar erro.
                */}
-              <div className="min-h-toque w-1/4 rounded-pequeno bg-fio-interno" />
-              <div className="min-h-toque w-1/3 rounded-pequeno bg-fio-interno" />
-              <div className="min-h-toque w-1/2 rounded-pequeno bg-fio-interno" />
+              <div className="min-h-toque w-1/4 rounded-cheio bg-fio-interno" />
+              <div className="min-h-toque w-1/3 rounded-cheio bg-fio-interno" />
+              <div className="min-h-toque w-1/2 rounded-cheio bg-fio-interno" />
             </div>
           )}
 
@@ -667,7 +667,7 @@ export function Ementa(): ReactElement {
                 ref={lupaRef}
                 aria-label={TEXTOS.abrirPesquisa}
                 onClick={abrirPesquisa}
-                className="ml-2 mr-4 inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center rounded-pequeno border border-contorno text-texto"
+                className="ml-2 mr-4 inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center rounded-cheio border border-contorno bg-controlo text-texto"
               >
                 <IconeDeLupa />
               </button>
@@ -700,13 +700,13 @@ export function Ementa(): ReactElement {
                 onChange={(evento) => {
                   escrever(evento.target.value);
                 }}
-                className="min-h-toque w-full min-w-0 flex-1 rounded-pequeno border border-contorno bg-transparent px-3 text-corpo text-texto placeholder:text-texto-suave"
+                className="min-h-toque w-full min-w-0 flex-1 rounded-campo border border-contorno bg-controlo px-3 text-corpo text-texto placeholder:text-texto-suave"
               />
               <button
                 type="button"
                 aria-label={TEXTOS.fecharPesquisa}
                 onClick={fecharPesquisa}
-                className="inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center rounded-pequeno text-texto"
+                className="inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center rounded-cheio text-texto"
               >
                 <IconeDeFechar />
               </button>

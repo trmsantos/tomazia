@@ -720,6 +720,48 @@ describe("tentar outra vez", () => {
   });
 });
 
+describe("a barra no estilo B", () => {
+  // R-02: a barra passa a creme, a lupa é uma cápsula e o campo tem raio de campo.
+  it("a barra é creme, não painel, e nenhum elemento dela tem `rounded-pequeno`", async () => {
+    await desenharComEmenta();
+    const barra = document.getElementById("barra-da-ementa") as HTMLElement;
+
+    expect(barra).toHaveClass("superficie-creme", "sticky", "top-cabecalho", "h-barra");
+    expect(barra).not.toHaveClass("superficie-painel");
+    expect(barra.querySelectorAll(".rounded-pequeno")).toHaveLength(0);
+  });
+
+  it("a lupa é cápsula sobre `bg-controlo`", async () => {
+    await desenharComEmenta();
+    const lupa = screen.getByRole("button", { name: TEXTOS_DA_EMENTA.abrirPesquisa });
+
+    expect(lupa).toHaveClass("rounded-cheio", "bg-controlo");
+  });
+
+  it("o campo de pesquisa tem `rounded-campo` e `bg-controlo`, e o fechar é cápsula", async () => {
+    await desenharComEmenta();
+    const campo = abrirPesquisa();
+    const barra = document.getElementById("barra-da-ementa") as HTMLElement;
+
+    expect(campo).toHaveClass("rounded-campo", "bg-controlo");
+    expect(campo).not.toHaveClass("bg-transparent");
+    expect(screen.getByRole("button", { name: TEXTOS_DA_EMENTA.fecharPesquisa })).toHaveClass(
+      "rounded-cheio",
+    );
+    expect(barra.querySelectorAll(".rounded-pequeno")).toHaveLength(0);
+  });
+
+  it("o esqueleto dos chips é em cápsula", () => {
+    clienteFalso();
+    const { container } = render(<Ementa />);
+    const barra = container.querySelector("#barra-da-ementa") as HTMLElement;
+
+    expect(barra).toHaveClass("superficie-creme");
+    expect(barra.querySelectorAll(".rounded-pequeno")).toHaveLength(0);
+    expect(barra.querySelectorAll(".rounded-cheio").length).toBe(3);
+  });
+});
+
 describe("a pesquisa", () => {
   it("a lupa tem nome acessível e abre o campo no lugar dos chips", async () => {
     await desenharComEmenta();
