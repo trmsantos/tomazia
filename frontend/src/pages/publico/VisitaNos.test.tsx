@@ -263,7 +263,8 @@ describe("o horário: a linha do momento e a tabela (5.1, 5.2)", () => {
 
     expect(periodos.map((p) => p.textContent)).toEqual(["12:00 às 15:00", "19:00 às 02:00"]);
     expect(celula.className).toMatch(/text-right/);
-    expect(celula.outerHTML).toMatch(/tabular-nums/);
+    // R-02, D1: o DM Sans não tem tnum, R-01.md 6.8.
+    expect(celula.outerHTML).not.toMatch(/tabular-nums/);
 
     // Um dia com um só período também vai num <span class="block">, e o período que
     // passa da meia-noite não leva anotação.
@@ -407,8 +408,25 @@ describe("o horário: a linha do momento e a tabela (5.1, 5.2)", () => {
             /\bfont-forte\b/.test(celula.className),
             `${linha.textContent ?? ""} (${destacada ? "destacada" : "normal"})`,
           ).toBe(destacada);
+          if (!destacada) expect(celula.className).toMatch(/\bfont-normal\b/);
         }
       }
+    });
+
+    // R-02, D1: o DM Sans não tem tnum, R-01.md 6.8.
+    it("nenhum elemento da secção tem tabular-nums (a tabela e o telefone existem)", () => {
+      const { container } = desenhar(pronto(infoCompleta()), { momento: MOMENTOS.qui17h00 });
+      const s = seccao(container);
+
+      // Guarda (regra 10): sem estes, a varredura passaria por não ter onde procurar.
+      expect(linhasDaTabela(container)).toHaveLength(7);
+      expect(s.querySelector('a[href^="tel:"]')).not.toBeNull();
+      expect(s.querySelector('[aria-current="date"]')).not.toBeNull();
+
+      const comTnum = [...s.querySelectorAll("*")].filter((e) =>
+        /\btabular-nums\b/.test(e.getAttribute("class") ?? ""),
+      );
+      expect(comTnum).toHaveLength(0);
     });
 
     it("o destaque é peso, não cor: nenhuma classe de cor nova na linha de hoje", () => {
@@ -648,7 +666,7 @@ describe("o telefone (6.3, critério 5)", () => {
     expect(a.className).toMatch(/\bitems-center\b/);
     expect(a.className).toMatch(/\bunderline\b/);
     expect(a.className).toMatch(/underline-offset-2/);
-    expect(`${a.className} ${a.innerHTML}`).toMatch(/tabular-nums/);
+    expect(`${a.className} ${a.innerHTML}`).not.toMatch(/tabular-nums/);
   });
 
   it.each(["Pergunta no balcão", "liga-nos", "234 123 456 (chamada para a rede fixa)", "12345678"])(

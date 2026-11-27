@@ -237,7 +237,7 @@ function CartaoDoHorario({ horario }: { horario: NonNullable<Info["horario"]> })
                  * texto aumentado quebrava a meio de um período.
                  */}
                 <td
-                  className={`py-2 text-right align-top tabular-nums [overflow-wrap:anywhere] ${peso}${
+                  className={`py-2 text-right align-top [overflow-wrap:anywhere] ${peso}${
                     dia.periodos.length === 0 ? " text-texto-suave" : ""
                   }`}
                 >
@@ -320,11 +320,11 @@ function CartaoDosContactos({ morada, maps, telefone, instagram }: Contactos): R
           <Par etiqueta={TEXTOS.etiquetaTelefone}>
             {/* É ligação só se for um número (6.3); o texto fica como o dono o escreveu. */}
             {hrefDoTelefone !== null ? (
-              <a href={hrefDoTelefone} className={`${LIGACAO_DE_TEXTO} tabular-nums`}>
+              <a href={hrefDoTelefone} className={LIGACAO_DE_TEXTO}>
                 {telefone}
               </a>
             ) : (
-              <span className="tabular-nums">{telefone}</span>
+              <span>{telefone}</span>
             )}
           </Par>
         )}
