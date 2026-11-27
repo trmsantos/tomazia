@@ -7,8 +7,14 @@
  * bar»); que a cápsula só existe quando há momento, com as palavras e a cor
  * certas, e que o lugar dela está reservado nos quatro estados.
  *
- * **Deixa passar:** a altura real da reserva contra a cápsula e o `<h1>` numa
- * linha a 360 px, que em jsdom não existem (`e2e/cabecalho.spec.ts`).
+ * O caso sem Lisboa no `Intl` está em `CartaoDeCima.sem-lisboa.test.tsx`: o
+ * falso tem de ser instalado antes das importações e vale para o ficheiro
+ * inteiro.
+ *
+ * **Deixa passar:** a altura real da reserva contra a cápsula, que em jsdom
+ * não existe e nenhum e2e mede (R-02: só a classe `min-h-capsula` e o token
+ * `--altura-capsula` estão provados). O `<h1>` numa linha a 360 px prova-se no
+ * `e2e/cabecalho.spec.ts`.
  */
 import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
