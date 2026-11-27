@@ -27,7 +27,7 @@ import { reduzir } from "../../lib/imagens/reduzir";
 const TEXTOS = {
   titulo: "Enviar uma foto",
   promessa: "A tua foto aparece depois de aprovada.",
-  campoFoto: "Foto (obrigatório)",
+  campoFoto: "Foto (obrigatória)",
   semEscolha: "Escolhe uma foto para enviar.",
   aPreparar: "A preparar a foto…",
   avisoDemora: "Pode demorar um pouco em fotos grandes.",
