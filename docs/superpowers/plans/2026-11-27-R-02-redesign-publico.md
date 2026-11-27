@@ -13,7 +13,7 @@
 - Hex e `color-mix` só em `frontend/src/styles/tokens.css`. Componentes e páginas escrevem papéis (`bg-texto`, `text-sucesso`), nunca nomes da paleta. Este PR não acrescenta cores à paleta. O único papel novo é `--cor-esqueleto` (vaga final, ADR 0024): derivado do bordo-tomazia a 35 % sobre o fundo local, declarado só no `.superficie-creme` e no `.superficie-papel`.
 - Texto visível em PT-PT (regra 6); sem maiúsculas em etiquetas (o mês é "nov"), sem emojis, sem sombras, sem desfoque, sem hover que levanta.
 - **A ementa sem um toque (F3-02):** no 390 × 844, sem deslizar, a barra de chips e o primeiro cartão de produto veem-se inteiros (conta em `docs/ecras/R-02.md` 6; teste na Tarefa 6).
-- Q-02: pacote público ≤ 86 000 bytes comprimidos (`TECTO_DO_PACOTE_PUBLICO`, `frontend/src/orcamento-q02.test.ts`). Q-03: axe sem violações sérias. Q-04: alvos de 44 px e anel visível em todo o `Tab`.
+- Q-02: pacote público ≤ 88 000 bytes comprimidos (era 86 000; subido na Task 9, decisão do controlador) (`TECTO_DO_PACOTE_PUBLICO`, `frontend/src/orcamento-q02.test.ts`). Q-03: axe sem violações sérias. Q-04: alvos de 44 px e anel visível em todo o `Tab`.
 - **Não tocar:** o cabeçalho continua com 61 px (`--altura-cabecalho`) e `--ancora-ementa` continua a 138 px; a ordem de tabulação continua "Saltar para a ementa", "WiFi", chips; `src/pages/gestao/**` (R-03); `:root` e `.superficie-painel` em `tokens.css`; backend, `deploy/`, `.github/`, `CLAUDE.md`, `frontend/CLAUDE.md`.
 - Um só dourado por ecrã, medido pela **cor computada** e não só pelo `data-variante` (Tarefas 3 e 13).
 - Regra 10: os guardas dos testes distinguem "não consegui medir" de "não encontrei".
@@ -356,7 +356,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 **Ficheiros:** nenhum novo; corrige o que falhar na tarefa dona.
 
 - [ ] Correr `/verificar` (lint, typecheck, `npm test -- --run`, `VITE_URL_PUBLICA=https://novo.bardatomazia.pt npm run build`, `npm run size`, `npx playwright test`, e o backend inteiro).
-- [ ] Confirmar à mão: `orcamento-q02` ≤ 86 000 bytes e `npm run size` ≤ 100 kB; `grep -rn "superficie-painel" frontend/src/pages/publico` só encontra comentários (estado de saída e linhas lidos à mão, regra 10: 1 é "não encontrei", 2 é "não consegui procurar"); `grep -rn "border-dotted" frontend/src/components/ui/LinhaDeProduto.tsx` com estado 1; `grep -rnE "bordo-|dourado-latao|creme-papel|creme-sombra" frontend/src/pages/publico --include="*.tsx"` sem classes (só comentários).
+- [ ] Confirmar à mão: `orcamento-q02` ≤ 88 000 bytes e `npm run size` ≤ 100 kB; `grep -rn "superficie-painel" frontend/src/pages/publico` só encontra comentários (estado de saída e linhas lidos à mão, regra 10: 1 é "não encontrei", 2 é "não consegui procurar"); `grep -rn "border-dotted" frontend/src/components/ui/LinhaDeProduto.tsx` com estado 1; `grep -rnE "bordo-|dourado-latao|creme-papel|creme-sombra" frontend/src/pages/publico --include="*.tsx"` sem classes (só comentários).
 - [ ] Commit, só se houve correções:
 ```
 fix(publico): correções do /verificar do R-02

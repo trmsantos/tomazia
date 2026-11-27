@@ -124,10 +124,12 @@ const TEMPO_DO_BUILD = 240_000;
  * `main`). 86 000 deixa cerca de 580 bytes de folga sobre a medida, o sinal de
  * revisão do costume; o critério Q-02 a sério são os 100 kB do `size-limit`.
  *
- * **88 000 bytes (R-02).** R-02: o redesign B acrescenta cartões e o bloco da
- * data; o sinal sobe 2 000 bytes, decisão do controlador em 2026-11-27, o Tomás
- * pode corrigir; o Q-02 continua nos 100 kB. Medido com a mesma conta deste
- * ficheiro: 85 970 bytes antes da Tarefa 9 do R-02 e 86 140 depois dela.
+ * **88 000 bytes (R-02).** O redesign B acrescenta os cartões, o bloco da
+ * data e os esqueletos (ADR 0024); o sinal sobe 2 000 bytes, decisão do
+ * controlador em 2026-11-27, que o Tomás pode corrigir. Medido com a mesma
+ * conta deste ficheiro no fim do R-02: cerca de **86 500 bytes** (86,50 kB),
+ * 1 500 de folga. O critério Q-02 a sério continua a ser os 100 kB do
+ * `size-limit`.
  */
 const TECTO_DO_PACOTE_PUBLICO = 88_000;
 
@@ -319,9 +321,11 @@ describe("Q-02: o orçamento", () => {
 
     expect(
       total,
+      // R-02: o tecto vem da constante, para a mensagem não ficar para trás
+      // quando ele muda (dizia "83 kB" com o tecto já nos 88).
       `o pacote público está em ${(total / 1000).toFixed(2)} kB comprimidos. O limite do ` +
-        "Q-02 são 100 kB; este tecto de vigilância é 83 kB (82,09 kB medidos depois da " +
-        "F4-01, ver o comentário de TECTO_DO_PACOTE_PUBLICO) — acima disso entrou " +
+        `Q-02 são 100 kB; este tecto de vigilância é ${TECTO_DO_PACOTE_PUBLICO} bytes (a ` +
+        "última medida está no comentário de TECTO_DO_PACOTE_PUBLICO) — acima disso entrou " +
         "alguma coisa que não devia.",
     ).toBeLessThan(TECTO_DO_PACOTE_PUBLICO);
   });
