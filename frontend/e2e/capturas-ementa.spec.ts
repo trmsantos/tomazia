@@ -36,16 +36,18 @@ import { capturarComAnel, guardar } from "./apoio/capturas";
  * senão o Chromium não acende o `:focus-visible` e a imagem passaria por
  * prova de que o anel não existe.
  *
- * E há um item obrigatório desta revisão, escrito em 11: **se o pontilhado
- * gritar mais alto do que o nome do produto na `390-ementa.png`, o
- * `--cor-pontilhado` passa a `var(--cor-fio-interno)` e nada mais muda.**
+ * R-02: a vigilância do pontilhado saiu com o pontilhado (ADR 0023, decisão
+ * 6). A `390-ementa.png` mostra agora a ementa em cartões papel, um por
+ * produto, com o preço numa etiqueta.
  */
 
 test.describe("390 × 844", () => {
-  test("a ementa inteira, e o pontilhado que fica em vigilância", async ({ page }) => {
+  test("a ementa inteira, em cartões", async ({ page }) => {
+    // R-02: um cartão papel por produto; a guarda é sobre esses cartões.
     await fingirEmentaFixa(page);
     await abrirAEmenta(page);
     await expect(cartoes(page)).not.toHaveCount(0);
+    await expect(page.locator("#lista-da-ementa li.superficie-papel")).not.toHaveCount(0);
 
     await guardar("390-ementa", (caminho) => page.screenshot({ path: caminho, fullPage: true }));
   });

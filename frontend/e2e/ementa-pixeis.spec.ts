@@ -107,25 +107,28 @@ test.describe("12.6: a coluna dos preços alinha", () => {
     ).toBeLessThanOrEqual(0.5);
   });
 
-  test("o preço alinha pela primeira linha de um nome que vai a duas", async ({ page }) => {
-    // 6.3: `align-items: baseline`. Numa carta impressa o preço fica em
-    // cima, à direita, e o fio encolhe até aos seus 24 px.
+  test("a etiqueta fica centrada ao lado de um nome que vai a duas linhas", async ({ page }) => {
+    // R-02 (R-02.md 3.5): o cartão é `items-center`, e não `items-baseline`
+    // como a linha com pontilhado. A etiqueta centra-se na coluna do texto;
+    // o nome longo continua a ir a duas linhas e a etiqueta fica numa.
     await fingirEmentaFixa(page);
     await abrirAEmenta(page);
 
-    // Dentro do cartão, e não na página: há outro produto a 6,50 € noutra
+    // Dentro da categoria, e não na página: há outro produto a 6,50 € noutra
     // categoria, e um localizador ambíguo falhava por "strict mode
     // violation" — uma mensagem que não diz nada sobre alinhamento.
-    const cartao = page.locator("section[id='ementa-sandes']");
-    const nome = cartao.getByText("Sandes de pernil com queijo da serra", { exact: true });
-    const preco = cartao.getByText("6,50 €", { exact: true });
+    const categoria = page.locator("section[id='ementa-sandes']");
+    const nome = categoria.getByText("Sandes de pernil com queijo da serra", { exact: true });
+    const preco = categoria.getByText("6,50 €", { exact: true });
 
     await expect(nome).toBeVisible();
     const caixaDoNome = await nome.boundingBox();
     const caixaDoPreco = await preco.boundingBox();
+    const caixaDoTexto = await nome.locator("xpath=..").boundingBox();
 
     expect(caixaDoNome, "não consegui medir o nome longo").not.toBeNull();
-    expect(caixaDoPreco, "não consegui medir o preço").not.toBeNull();
+    expect(caixaDoPreco, "não consegui medir a etiqueta").not.toBeNull();
+    expect(caixaDoTexto, "não consegui medir a coluna do texto").not.toBeNull();
 
     const alturaDoNome = caixaDoNome?.height ?? 0;
     const alturaDoPreco = caixaDoPreco?.height ?? 0;
@@ -134,30 +137,51 @@ test.describe("12.6: a coluna dos preços alinha", () => {
       alturaDoNome,
       "guarda: a 390 px este nome devia ir a duas linhas. Se vai a uma, a fixtura " +
         "ou a largura da coluna mudaram, e este teste deixou de provar o que diz.",
-    ).toBeGreaterThan(alturaDoPreco * 1.5);
+    ).toBeGreaterThan(alturaDoPreco * 1.2);
 
+    const centroDoTexto = (caixaDoTexto?.y ?? 0) + (caixaDoTexto?.height ?? 0) / 2;
+    const centroDoPreco = (caixaDoPreco?.y ?? 0) + alturaDoPreco / 2;
     expect(
-      Math.abs((caixaDoPreco?.y ?? 0) - (caixaDoNome?.y ?? 0)),
-      "o preço tem de ficar na primeira linha do nome, não a meio nem no fim (6.3)",
-    ).toBeLessThanOrEqual(4);
+      Math.abs(centroDoPreco - centroDoTexto),
+      "a etiqueta centra-se na coluna do texto (`items-center`, R-02.md 3.5)",
+    ).toBeLessThanOrEqual(2);
   });
 
-  test("o fio nunca desaparece, mesmo com o nome mais longo", async ({ page }) => {
+  test("a etiqueta nunca encolhe nem sai do cartão, mesmo com o nome mais longo", async ({
+    page,
+  }) => {
+    // R-02: substitui "o fio nunca desaparece". Sem fio, o que um nome longo
+    // pode estragar é a etiqueta: partida, cortada ou empurrada para fora.
     await fingirEmentaFixa(page);
     await abrirAEmenta(page);
 
-    const linha = page
-      .locator("li")
+    const cartao = page
+      .locator("#lista-da-ementa li.superficie-papel")
       .filter({ hasText: "Sandes de pernil com queijo da serra" })
       .first();
-    const fio = linha.locator('[aria-hidden="true"]').first();
+    await expect(cartao, "guarda: não encontrei o cartão do nome longo").toBeVisible();
+    const etiqueta = cartao.getByText("6,50 €", { exact: true });
+    const nome = cartao.getByText("Sandes de pernil com queijo da serra", { exact: true });
 
-    const caixa = await fio.boundingBox();
-    expect(caixa, "não encontrei o fio na linha do nome longo").not.toBeNull();
+    const caixaDoCartao = await cartao.boundingBox();
+    const caixaDaEtiqueta = await etiqueta.boundingBox();
+    const caixaDoNome = await nome.boundingBox();
+    expect(caixaDoCartao, "não consegui medir o cartão").not.toBeNull();
+    expect(caixaDaEtiqueta, "não consegui medir a etiqueta").not.toBeNull();
+    expect(caixaDoNome, "não consegui medir o nome").not.toBeNull();
+
+    const direitaDaEtiqueta = (caixaDaEtiqueta?.x ?? 0) + (caixaDaEtiqueta?.width ?? 0);
+    const direitaDoCartao = (caixaDoCartao?.x ?? 0) + (caixaDoCartao?.width ?? 0);
+    expect(direitaDaEtiqueta, "a etiqueta saiu do cartão").toBeLessThanOrEqual(direitaDoCartao);
     expect(
-      caixa?.width ?? 0,
-      "o fio fica com o que sobrar e nunca desce abaixo dos 24 px (6.3)",
-    ).toBeGreaterThanOrEqual(23);
+      (caixaDoNome?.x ?? 0) + (caixaDoNome?.width ?? 0),
+      "o nome passou por baixo da etiqueta",
+    ).toBeLessThanOrEqual(caixaDaEtiqueta?.x ?? 0);
+
+    const cortada = await etiqueta.evaluate(
+      (elemento) => elemento.scrollWidth > elemento.clientWidth + 0.5,
+    );
+    expect(cortada, "a etiqueta encolheu e cortou o preço").toBe(false);
   });
 });
 
@@ -191,23 +215,23 @@ test.describe("12.9: o dourado nunca dentro do creme", () => {
     await abrirAEmenta(page);
     await expect(cartoes(page)).not.toHaveCount(0);
 
-    // R-02: os cartões da carta, e não toda a `.superficie-creme`. Com o
+    // R-02: os cartões da carta, e não toda a superfície creme. Com o
     // invólucro creme do `App`, o primeiro `.superficie-creme` passou a ser a
-    // página inteira, com a barra dos chips (painel, chip ativo dourado) lá
-    // dentro — o dourado que esta varredura deixa passar. Na Tarefa 8 os
-    // cartões passam a papel e o seletor acompanha.
-    const CARTOES_CREME = "#lista-da-ementa .superficie-creme";
-    const quantos = await page.locator(CARTOES_CREME).count();
+    // página inteira, com a barra dos chips lá dentro — o dourado que esta
+    // varredura deixa passar. Desde a Tarefa 8 cada produto é um cartão
+    // papel, e é isso que se varre.
+    const CARTOES_PAPEL = "#lista-da-ementa .superficie-papel";
+    const quantos = await page.locator(CARTOES_PAPEL).count();
     expect(
       quantos,
-      "guarda: não há superfícies creme nesta página — não varri nada",
-    ).toBeGreaterThan(3);
+      "guarda: não há cartões papel na lista da ementa — não varri nada",
+    ).toBeGreaterThan(0);
 
     let pixeisVarridos = 0;
     const achados: string[] = [];
 
     for (let indice = 0; indice < quantos; indice += 1) {
-      const cartao = page.locator(CARTOES_CREME).nth(indice);
+      const cartao = page.locator(CARTOES_PAPEL).nth(indice);
       await cartao.scrollIntoViewIfNeeded();
       const imagem = await cartao.screenshot();
 
@@ -260,8 +284,8 @@ test.describe("12.9: o dourado nunca dentro do creme", () => {
     ).toBeGreaterThan(100_000);
     expect(
       achados,
-      "dourado dentro de uma superfície creme é bloqueante (F3-02, secção 7): " +
-        "contra o creme dá 1,72, e um preço ou um pontilhado a 1,72 desaparece",
+      "dourado dentro de um cartão da ementa é bloqueante (F3-02, secção 7; R-02: " +
+        "a etiqueta do preço é invertida e nunca dourada)",
     ).toEqual([]);
   });
 
@@ -319,36 +343,43 @@ test.describe("12.9: o dourado nunca dentro do creme", () => {
 
     expect(
       achados.total,
-      "guarda: os cartões creme desta página estão vazios, não verifiquei nada",
+      "guarda: a lista da ementa está vazia, não verifiquei nada",
     ).toBeGreaterThan(20);
     expect(achados.comDourado).toEqual([]);
   });
 
-  test("a aresta do cartão é creme-sombra, não bordô-tomazia", async ({ page }) => {
-    // Secção 7: `border-contorno-superficie` e não `border-contorno` —
-    // esse é bordô-tomazia e desenharia uma moldura pesada à volta de cada
-    // categoria.
+  test("a aresta do cartão de produto é a do papel, e só em baixo", async ({ page }) => {
+    // R-02 (R-02.md 3.5; `Cartao` papel, R-01 6.9): o cartão de produto tem a
+    // aresta de baixo no lugar da sombra, com o `--cor-contorno-superficie`
+    // do papel, e não uma moldura à volta.
     const tokens = blocosDosTokens();
-    const sombra = resolver(tokens, ".superficie-creme", "--cor-contorno-superficie");
-    const esperada = sombra === null ? null : lerCor(sombra);
+    const aresta = resolver(tokens, ".superficie-papel", "--cor-contorno-superficie");
+    const esperada = aresta === null ? null : lerCor(aresta);
 
-    expect(esperada, "não consegui resolver --cor-contorno-superficie no creme").not.toBeNull();
+    expect(esperada, "não consegui resolver --cor-contorno-superficie no papel").not.toBeNull();
 
     await fingirEmentaFixa(page);
     await abrirAEmenta(page);
 
-    const medida = await cartoes(page)
-      .first()
-      .evaluate((elemento) => {
-        const estilo = getComputedStyle(elemento);
-        return { cor: estilo.borderTopColor, largura: estilo.borderTopWidth };
-      });
+    const primeiro = page.locator("#lista-da-ementa li.superficie-papel").first();
+    await expect(primeiro, "guarda: não há nenhum cartão de produto").toBeVisible();
+
+    const medida = await primeiro.evaluate((elemento) => {
+      const estilo = getComputedStyle(elemento);
+      return {
+        cor: estilo.borderBottomColor,
+        larguraDeBaixo: estilo.borderBottomWidth,
+        larguraDeCima: estilo.borderTopWidth,
+      };
+    });
 
     const lida = lerCor(medida.cor);
     expect(lida, `não consegui ler a cor da aresta («${medida.cor}»)`).not.toBeNull();
     expect(lida?.vermelho).toBe(esperada?.vermelho);
     expect(lida?.verde).toBe(esperada?.verde);
     expect(lida?.azul).toBe(esperada?.azul);
+    expect(medida.larguraDeBaixo, "a aresta de baixo existe").not.toBe("0px");
+    expect(medida.larguraDeCima, "sem aresta em cima: não é uma moldura").toBe("0px");
   });
 });
 

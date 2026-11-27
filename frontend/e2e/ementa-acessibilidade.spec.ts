@@ -166,31 +166,42 @@ test.describe("Q-04: alvos de toque", () => {
     expect(pequenos).toEqual([]);
   });
 
-  test("nada dentro de um cartão creme é focável", async ({ page }) => {
+  test("nada dentro de um cartão da ementa é focável", async ({ page }) => {
     // Secção 1: 140 produtos clicáveis seriam 140 paragens de `Tab` antes
     // da secção seguinte. E é também o que faz o risco do anel dourado
-    // dentro do creme ser zero nesta tarefa — volta inteiro na F4-02.
+    // dentro do cartão ser zero nesta tarefa — volta inteiro na F4-02.
     await fingirEmentaFixa(page);
     await abrirAEmenta(page);
 
-    const focaveisNoCreme = await page.evaluate(
-      (seletor) =>
+    const contagem = await page.evaluate((seletor) => {
+      const lista = document.querySelector("#lista-da-ementa");
+      // R-02 (regra 10): sem a lista, a contagem dava 0 e o teste passava
+      // sem ter procurado nada. "Não encontrei" e "não consegui procurar"
+      // têm de dar resultados diferentes.
+      if (lista === null) return { lista: false, cartoes: 0, focaveis: -1 };
+      return {
+        lista: true,
+        cartoes: lista.querySelectorAll(".superficie-papel").length,
         // `:is(…)` e não uma interpolação directa: o `SELETOR_INTERATIVO` é
-        // uma **lista** de seletores, e num `.superficie-creme a, button,
-        // input…` o descendente só se aplica ao primeiro item — os outros
-        // passam a apanhar a página inteira. Escrito à mão, este teste
-        // contava os botões todos do ecrã e dizia que estavam dentro do
-        // creme.
+        // uma **lista** de seletores, e num `.x a, button, input…` o
+        // descendente só se aplica ao primeiro item — os outros passam a
+        // apanhar a página inteira.
         //
-        // R-02: o âmbito passa a ser a lista da ementa. Com o invólucro creme
-        // do `App`, `.superficie-creme` era a página inteira, com o "WiFi" e
-        // os chips lá dentro. `#lista-da-ementa` serve com os cartões creme
-        // de hoje e com os cartões papel da Tarefa 8.
-        document.querySelectorAll(`#lista-da-ementa :is(${seletor})`).length,
-      SELETOR_INTERATIVO,
-    );
+        // R-02: o âmbito é a lista da ementa. Com o invólucro creme do
+        // `App`, `.superficie-creme` era a página inteira; desde a Tarefa 8
+        // cada produto é um cartão papel dentro dela.
+        focaveis: lista.querySelectorAll(`:is(${seletor})`).length,
+      };
+    }, SELETOR_INTERATIVO);
 
-    expect(focaveisNoCreme).toBe(0);
+    expect(contagem.lista, "guarda: não encontrei `#lista-da-ementa` — não procurei nada").toBe(
+      true,
+    );
+    expect(
+      contagem.cartoes,
+      "guarda: a lista não tem cartões papel — não havia onde procurar",
+    ).toBeGreaterThan(0);
+    expect(contagem.focaveis).toBe(0);
   });
 });
 

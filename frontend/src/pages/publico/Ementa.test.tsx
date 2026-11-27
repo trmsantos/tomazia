@@ -201,15 +201,24 @@ describe("a carregar", () => {
     ).not.toMatch(/a carregar/i);
   });
 
-  it("o esqueleto tem a forma de dois cartões creme", () => {
+  it("o esqueleto tem a forma de dois blocos de três cartões papel", () => {
+    // R-02 (R-02.md 3.5): o esqueleto acompanha a forma nova — um título
+    // por bloco e três cartões papel vazios, com a etiqueta do preço.
     clienteFalso();
     const { container } = render(<Ementa />);
+    const lista = container.querySelector("#lista-da-ementa");
 
+    expect(lista, "guarda: a lista do esqueleto não existe").not.toBeNull();
     expect(
-      container.querySelectorAll(".superficie-creme").length,
-      "dois cartões creme, para o creme sobre bordô aparecer de imediato e o " +
-        "layout quase não saltar quando os dados chegam (5.1)",
-    ).toBeGreaterThanOrEqual(2);
+      lista?.querySelectorAll(".superficie-papel").length,
+      "dois blocos de três cartões papel, para o layout quase não saltar quando " +
+        "os dados chegam (5.1)",
+    ).toBe(6);
+    expect(lista?.querySelectorAll(".superficie-creme")).toHaveLength(0);
+    expect(
+      lista?.querySelectorAll(".w-1\\/5").length,
+      "cada cartão do esqueleto tem a cápsula do preço",
+    ).toBe(6);
   });
 
   it("não há barra de categorias, e os blocos em forma de chip não são clicáveis", () => {
@@ -759,6 +768,59 @@ describe("a barra no estilo B", () => {
     expect(barra).toHaveClass("superficie-creme");
     expect(barra.querySelectorAll(".rounded-pequeno")).toHaveLength(0);
     expect(barra.querySelectorAll(".rounded-cheio").length).toBe(3);
+  });
+});
+
+describe("as categorias no estilo B", () => {
+  // R-02 (R-02.md 3.5): sai o cartão creme por categoria. A secção fica nua,
+  // o título por cima, e cada produto é um cartão papel.
+  it("a secção da categoria não tem superfície, raio nem borda", async () => {
+    const { container } = await desenharComEmenta();
+    const seccoes = [...cartoes(container)];
+
+    expect(seccoes.length, "guarda: não há secções de categoria").toBeGreaterThan(0);
+    for (const seccao of seccoes) {
+      const classes = (seccao.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
+      expect(
+        classes.filter((classe) => /^(superficie-|rounded-|border)/.test(classe)),
+        `#${seccao.id}`,
+      ).toEqual([]);
+    }
+  });
+
+  it("o `<h3>` é `font-seccao` e o primeiro filho da secção, para a âncora assentar no título", async () => {
+    const { container } = await desenharComEmenta();
+    const seccoes = [...cartoes(container)];
+
+    expect(seccoes.length, "guarda: não há secções de categoria").toBeGreaterThan(0);
+    for (const seccao of seccoes) {
+      const primeiro = seccao.firstElementChild;
+      expect(primeiro?.tagName, `#${seccao.id}`).toBe("H3");
+      expect(primeiro).toHaveClass("font-seccao", "text-seccao", "text-texto", "break-words");
+      expect(primeiro).not.toHaveClass("font-titulo");
+      expect(
+        (primeiro?.getAttribute("class") ?? "")
+          .split(/\s+/)
+          .filter((c) => /^(mt|my|m|pt|py|p)-/.test(c)),
+        "sem margem nem enchimento em cima, senão o salto pára abaixo do título",
+      ).toEqual([]);
+    }
+  });
+
+  it("a lista das categorias tem `gap-6` e cada produto é um cartão papel", async () => {
+    const { container } = await desenharComEmenta();
+    const lista = container.querySelector("#lista-da-ementa");
+
+    expect(lista, "guarda: a lista da ementa não existe").not.toBeNull();
+    expect(lista).toHaveClass("gap-6");
+    expect(lista).not.toHaveClass("gap-4");
+
+    const seccao = cartoes(container)[0];
+    const produtos = seccao?.querySelector("ul");
+    expect(produtos).toHaveClass("mt-2", "flex", "flex-col", "gap-2");
+    expect(produtos?.querySelectorAll(":scope > li.superficie-papel").length).toBe(
+      produtos?.children.length,
+    );
   });
 });
 
