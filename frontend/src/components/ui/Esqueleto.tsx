@@ -11,9 +11,13 @@ import type { ReactElement, ReactNode } from "react";
  *
  * 1. **Estático.** Sem brilho a passar nem pulsar: na especificação, o
  *    movimento é só resposta a ações, e esperar não é uma ação.
- * 2. **Fio interno, e nunca a cor de ação nem a do texto.** No papel as duas
- *    são cores de marca, e o esqueleto saía em barras quase pretas — lê-se
- *    como avaria, não como espera.
+ * 2. **`bg-esqueleto`, e nunca a cor de ação nem a do texto.** No papel as
+ *    duas são cores de marca, e o esqueleto saía em barras quase pretas —
+ *    lê-se como avaria, não como espera. Também não é o fio interno (R-02):
+ *    a 3,49 os blocos pesavam mais do que o cartão de cima. O
+ *    `--cor-esqueleto` é a cor da marca a 35 % sobre o fundo local (1,96 no
+ *    creme, 2,00 no papel; o valor está em `tokens.css`); nos âmbitos
+ *    escuros, que não o declaram, cai para o fio interno.
  * 3. **Fora da árvore de acessibilidade, sem uma palavra.** Quem ouve recebe
  *    o `aria-busy` da região; «A carregar…» é ruído, e qualquer palavra nessa
  *    altura ainda podia ser «Fechado».
@@ -76,7 +80,7 @@ function classeDaAltura(propriedades: PropriedadesDoEsqueleto): string | null {
 export function Esqueleto(propriedades: PropriedadesDoEsqueleto): ReactElement {
   const forma = propriedades.forma ?? "barra";
   const classes = [
-    "bg-fio-interno",
+    "bg-esqueleto",
     LARGURAS[propriedades.largura],
     classeDaAltura(propriedades),
     FORMAS[forma],

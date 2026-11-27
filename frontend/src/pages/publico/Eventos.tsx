@@ -211,12 +211,12 @@ function CartaoDoEvento({ evento, data, bloco }: CartaoDeEvento): ReactElement {
        * A caixa é de proporção fixa porque o contrato não manda dimensões:
        * sem ela, a imagem só ocupa lugar depois de chegar e a página salta
        * por baixo de quem está a ler, numa ligação de dados móveis (6.2).
-       * Vazia, é o esqueleto da imagem (ADR 0024): o fio interno por trás e
-       * o fio de 1 px à volta, sem animação — o movimento, neste projeto, é
+       * Vazia, é o esqueleto da imagem (ADR 0024): o `bg-esqueleto` por trás
+       * e o fio de 1 px à volta, sem animação — o movimento, neste projeto, é
        * só resposta a ações. A imagem pinta-se por cima quando chega.
        */}
       {comCartaz && (
-        <div className="mt-4 aspect-cartaz overflow-hidden rounded-pequeno border border-fio-interno bg-fio-interno">
+        <div className="mt-4 aspect-cartaz overflow-hidden rounded-pequeno border border-fio-interno bg-esqueleto">
           <img
             src={`/media/${evento.imagem ?? ""}`}
             /* O título, e não "cartaz": "cartaz" nomeia o objeto e deixa quem

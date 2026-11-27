@@ -55,7 +55,7 @@ function seletor(classe: string): string {
 }
 
 describe("Esqueleto", () => {
-  it("é aria-hidden, em fio interno, sem style, sem texto e sem animação", () => {
+  it("é aria-hidden, em bg-esqueleto, sem style, sem texto e sem animação", () => {
     for (const propriedades of combinacoes()) {
       const elemento = elementoDe(propriedades);
       const nome = JSON.stringify(propriedades);
@@ -66,7 +66,8 @@ describe("Esqueleto", () => {
       expect(elemento.children, nome).toHaveLength(0);
       expect(elemento.hasAttribute("tabindex"), nome).toBe(false);
       const classes = classesDe(elemento);
-      expect(classes, nome).toContain("bg-fio-interno");
+      // R-02 / ADR 0024: o tom do esqueleto, mais leve que o fio interno.
+      expect(classes, nome).toContain("bg-esqueleto");
       expect(
         classes.filter((c) => /^(animate-|transition|motion-)/.test(c)),
         `${nome}: o esqueleto é estático (ADR 0024)`,
@@ -104,7 +105,8 @@ describe("Esqueleto", () => {
     for (const propriedades of combinacoes()) {
       for (const classe of classesDe(elementoDe(propriedades))) classes.add(classe);
     }
-    const SENTINELA = "bg-fio-interno";
+    // R-02 / ADR 0024: a sentinela é a cor do esqueleto.
+    const SENTINELA = "bg-esqueleto";
 
     const resultado = await postcss([
       tailwindcss({

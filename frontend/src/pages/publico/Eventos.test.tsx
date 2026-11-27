@@ -287,10 +287,12 @@ describe("a secção existe, ou não existe (8, 13)", () => {
     const cartao = cartoes[0];
     expect(cartao?.getAttribute("aria-hidden")).toBe("true");
     // R-02: o lugar do bloco da data tem a largura fixa do bloco real (3.6).
-    expect(cartao?.querySelectorAll(".w-bloco-data.flex-none"), "o lugar do bloco da data").toHaveLength(
-      1,
-    );
-    expect(cartao?.querySelectorAll(".rounded-pequeno.bg-fio-interno"), "duas barras").toHaveLength(
+    expect(
+      cartao?.querySelectorAll(".w-bloco-data.flex-none"),
+      "o lugar do bloco da data",
+    ).toHaveLength(1);
+    // R-02 / ADR 0024: as barras são `bg-esqueleto`.
+    expect(cartao?.querySelectorAll(".rounded-pequeno.bg-esqueleto"), "duas barras").toHaveLength(
       2,
     );
     expect(regiao?.innerHTML ?? "").not.toMatch(/animate-|transition|motion-/);
@@ -803,16 +805,16 @@ describe("o cartaz (6.1, 6.3, 6.4)", () => {
     expect(screen.getByRole("img")).toHaveAttribute("src", `/media/${CARTAZ_DE_TESTE}`);
   });
 
-  it("a caixa do cartaz tem o fio interno por trás, enquanto a imagem não chega", async () => {
-    // R-02 / ADR 0024: a caixa 3:2 é o esqueleto da imagem lazy. Estática,
-    // sem animação; a imagem pinta-se por cima quando chega.
+  it("a caixa do cartaz tem o tom do esqueleto por trás, enquanto a imagem não chega", async () => {
+    // R-02 / ADR 0024: a caixa 3:2 é o esqueleto da imagem lazy, em
+    // `bg-esqueleto`. Estática, sem animação; a imagem pinta-se por cima.
     await comResposta(TRES_EVENTOS);
 
     const imagens = screen.getAllByRole("img");
     expect(imagens.length, "guarda: não há cartazes").toBeGreaterThan(0);
     for (const imagem of imagens) {
       const caixa = imagem.parentElement;
-      expect(caixa).toHaveClass("aspect-cartaz", "bg-fio-interno");
+      expect(caixa).toHaveClass("aspect-cartaz", "bg-esqueleto");
     }
   });
 

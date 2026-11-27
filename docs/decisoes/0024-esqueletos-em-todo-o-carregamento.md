@@ -27,8 +27,15 @@ encontrou três situações:
 ## Decisão
 
 1. **Uma primitiva em `components/ui/Esqueleto.tsx`.** `<Esqueleto largura
-   altura forma />` desenha uma forma em `bg-fio-interno`, sempre
-   `aria-hidden` e sem texto. As larguras são frações (1/5, 1/4, 1/3, 1/2, 3/4
+   altura forma />` desenha uma forma em `bg-esqueleto`, sempre
+   `aria-hidden` e sem texto. O `--cor-esqueleto` é um papel derivado, a cor
+   da marca a 35 % sobre o fundo local, declarado no `.superficie-creme` e no
+   `.superficie-papel` (repetido em cada um, porque um `var()` congela onde é
+   declarado): 1,96 contra o creme e 2,00 contra o papel, mais leve que o fio
+   interno (3,49 e 3,74), que pesava mais do que o cartão de cima. É
+   decorativo e `aria-hidden`, por isso a 1.4.11 não se aplica. Nos âmbitos
+   escuros não existe, e o Tailwind cai para o fio interno
+   (`var(--cor-esqueleto, var(--cor-fio-interno))`). As larguras são frações (1/5, 1/4, 1/3, 1/2, 3/4
    e inteira), as alturas são os tokens da letra (nota, corpo, secção), a
    etiqueta do preço (`--altura-etiqueta`) e o alvo de toque, e as formas são
    barra, bloco, cápsula e foto. O 1/5 e a altura da etiqueta acrescentam-se à
@@ -50,7 +57,7 @@ encontrou três situações:
    Quando a resposta vem vazia, a secção desaparece, esqueleto incluído (ADR
    0015 mantido).
 5. **Imagens `lazy`.** A caixa por trás de cada `<img loading="lazy">` tem
-   `bg-fio-interno`: aparece logo e fica tapada quando a imagem chega. Isto
+   `bg-esqueleto`, o mesmo tom dos esqueletos: aparece logo e fica tapada quando a imagem chega. Isto
    contraria a nota "não um bloco pintado" de `F3-04.md` 6.3 para o cartaz.
    O logótipo do cabeçalho e a fotografia do Visualizador ficam de fora porque
    não são `lazy`: o logótipo está acima da dobra, tem tamanho fixo e é
@@ -70,6 +77,11 @@ encontrou três situações:
   cartões: o salto de altura que a F3-04 aceitava continua a existir, mas é
   menor, e nos dias sem eventos passa a haver um salto para cima (a secção sai).
   Os dois acontecem abaixo de uma ementa de onze categorias, fora do ecrã.
+- Há um papel de cor novo, `--cor-esqueleto`, só no creme e no papel. Um
+  painel ou um destaque dentro do creme herda-o já resolvido contra o creme;
+  hoje não há esqueleto em nenhum desses âmbitos, e um que apareça (a gestão
+  no R-03 é escura) tem de declarar o seu ou confirmar o recurso ao fio
+  interno.
 - O pacote público cresce com a primitiva e o esqueleto dos eventos. O sinal
   de revisão da Q-02 (88 000 bytes) não muda.
 - Um esqueleto novo usa a primitiva. Uma largura ou altura que não esteja na

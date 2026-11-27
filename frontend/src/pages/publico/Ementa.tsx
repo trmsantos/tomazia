@@ -265,7 +265,7 @@ function CartaoDeCategoria({ categoria }: { categoria: CategoriaPublica }): Reac
  * de título e três cartões papel vazios, cada um com duas barras de texto e a
  * etiqueta do preço (`w-1/5`, `rounded-pequeno`, sem pontilhado), com a forma
  * e a altura da de `LinhaDeProduto`. As barras são a primitiva
- * `Esqueleto`: fio interno, estáticas e fora da árvore de acessibilidade.
+ * `Esqueleto`: `bg-esqueleto`, estáticas e fora da árvore de acessibilidade.
  */
 function EsqueletoDeCartao(): ReactElement {
   return (

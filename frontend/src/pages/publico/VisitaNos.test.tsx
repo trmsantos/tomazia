@@ -806,9 +806,10 @@ describe("a carregar (4.1)", () => {
     const cartoes = [...s.querySelectorAll(".superficie-papel")];
     expect(cartoes).toHaveLength(2);
     // Primeiro cartão: a linha do momento e os sete dias, todos em
-    // `text-corpo` (17 px). Segundo: três pares.
-    expect(cartoes[0]?.querySelectorAll(".bg-fio-interno")).toHaveLength(8);
-    expect(cartoes[1]?.querySelectorAll(".bg-fio-interno")).toHaveLength(6);
+    // `text-corpo` (17 px). Segundo: três pares. R-02 / ADR 0024: em
+    // `bg-esqueleto`.
+    expect(cartoes[0]?.querySelectorAll(".bg-esqueleto")).toHaveLength(8);
+    expect(cartoes[1]?.querySelectorAll(".bg-esqueleto")).toHaveLength(6);
     // R-02 / ADR 0024: a linha do momento passou a `text-corpo`, e a barra
     // dela também; nenhuma barra do primeiro cartão tem a altura de secção.
     // E o próprio cartão é aria-hidden, sem um <div> à volta só para isso.
@@ -823,7 +824,10 @@ describe("a carregar (4.1)", () => {
   it("as barras são rounded-pequeno, aria-hidden e sem animação; nada é focável nem lido", () => {
     const { container } = desenhar(A_CARREGAR);
     const s = seccao(container);
-    const barras = [...s.querySelectorAll<HTMLElement>(".bg-fio-interno")];
+    // R-02 / ADR 0024: as barras são `bg-esqueleto`; a guarda impede o
+    // ciclo de passar sem barra nenhuma.
+    const barras = [...s.querySelectorAll<HTMLElement>(".bg-esqueleto")];
+    expect(barras.length, "guarda: não encontrei barras do esqueleto").toBe(14);
 
     for (const barra of barras) {
       expect(barra.className).toMatch(/rounded-pequeno/);

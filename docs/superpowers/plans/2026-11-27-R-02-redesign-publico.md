@@ -10,7 +10,7 @@
 ## Restrições globais
 
 - CSP de produção: `default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self' data:` (`deploy/htaccess.exemplo`). Sem `style` inline (o ESLint e `src/styles/sem-estilo-inline.test.ts` recusam-no).
-- Hex e `color-mix` só em `frontend/src/styles/tokens.css`. Componentes e páginas escrevem papéis (`bg-texto`, `text-sucesso`), nunca nomes da paleta. Este PR não acrescenta cores à paleta nem papéis novos.
+- Hex e `color-mix` só em `frontend/src/styles/tokens.css`. Componentes e páginas escrevem papéis (`bg-texto`, `text-sucesso`), nunca nomes da paleta. Este PR não acrescenta cores à paleta. O único papel novo é `--cor-esqueleto` (vaga final, ADR 0024): derivado do bordo-tomazia a 35 % sobre o fundo local, declarado só no `.superficie-creme` e no `.superficie-papel`.
 - Texto visível em PT-PT (regra 6); sem maiúsculas em etiquetas (o mês é "nov"), sem emojis, sem sombras, sem desfoque, sem hover que levanta.
 - **A ementa sem um toque (F3-02):** no 390 × 844, sem deslizar, a barra de chips e o primeiro cartão de produto veem-se inteiros (conta em `docs/ecras/R-02.md` 6; teste na Tarefa 6).
 - Q-02: pacote público ≤ 86 000 bytes comprimidos (`TECTO_DO_PACOTE_PUBLICO`, `frontend/src/orcamento-q02.test.ts`). Q-03: axe sem violações sérias. Q-04: alvos de 44 px e anel visível em todo o `Tab`.
@@ -19,7 +19,7 @@
 - Regra 10: os guardas dos testes distinguem "não consegui medir" de "não encontrei".
 - Testes que mudam levam um comentário com "R-02" (ou "R-01 / ADR 0023" se a razão vier do R-01) a dizer porquê.
 - As quatro decisões D1–D4 de `docs/ecras/R-02.md` 1 foram tomadas pelo Tomás em 2026-11-27. Cada uma vive numa só tarefa: D1 na 12, D2 na 13, D3 na 2, D4 na 6.
-- Tema futuro escolhido pelo dono (nota em `docs/ecras/R-02.md` 1): nada de hex novos nem de papéis presos a uma cor concreta da paleta. Só papéis e âmbitos que já existem; o único token novo (`--altura-capsula`) é de tamanho.
+- Tema futuro escolhido pelo dono (nota em `docs/ecras/R-02.md` 1): nada de hex novos nem de papéis presos a uma cor concreta da paleta. Só papéis e âmbitos que já existem, mais o `--cor-esqueleto` derivado (ADR 0024); os outros tokens novos (`--altura-capsula`, `--altura-etiqueta`, `--largura-bloco-data`) são de tamanho.
 - Na máquina carregada: o `build-de-producao.test.ts` e o Playwright inteiro correm só na Tarefa 14. Nas outras tarefas corre-se só o ficheiro e2e da tarefa.
 
 ## Foco da revisão
@@ -54,7 +54,7 @@
 | Modificar | `frontend/src/pages/publico/VisitaNos.tsx` | Cartões papel, `classesDeBotao`, horas (D1) |
 | Modificar | `frontend/src/components/ui/Botao.tsx` | Exporta `classesDeBotao(variante)` |
 | Modificar | `frontend/src/components/ui/Folha.tsx`, `pages/publico/FolhaWifi.tsx`, `FolhaEnviarFoto.tsx` | Propriedade `superficie` (D2) |
-| Modificar | `frontend/src/styles/tokens.css`, `frontend/tailwind.config.ts` | `--altura-capsula` e `minHeight.capsula` (único token novo) |
+| Modificar | `frontend/src/styles/tokens.css`, `frontend/tailwind.config.ts` | `--altura-capsula` e `minHeight.capsula`; na Task 13b `--altura-etiqueta`; na vaga final `--largura-bloco-data` e `--cor-esqueleto` |
 | Modificar | testes de cada ficheiro acima e os e2e listados em cada tarefa | |
 
 ---

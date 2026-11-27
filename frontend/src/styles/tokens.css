@@ -470,6 +470,23 @@
   --cor-contorno: var(--cor-bordo-tomazia);
   --cor-contorno-superficie: var(--cor-creme-sombra);
   --cor-fio-interno: color-mix(in srgb, var(--cor-bordo-tomazia) 60%, var(--cor-fundo-local));
+  /*
+   * O esqueleto (R-02 / ADR 0024): o bordo-tomazia a 35 % sobre o fundo
+   * local. Mais leve que o fio interno (3,49): a 60 %, os blocos de um
+   * esqueleto pesavam mais do que o cartão de cima, e uma página em espera
+   * não pode ser a coisa mais escura do ecrã. Dá 1,96 contra o creme e 2,00
+   * contra o papel — é decorativo e `aria-hidden`, por isso a 1.4.11 não se
+   * aplica, mas lê-se como forma.
+   *
+   * Só no creme e no papel, e **repetido em cada um**, pela armadilha do
+   * `--cor-fio-interno`: um `var(--cor-fundo-local)` congela onde é
+   * declarado. Os escuros não o declaram, e o `bg-esqueleto` do Tailwind cai
+   * para o `--cor-fio-interno` deles (`var(--cor-esqueleto,
+   * var(--cor-fio-interno))`). Atenção à herança: um painel ou um destaque
+   * dentro do creme herda daqui o valor já resolvido contra o creme; hoje
+   * não há esqueleto nenhum num desses âmbitos.
+   */
+  --cor-esqueleto: color-mix(in srgb, var(--cor-bordo-tomazia) 35%, var(--cor-fundo-local));
   --cor-foco: var(--cor-bordo-tomazia);
   /* Bordo-noite e não bordo-tomazia desde o R-01 (ADR 0023): o principal
      cheio da maqueta ("Guardar alterações") dá 13,27 contra o creme, e o
@@ -503,6 +520,8 @@
   --cor-contorno: var(--cor-bordo-tomazia);
   --cor-contorno-superficie: var(--cor-creme-sombra);
   --cor-fio-interno: color-mix(in srgb, var(--cor-bordo-tomazia) 60%, var(--cor-fundo-local));
+  /* Repetido de propósito: ver a nota de `--cor-esqueleto` no creme. */
+  --cor-esqueleto: color-mix(in srgb, var(--cor-bordo-tomazia) 35%, var(--cor-fundo-local));
   --cor-pontilhado: var(--cor-bordo-tomazia);
   --cor-foco: var(--cor-bordo-tomazia);
   --cor-acao: var(--cor-bordo-noite);

@@ -136,6 +136,9 @@ export default {
       // controlo, e a divisória DENTRO de uma superfície. No creme divergem as
       // três (ver o comentário de `.superficie-creme` em `tokens.css`).
       "fio-interno": "var(--cor-fio-interno)",
+      // O esqueleto (R-02 / ADR 0024). Declarado só no creme e no papel; nos
+      // âmbitos escuros não existe e cai para o fio interno deles.
+      esqueleto: "var(--cor-esqueleto, var(--cor-fio-interno))",
       foco: "var(--cor-foco)",
       acao: "var(--cor-acao)",
       "sobre-acao": "var(--cor-texto-sobre-acao)",

@@ -107,7 +107,7 @@ function EsqueletoDaGrelha(): ReactElement {
  * sério: sem isto, o Chromium desenha o próprio ícone, mais o `alt` como
  * texto corrido por baixo dele.
  *
- * O botão tem o fio interno por trás (ADR 0024): é o esqueleto da imagem
+ * O botão tem o `bg-esqueleto` por trás (ADR 0024): é o esqueleto da imagem
  * `lazy`, que aparece logo e fica tapado quando a foto chega. A `<img>` é
  * `block` para não deixar a folga da linha de texto por baixo dela, que
  * aparecia como uma faixa do esqueleto debaixo de cada foto.
@@ -124,7 +124,7 @@ function ItemDaGrelha({ foto, onAbrir }: { foto: FotoPublica; onAbrir: () => voi
       <button
         type="button"
         aria-label={falhou ? altDaFoto(foto) : undefined}
-        className="block w-full rounded-pequeno bg-fio-interno"
+        className="block w-full rounded-pequeno bg-esqueleto"
         onClick={onAbrir}
       >
         {falhou ? (
