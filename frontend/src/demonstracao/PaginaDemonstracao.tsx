@@ -173,6 +173,9 @@ const VARIANTES: {
     texto: "Eliminar produto",
     aTrabalhar: "A eliminar…",
   },
+  // R-03, Tarefa 12: o «Sair» do Mais. Nunca no destaque (4,13), por isso a grelha do destaque
+  // não o mostra.
+  { variante: "perigo-discreto", nome: "Perigo discreto", texto: "Sair", aTrabalhar: "A sair…" },
 ];
 
 const CATEGORIAS = [
@@ -206,11 +209,17 @@ function BarraDeChips({ nome }: { nome: string }): ReactElement {
   );
 }
 
-/** Os vinte botões: cinco variantes vezes quatro estados. */
-function GrelhaDeBotoes(): ReactElement {
+/**
+ * Os botões: seis variantes vezes quatro estados. No destaque são cinco: o `perigo-discreto` dá
+ * lá 4,13 e não se usa (R-03, Tarefa 12).
+ */
+function GrelhaDeBotoes({ noDestaque = false }: { noDestaque?: boolean }): ReactElement {
+  const variantes = noDestaque
+    ? VARIANTES.filter((entrada) => entrada.variante !== "perigo-discreto")
+    : VARIANTES;
   return (
     <div className="flex flex-col gap-6">
-      {VARIANTES.map((entrada) => (
+      {variantes.map((entrada) => (
         <div key={entrada.variante} className="flex flex-col gap-2">
           <p className="text-nota font-forte">{entrada.nome}</p>
           <div className="grid grid-cols-2 gap-4">
@@ -352,7 +361,12 @@ export function PaginaDemonstracao(): ReactElement {
   };
 
   return (
-    <main className="mx-auto flex max-w-coluna flex-col gap-12 p-4">
+    /* R-03, D2: o `:root` passou a creme. A demonstração continua a assentar
+       no escuro, como até aqui, e di-lo com o âmbito: é o fundo contra o qual
+       a aresta dos cartões creme se mede (1.4.11, `e2e/componentes.spec.ts`),
+       e as amostras `sucesso-escuro` e `erro-escuro` da paleta pedem o papel
+       ao âmbito de fora. */
+    <main className="superficie-escura mx-auto flex max-w-coluna flex-col gap-12 p-4">
       <header className="flex flex-col gap-2">
         <h1 className="font-titulo text-destaque">Componentes do Bar da Tomazia</h1>
         <p className="text-corpo text-texto-suave">
@@ -583,7 +597,7 @@ export function PaginaDemonstracao(): ReactElement {
 
           <Cartao tom="destaque">
             <div className="flex flex-col gap-8">
-              <GrelhaDeBotoes />
+              <GrelhaDeBotoes noDestaque />
               <GrelhaDeCampos />
               <BarraDeChips nome="Categorias sobre destaque" />
               <ListaDeInterruptores />

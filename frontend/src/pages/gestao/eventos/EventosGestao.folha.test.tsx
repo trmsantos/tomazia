@@ -614,9 +614,11 @@ describe("«Assim aparece no site» (a pré-visualização)", () => {
       f.getByRole("heading", { level: 3, name: TEXTOS.assimApareceTitulo }),
     ).toBeInTheDocument();
     const { grande, pequena } = formatarDataDoEvento("2026-11-20T22:00:00Z", AGORA);
+    // R-03, 3.8: o cartão passou a ser o do site (R-02), que diz o nome antes da data; a prova
+    // continua a exigir o nome, a data grande e a pequena no mesmo <h3>.
     const cartao = f.getByRole("heading", {
       level: 3,
-      name: new RegExp(`${grande}.*${pequena}.*Fado novo`),
+      name: new RegExp(`Fado novo.*${grande}.*${pequena}`),
     });
     expect(cartao).toBeInTheDocument();
     expect(folha().textContent).toContain("Última linha.");

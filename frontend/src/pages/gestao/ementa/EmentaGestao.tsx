@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AvisoTemporario } from "../../../components/ui/AvisoTemporario";
 import { Botao } from "../../../components/ui/Botao";
+import { Cartao } from "../../../components/ui/Cartao";
 import { EstadoVazio } from "../../../components/ui/EstadoVazio";
+import { Esqueleto, RegiaoEmCarga } from "../../../components/ui/Esqueleto";
 import { ErroDaApi } from "../../../lib/api/cliente";
 import {
   type AlteracaoDeProduto,
@@ -16,6 +18,7 @@ import {
 import { navegar, usePesquisa } from "../navegacao";
 import { armarPrazo } from "../prazo";
 import { useSessaoDaGestao } from "../SessaoDaGestao";
+import { TituloDoDestino } from "../TituloDoDestino";
 import { avisoDoPreco } from "./aviso-do-preco";
 import { CampoDaGestao } from "./CampoDaGestao";
 import { CartaoDaCategoria } from "./CartaoDaCategoria";
@@ -82,23 +85,28 @@ type Aviso = { tipo: "sucesso" | "erro"; mensagem: string; aoDesfazer?: () => vo
 /** A lista que se mostrou e já não se sabe se está certa (9.5). */
 type Desatualizada = { semResposta: boolean; aTentar: boolean };
 
-function Esqueleto(): ReactElement {
+function EsqueletoDaEmenta(): ReactElement {
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex gap-2" aria-hidden="true">
+    <RegiaoEmCarga ocupada className="flex flex-col gap-4">
+      <div className="flex gap-2">
         {[0, 1, 2].map((n) => (
-          <div key={n} className="min-h-toque w-1/4 rounded-pequeno bg-fio-interno" />
+          <Esqueleto key={n} largura="1/4" altura="toque" forma="capsula" />
         ))}
       </div>
-      <div
-        aria-busy="true"
-        className="superficie-painel flex flex-col gap-4 rounded-cartao border border-contorno-superficie p-4"
-      >
-        {["w-3/4", "w-1/2", "w-3/4", "w-1/2", "w-3/4"].map((largura, n) => (
-          <div key={n} className={`h-4 rounded-pequeno bg-fio-interno ${largura}`} />
+      <Esqueleto largura="1/3" altura="seccao" />
+      <div className="flex flex-col gap-2">
+        {[0, 1, 2].map((n) => (
+          <Cartao key={n} escondido>
+            <div className="flex items-center justify-between gap-3">
+              <Esqueleto largura="1/2" altura="corpo" />
+              <div className="min-w-preco-gestao flex-none">
+                <Esqueleto largura="full" altura="toque" forma="bloco" />
+              </div>
+            </div>
+          </Cartao>
         ))}
       </div>
-    </div>
+    </RegiaoEmCarga>
   );
 }
 
@@ -578,7 +586,7 @@ export function EmentaGestao(): ReactElement {
 
   let corpo: ReactElement;
   if (fase.estado === "a-carregar") {
-    corpo = <Esqueleto />;
+    corpo = <EsqueletoDaEmenta />;
   } else if (fase.estado === "erro") {
     corpo = (
       <EstadoVazio
@@ -717,9 +725,7 @@ export function EmentaGestao(): ReactElement {
 
   return (
     <>
-      <h1 tabIndex={-1} className="pb-3 pt-8 font-titulo text-titulo text-texto">
-        {TEXTOS.titulo}
-      </h1>
+      <TituloDoDestino>{TEXTOS.titulo}</TituloDoDestino>
 
       <div className="flex flex-col gap-4">
         {comPesquisa && (
@@ -729,6 +735,7 @@ export function EmentaGestao(): ReactElement {
                 registar("pesquisa")(no);
               }}
               etiqueta={TEXTOS.pesquisa}
+              comLupa
               valor={termo}
               parado={ocupadoComOrdem}
               aoMudar={setTermo}

@@ -3,7 +3,7 @@
  * carregamento»).
  *
  *  - `/gestao`, `/gestao/…` -> `import("./pages/gestao/AppGestao")`, dinâmico, com
- *    o ecrã «A abrir a gestão…» enquanto o ficheiro vem e um erro («Não consegui
+ *    o esqueleto da moldura (R-03: sem texto) enquanto o ficheiro vem e um erro («Não consegui
  *    abrir a gestão.» + «Tentar outra vez») se não vier;
  *  - tudo o resto (`/`, `/gestaoX`, `/qualquer`) -> o `App` público, importado
  *    estaticamente como hoje, **sem tocar** no módulo da gestão.
@@ -123,7 +123,7 @@ describe("a gestão abre o AppGestao, carregado à parte", () => {
     expect(estado.carregamentos).toBe(1);
   });
 
-  it("enquanto o ficheiro vem: «A abrir a gestão…» em role=status, sem botões", async () => {
+  it("enquanto o ficheiro vem: main[aria-busy] sem texto, sem botões e sem ligações (R-03, D3.5)", async () => {
     let abrirPortao: () => void = () => undefined;
     estado.portao = new Promise<void>((cumprir) => {
       abrirPortao = cumprir;
@@ -131,14 +131,33 @@ describe("a gestão abre o AppGestao, carregado à parte", () => {
 
     await arrancar("/gestao/ementa");
 
-    const aAbrir = await screen.findByRole("status");
-    expect(aAbrir).toHaveTextContent(T.nomeDoBar);
-    expect(aAbrir).toHaveTextContent(T.aAbrir);
+    // R-03: saem «A abrir a gestão…» e o role=status; entra o esqueleto da moldura.
+    await waitFor(() => {
+      expect(document.querySelector("main[aria-busy='true']")).not.toBeNull();
+    });
+    expect(document.querySelector("main[aria-busy='true']")?.textContent).toBe("");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(T.aAbrir)).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+    // Com barra: o caminho não é o do login.
+    expect(document.querySelector(".barra-flutuante-da-gestao")).not.toBeNull();
 
     abrirPortao();
     expect(await screen.findByText("MARCA DO APP DA GESTAO")).toBeInTheDocument();
-    expect(screen.queryByText(T.aAbrir)).toBeNull();
+    expect(document.querySelector("main[aria-busy]")).toBeNull();
+  });
+
+  it("em /gestao/entrar o esqueleto não leva barra (R-03, 3.2)", async () => {
+    estado.portao = new Promise<void>(() => undefined);
+
+    await arrancar("/gestao/entrar");
+
+    await waitFor(() => {
+      expect(document.querySelector("main[aria-busy='true']")).not.toBeNull();
+    });
+    expect(document.querySelector(".barra-flutuante-da-gestao")).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("se o ficheiro não chega: o erro de rede da guarda, nunca o login nem o App público", async () => {

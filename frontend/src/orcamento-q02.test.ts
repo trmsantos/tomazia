@@ -219,7 +219,8 @@ async function pacoteDeEntrada(): Promise<ReturnType<typeof javascriptConstruido
  * Uma frase que só existe no código da gestão (o `<h1>` do login). Se algum dia
  * aparecer no pacote de entrada, a gestão está a ir para o pacote público.
  */
-const MARCA_DA_GESTAO = "Entrar na gestão";
+// R-03, Tarefa 12 (decisão 1): o `<h1>` do login passou a «Gestão do Bar da Tomazia».
+const MARCA_DA_GESTAO = "Gestão do Bar da Tomazia";
 
 describe("guardas da medição", () => {
   it("há JavaScript construído", () => {

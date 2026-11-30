@@ -51,7 +51,7 @@ export function Selecao({
           aoMudar(evento.target.value);
         }}
         className={juntar(
-          "min-h-toque w-full rounded-pequeno border bg-fundo px-3 py-2 text-corpo text-texto",
+          "min-h-toque w-full rounded-campo border bg-controlo px-3 py-2 text-corpo text-texto",
           erro !== undefined ? "border-erro" : "border-contorno",
         )}
       >

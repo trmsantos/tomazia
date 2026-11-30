@@ -41,6 +41,7 @@ import {
   secao,
   tocar,
 } from "../../../testes/eventos-gestao";
+import { diaEMesDoEvento } from "../../../lib/formato/data-do-evento";
 import { TEXTOS } from "./textos";
 
 vi.mock("../../../lib/api/gestao-eventos", () => ({
@@ -482,5 +483,93 @@ describe("sessão (401)", () => {
     expect(sessao.aoPerderSessao).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(TEXTOS.carregarTitulo)).toBeNull();
     semLista();
+  });
+});
+
+/**
+ * R-03, 3.8 — os eventos no estilo B. Os controlos, os nomes e a ordem não mudam (D4); o que
+ * muda é o desenho, e aqui prova-se o que se lê no DOM: o «Novo evento» é o único dourado
+ * (`data-variante`, a cor computada mede-se no e2e), cada evento é um cartão com o bloco da data
+ * (`aria-hidden`, quem ouve tem a data por extenso), o arquivo esbate o bloco e não o cartão
+ * (D4: o texto a 0,6 dava 4,44 contra o papel) e o rascunho sem data não tem bloco.
+ */
+describe("estilo B (R-03, 3.8)", () => {
+  /** Os blocos da data de uma linha: os `<span aria-hidden>` com texto (o manípulo do interruptor é vazio). */
+  function blocos(li: HTMLElement): HTMLElement[] {
+    return [...li.querySelectorAll<HTMLElement>('span[aria-hidden="true"]')].filter(
+      (s) => (s.textContent ?? "") !== "",
+    );
+  }
+
+  function blocoDe(titulo: string, inicio: string): HTMLElement {
+    const achados = blocos(linhaDe(titulo));
+    expect(achados, `guarda: «${titulo}» tem um bloco da data`).toHaveLength(1);
+    const bloco = achados[0] as HTMLElement;
+    const { dia, mes } = diaEMesDoEvento(inicio);
+    expect([...bloco.children].map((s) => s.textContent)).toEqual([dia, mes]);
+    return bloco;
+  }
+
+  it("«Novo evento» é o único dourado do ecrã", async () => {
+    await abrirEventos();
+    const dourados = document.querySelectorAll('[data-variante="dourado"]');
+    expect(dourados).toHaveLength(1);
+    expect(dourados[0]).toBe(screen.getByRole("button", { name: TEXTOS.novoEvento }));
+  });
+
+  it("cada evento é um cartão papel; as partes não são painéis", async () => {
+    await abrirEventos();
+    expect(linhaDe("Fado ao vivo")).toHaveClass("superficie-papel");
+    expect(linhaDe("Rascunho importado")).toHaveClass("superficie-papel");
+    for (const nome of [TEXTOS.proximos, TEXTOS.rascunhos, TEXTOS.arquivo]) {
+      expect(secao(nome)).not.toHaveClass("superficie-painel");
+    }
+  });
+
+  it("próximos e rascunhos com data: o bloco aria-hidden com o dia e o mês, no destaque", async () => {
+    await abrirEventos();
+    expect(blocoDe("Fado ao vivo", "2026-11-05T22:00:00Z")).toHaveClass("superficie-destaque");
+    // 00:30 de dia 6 em Lisboa: o bloco lê-se em Lisboa e não em UTC.
+    expect(blocoDe("Karaoke de teste", "2026-11-06T00:30:00Z")).toHaveClass("superficie-destaque");
+    expect(blocoDe("Rascunho com data", "2026-11-20T22:00:00Z")).toHaveClass("superficie-destaque");
+  });
+
+  it("o arquivo esbate o bloco, sem destaque; o cartão e o texto ficam como os outros (D4)", async () => {
+    await abrirEventos();
+    await tocar(screen.getByRole("button", { name: TEXTOS.verOArquivo(2) }));
+    const bloco = blocoDe("Noite de samba", "2026-10-29T22:00:00Z");
+    expect(bloco).not.toHaveClass("superficie-destaque");
+    expect(bloco).toHaveClass("text-texto-suave", "border-contorno-superficie");
+
+    const li = linhaDe("Noite de samba");
+    expect(li.className).not.toMatch(/opacity/);
+    expect(li.className).toBe(linhaDe("Fado ao vivo").className);
+    expect(screen.getByRole("button", { name: "Noite de samba" })).toHaveClass("text-texto");
+  });
+
+  it("o rascunho sem data não tem bloco", async () => {
+    await abrirEventos();
+    expect(blocos(linhaDe("Rascunho importado"))).toEqual([]);
+  });
+
+  it("a divisória e o «Ver o arquivo» mantêm o texto e os atributos", async () => {
+    await abrirEventos();
+    const divisoria = screen.getByRole("listitem", { name: TEXTOS.divisoria });
+    expect(divisoria).toHaveTextContent(TEXTOS.divisoria);
+    expect(divisoria).not.toHaveClass("border-t");
+    const arquivo = screen.getByRole("button", { name: TEXTOS.verOArquivo(2) });
+    expect(arquivo).toHaveAttribute("aria-expanded", "false");
+    expect(arquivo).toHaveAttribute("aria-controls");
+    // R-03, D5: as classes do secundário vêm do `classesDeBotao`, sem a cópia com `rounded-pequeno`.
+    expect(arquivo).not.toHaveClass("rounded-pequeno");
+  });
+
+  it("a carregar: esqueleto do papel, sem fio interno e sem itens de lista", async () => {
+    obterFalso.mockReturnValue(new Promise(() => undefined));
+    await abrirEventos();
+    const regiao = document.querySelector('[aria-busy="true"]');
+    expect(regiao).not.toBeNull();
+    expect(regiao?.querySelector(".bg-fio-interno")).toBeNull();
+    expect(regiao?.querySelectorAll('[aria-hidden="true"].superficie-papel').length).toBe(4);
   });
 });

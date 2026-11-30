@@ -303,11 +303,17 @@ export function haFolha(nome: string): boolean {
 // As imagens
 // ---------------------------------------------------------------------------
 
-/** Todos os `<img>` **da fila**, fora das folhas e fora da secção «Fotos no site», pela ordem do DOM. */
+/**
+ * Todos os `<img>` **da fila**, fora das folhas e fora da secção «Fotos no site», pela ordem do DOM.
+ * R-03: o logótipo do cabeçalho da moldura (`/marca/…`) não é uma foto da fila.
+ */
 export function imagensDaPagina(): HTMLImageElement[] {
   const aprovadas = seccaoDasAprovadas();
   return Array.from(document.querySelectorAll("img")).filter(
-    (i) => i.closest("dialog") === null && (aprovadas === null || !aprovadas.contains(i)),
+    (i) =>
+      i.closest("dialog") === null &&
+      (aprovadas === null || !aprovadas.contains(i)) &&
+      !(i.getAttribute("src") ?? "").startsWith("/marca/"),
   );
 }
 

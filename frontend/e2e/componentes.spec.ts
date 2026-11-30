@@ -857,6 +857,147 @@ test.describe("o dourado sobre creme e papel só num botão com borda bordo-noit
   });
 });
 
+/**
+ * R-03, D1 e D2 — o que só a cor computada diz.
+ *
+ * **Prova:** que o principal (`bg-acao`) no painel e no destaque chega ao
+ * ecrã creme-papel com texto bordo-noite, e que no escuro continua dourado
+ * (o controlo positivo: a mesma medição distingue os dois); e que o
+ * `color-scheme` computado é `light` no `:root` e dentro de uma Folha aberta,
+ * incluindo num `<input type="date">` posto lá dentro, e `dark` nos escuros.
+ *
+ * **Deixa passar:** o `CampoDeData` verdadeiro da Folha do evento, que se
+ * mede no e2e da gestão de eventos (R-03, Tarefa 7). Aqui o campo de data é
+ * plantado no painel da Folha da demonstração: o que se prova é que a Folha
+ * lhe dá o `light`.
+ */
+test.describe("R-03, D1 e D2: a ação e o color-scheme pela cor computada", () => {
+  test("o principal no painel e no destaque é creme-papel com texto bordo-noite; no escuro é dourado", async ({
+    page,
+  }) => {
+    const cores = await page.evaluate(() => {
+      const corDe = (valor: string): string => {
+        const prova = document.createElement("span");
+        prova.style.color = valor;
+        document.body.append(prova);
+        const lido = getComputedStyle(prova).color;
+        prova.remove();
+        return lido;
+      };
+      const creme = corDe("var(--cor-creme-papel)");
+      const bordoNoite = corDe("var(--cor-bordo-noite)");
+      const dourado = corDe("var(--cor-dourado-latao)");
+      const herdada = corDe("");
+
+      const porSuperficie: Record<string, { fundos: string[]; textos: string[] }> = {};
+      for (const superficie of ["escura", "painel", "destaque"]) {
+        // Os principais e as amostras de `bg-acao` cujo âmbito mais próximo
+        // é este (um principal dentro de um papel dentro do destaque não conta).
+        const alvos = [
+          ...document.querySelectorAll(
+            `.superficie-${superficie} [data-variante="principal"], .superficie-${superficie} .bg-acao`,
+          ),
+        ].filter(
+          (elemento) =>
+            elemento
+              .closest(
+                ".superficie-escura, .superficie-painel, .superficie-creme, .superficie-papel, .superficie-destaque",
+              )
+              ?.classList.contains(`superficie-${superficie}`) === true,
+        );
+        porSuperficie[superficie] = {
+          fundos: alvos.map((elemento) => getComputedStyle(elemento).backgroundColor),
+          textos: alvos
+            .filter((elemento) => elemento.matches('[data-variante="principal"]'))
+            .map((elemento) => getComputedStyle(elemento).color),
+        };
+      }
+      return { creme, bordoNoite, dourado, herdada, porSuperficie };
+    });
+
+    // Regra 10: um token que não se lê dava a cor herdada, e todas as
+    // comparações abaixo passavam ou falhavam por acaso.
+    for (const [nome, cor] of [
+      ["creme-papel", cores.creme],
+      ["bordo-noite", cores.bordoNoite],
+      ["dourado", cores.dourado],
+    ] as const) {
+      expect(cor, `não consegui ler --cor-${nome}`).not.toBe("");
+    }
+    expect(new Set([cores.creme, cores.bordoNoite, cores.dourado]).size).toBe(3);
+
+    for (const superficie of ["painel", "destaque"]) {
+      const { fundos } = cores.porSuperficie[superficie] ?? { fundos: [] };
+      expect(
+        fundos.length,
+        `guarda: não encontrei nenhum principal nem bg-acao no ${superficie}`,
+      ).toBeGreaterThan(0);
+      expect(fundos, `${superficie}: o principal tem de ser creme-papel (D1)`).toEqual(
+        fundos.map(() => cores.creme),
+      );
+    }
+    const textosDoDestaque = cores.porSuperficie.destaque?.textos ?? [];
+    expect(
+      textosDoDestaque.length,
+      "guarda: não encontrei um botão principal no destaque",
+    ).toBeGreaterThan(0);
+    expect(textosDoDestaque).toEqual(textosDoDestaque.map(() => cores.bordoNoite));
+
+    // O controlo positivo: no escuro a mesma medição dá dourado (D1.3).
+    const doEscuro = cores.porSuperficie.escura?.fundos ?? [];
+    expect(doEscuro.length, "guarda: não encontrei a amostra bg-acao no escuro").toBeGreaterThan(0);
+    expect(doEscuro).toEqual(doEscuro.map(() => cores.dourado));
+  });
+
+  test("o color-scheme é light no :root e na Folha (incluindo num campo de data), e dark nos escuros", async ({
+    page,
+  }) => {
+    const daPagina = await page.evaluate(() => {
+      const esquema = (seletor: string): string | null => {
+        const elemento = document.querySelector(seletor);
+        return elemento === null ? null : getComputedStyle(elemento).colorScheme;
+      };
+      return {
+        raiz: getComputedStyle(document.documentElement).colorScheme,
+        corpo: getComputedStyle(document.body).colorScheme,
+        escura: esquema(".superficie-escura"),
+        painel: esquema(".superficie-painel"),
+        destaque: esquema(".superficie-destaque"),
+        creme: esquema(".superficie-creme"),
+        papel: esquema(".superficie-papel"),
+      };
+    });
+    expect(daPagina).toEqual({
+      raiz: "light",
+      corpo: "light",
+      escura: "dark",
+      painel: "dark",
+      destaque: "dark",
+      creme: "light",
+      papel: "light",
+    });
+
+    await page.getByRole("button", { name: CONTROLOS.abrirFolhaWifi }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+
+    const naFolha = await page.evaluate(() => {
+      const painel = document.querySelector("dialog[open] > div");
+      if (painel === null) return null;
+      const campo = document.createElement("input");
+      campo.type = "date";
+      painel.append(campo);
+      const resultado = {
+        painel: getComputedStyle(painel).colorScheme,
+        campo: getComputedStyle(campo).colorScheme,
+      };
+      campo.remove();
+      return resultado;
+    });
+    expect(naFolha, "guarda: não encontrei o painel da Folha aberta").not.toBeNull();
+    expect(naFolha).toEqual({ painel: "light", campo: "light" });
+  });
+});
+
 test.describe("Folha: o que só o browser faz", () => {
   test("abre, prende o foco, fecha com Esc e devolve o foco ao botão que a abriu", async ({
     page,

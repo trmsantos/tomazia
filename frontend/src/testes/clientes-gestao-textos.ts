@@ -16,9 +16,9 @@ export const TEXTOS_INICIO = {
   irParaAFila: "Ir para a fila de fotos",
   eventosVazio: "Não há eventos publicados daqui para a frente.",
   verOsEventos: "Ver os eventos",
-  registos0: "Ninguém se registou nos últimos 7 dias.",
-  registos1: "Houve 1 novo registo nos últimos 7 dias.",
-  registosN: (n: number): string => `Houve ${String(n)} novos registos nos últimos 7 dias.`,
+  // R-03, Tarefa 12 (decisão 2 do Tomás): o número grande e, por baixo, a janela. Saem as três
+  // frases («Ninguém se registou…», «Houve 1 novo registo…», «Houve n novos registos…»).
+  registosJanela: "nos últimos 7 dias",
   verOsClientes: "Ver os clientes",
   erroTitulo: "Não consegui carregar o resumo.",
   erroSemResposta: "Verifica a ligação e tenta outra vez.",

@@ -5,7 +5,7 @@ import { juntar } from "./juntar";
 /**
  * Botão (secção 7.1 de `docs/ecras/F3-01.md`; aspeto B em `docs/ecras/R-01.md`, 6.1).
  *
- * Cinco variantes e nada mais. Um só `dourado` por ecrã; sobre creme leva
+ * Seis variantes e nada mais. Um só `dourado` por ecrã; sobre creme leva
  * sempre a borda. Nenhuma escreve uma cor da paleta: escrevem
  * papéis (`bg-acao`, `text-sobre-acao`, `border-contorno`), e é a classe
  * `.superficie-creme` que troca o que essas palavras significam. É isso que
@@ -23,12 +23,19 @@ import { juntar } from "./juntar";
  *    `<form>` é um `submit` para o HTML, e na gestão isso dá uma submissão
  *    acidental a cada "Cancelar".
  */
-export type VarianteDeBotao = "principal" | "dourado" | "secundario" | "discreto" | "perigo";
+export type VarianteDeBotao =
+  "principal" | "dourado" | "secundario" | "discreto" | "perigo" | "perigo-discreto";
 
 /*
  * O `border-medio` está na base e cada variante só escolhe a cor da borda:
- * as cinco têm a mesma caixa (R-01 / ADR 0023). O dourado sobre creme só
+ * as seis têm a mesma caixa (R-01 / ADR 0023). O dourado sobre creme só
  * passa 1.4.11 pela borda, não pelo preenchimento (1,72).
+ *
+ * O `perigo-discreto` (R-03, Tarefa 12, decisão 4 do Tomás) é o discreto com a
+ * cor do perigo: só texto, para o «Sair» do Mais. O `text-perigo` dá 5,16
+ * contra o creme e 6,03 contra o papel (R-03.md, secção 4). **Nunca no
+ * destaque (4,13)**: lá usa-se o `perigo` cheio. Guardado em
+ * `src/styles/papeis-por-ambito.test.ts`.
  */
 const PELA_VARIANTE: Record<VarianteDeBotao, string> = {
   principal: "border-transparent bg-acao text-sobre-acao",
@@ -36,6 +43,7 @@ const PELA_VARIANTE: Record<VarianteDeBotao, string> = {
   secundario: "border-contorno text-texto",
   discreto: "border-transparent text-texto-suave",
   perigo: "border-transparent bg-perigo text-sobre-perigo",
+  "perigo-discreto": "border-transparent text-perigo",
 };
 
 /*

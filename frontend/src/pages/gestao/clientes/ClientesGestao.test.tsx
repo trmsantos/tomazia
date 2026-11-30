@@ -115,15 +115,30 @@ describe("a estrutura (5.1)", () => {
     expect(csvFalso).not.toHaveBeenCalled();
   });
 
-  it("o ecrã é bordô: sem dourado (`bg-acao`), sem creme e sem painel", async () => {
+  // R-03: o ecrã já não é bordô (a lista é um cartão papel sobre o creme); fica a guarda "sem
+  // dourado" (variante + `bg-dourada`, nunca `bg-acao`) e "sem painel".
+  it("o ecrã não tem dourado nem painel", async () => {
     await abrirClientes();
     // A folha (um <dialog>, fechada) é o único painel, e tem o seu próprio teste.
     const foraDaFolha = (seletor: string): Element[] =>
       Array.from(principal().querySelectorAll(seletor)).filter(
         (no) => no.closest("dialog") === null,
       );
-    expect(foraDaFolha('[class*="bg-acao"]')).toHaveLength(0);
-    expect(foraDaFolha('[class*="bg-creme"], [class*="superficie-painel"]')).toHaveLength(0);
+    expect(foraDaFolha('[data-variante="dourado"], [class*="bg-dourada"]')).toHaveLength(0);
+    expect(foraDaFolha('[class*="superficie-painel"]')).toHaveLength(0);
+  });
+
+  it("R-03 3.10: a lista é um cartão papel; a linha tem fio interno e a última não; o <h2> é de secção", async () => {
+    await abrirClientes();
+    const lista = within(principal()).getByRole("list");
+    expect(lista).toHaveClass("superficie-papel", "rounded-cartao", "px-4");
+    const linhas = within(lista).getAllByRole("listitem");
+    for (const li of linhas) {
+      expect(li).toHaveClass("flex", "gap-3", "border-b", "border-fio-interno", "py-3");
+    }
+    expect(linhas[0]).toHaveClass("last:border-b-0");
+    expect(h2()).toHaveClass("font-seccao", "text-seccao", "text-texto");
+    expect(h2()).not.toHaveClass("font-forte");
   });
 });
 
@@ -157,7 +172,18 @@ describe("a carregar (5.5)", () => {
       .join("");
     expect(html).toMatch(/w-1\/2/);
     expect(html).toMatch(/w-3\/4/);
-    expect(html).toMatch(/bg-fio-interno/);
+    // R-03, D3.4: o esqueleto é o da primitiva (`bg-esqueleto`) dentro de um cartão papel escondido.
+    expect(html).toMatch(/bg-esqueleto/);
+    expect(html).not.toMatch(/bg-fio-interno/);
+  });
+
+  it("R-03 D3.4: um só cartão papel escondido, com quatro linhas e o lugar do «Eliminar»", async () => {
+    obterFalso.mockReturnValueOnce(pendente<never>().promessa);
+    await abrirClientes();
+    const cartao = principal().querySelector('[aria-hidden="true"].superficie-papel');
+    expect(cartao).not.toBeNull();
+    expect(cartao?.querySelectorAll(".w-miniatura")).toHaveLength(4);
+    expect(principal().querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 
   it("quando a lista chega, o esqueleto sai", async () => {

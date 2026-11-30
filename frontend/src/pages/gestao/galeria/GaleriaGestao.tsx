@@ -3,7 +3,9 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { AvisoTemporario } from "../../../components/ui/AvisoTemporario";
 import { Botao } from "../../../components/ui/Botao";
+import { Cartao } from "../../../components/ui/Cartao";
 import { EstadoVazio } from "../../../components/ui/EstadoVazio";
+import { Esqueleto, RegiaoEmCarga } from "../../../components/ui/Esqueleto";
 import { ErroDaApi } from "../../../lib/api/cliente";
 import {
   aprovarFoto,
@@ -14,6 +16,7 @@ import {
 import { obterGaleria } from "../../../lib/api/publico";
 import { armarPrazo } from "../prazo";
 import { useSessaoDaGestao } from "../SessaoDaGestao";
+import { TituloDoDestino } from "../TituloDoDestino";
 import { FolhaEnviarFotoDoDono, type ResultadoDoEnvio } from "./FolhaEnviarFotoDoDono";
 import { FolhaRejeitarFoto } from "./FolhaRejeitarFoto";
 import { FotosAprovadas, type AvisoDaPagina } from "./FotosAprovadas";
@@ -614,11 +617,15 @@ export function GaleriaGestao(): ReactElement {
   if (carga === "a-carregar") {
     // O esqueleto não tem texto (F3-01 7.7): a caixa da foto e duas barras.
     corpo = (
-      <div aria-busy="true" className="flex flex-col gap-3 lg:w-3/5">
-        <div className="aspect-foto w-full rounded-cartao bg-fio-interno" />
-        <div className="h-4 w-3/4 rounded-pequeno bg-fio-interno" />
-        <div className="h-4 w-1/2 rounded-pequeno bg-fio-interno" />
-      </div>
+      <RegiaoEmCarga ocupada className="lg:w-3/5">
+        <Cartao escondido>
+          <div className="flex flex-col gap-3">
+            <Esqueleto largura="full" forma="foto" />
+            <Esqueleto largura="3/4" altura="nota" />
+            <Esqueleto largura="1/2" altura="nota" />
+          </div>
+        </Cartao>
+      </RegiaoEmCarga>
     );
   } else if (carga === "erro") {
     corpo = (
@@ -684,9 +691,7 @@ export function GaleriaGestao(): ReactElement {
 
   return (
     <>
-      <h1 tabIndex={-1} className="pb-3 pt-8 font-titulo text-titulo text-texto">
-        {TEXTOS.titulo}
-      </h1>
+      <TituloDoDestino>{TEXTOS.titulo}</TituloDoDestino>
 
       <div className="flex flex-col gap-4">
         <div>
@@ -704,7 +709,7 @@ export function GaleriaGestao(): ReactElement {
             id={idDoTitulo}
             ref={titulo}
             tabIndex={-1}
-            className="text-seccao font-forte text-texto"
+            className="font-seccao text-seccao text-texto"
           >
             {tituloDaFila}
           </h2>

@@ -266,3 +266,96 @@ describe("a guarda de saída na barra (D3)", () => {
     expect(window.location.pathname).toBe("/gestao/ementa");
   });
 });
+
+/**
+ * R-03, 3.1 — a barra flutuante, o ativo em cápsula e o cabeçalho com o logótipo.
+ * O jsdom não resolve CSS: aqui só se prova que as classes certas estão lá; as
+ * medidas (73 px, 44 px, a ocupação, o anel dourado) são do e2e.
+ */
+describe("a barra flutuante (R-03, 3.1)", () => {
+  function barra(): HTMLElement {
+    return screen.getByRole("navigation", { name: TEXTOS_DA_GESTAO.navegacao });
+  }
+
+  it("a <nav> é a barra flutuante escura, com cantos de barra e folga de 12 px aos lados", () => {
+    moldura("/gestao");
+
+    const classes = barra().classList;
+    for (const classe of [
+      "superficie-escura",
+      "barra-flutuante-da-gestao",
+      "fixed",
+      "inset-x-3",
+      "h-barra-gestao",
+      "max-w-coluna",
+      "rounded-barra",
+      "p-2",
+    ]) {
+      expect(classes.contains(classe), `a <nav> devia ter «${classe}»`).toBe(true);
+    }
+    // R-03: a barra flutuante não tem fio (sai o border-t do F4-01).
+    expect(barra().className).not.toMatch(/\bborder-t\b/);
+  });
+
+  it("a partir de 1024 a <nav> é a coluna lateral: sticky, sem cantos e sem largura máxima", () => {
+    moldura("/gestao");
+
+    for (const classe of ["lg:sticky", "lg:h-screen", "lg:rounded-nenhum", "lg:max-w-none"]) {
+      expect(barra().classList.contains(classe), `a <nav> devia ter «${classe}»`).toBe(true);
+    }
+  });
+
+  it("o ativo é a cápsula bg-texto text-fundo, com aria-current; os outros são text-texto-suave", () => {
+    moldura("/gestao/ementa");
+
+    const ativa = screen.getByRole("link", { name: "Ementa" });
+    expect(ativa).toHaveAttribute("aria-current", "page");
+    for (const classe of ["bg-texto", "text-fundo", "font-forte", "rounded-botao"]) {
+      expect(ativa.classList.contains(classe), `a ativa devia ter «${classe}»`).toBe(true);
+    }
+    for (const ligacao of ligacoes().filter((l) => l !== ativa)) {
+      expect(ligacao.classList.contains("bg-texto")).toBe(false);
+      expect(ligacao.classList.contains("text-texto-suave")).toBe(true);
+    }
+  });
+
+  it("as classes que o R-03 tirou não voltam: a marca de 2 px e o âmbito da coluna", () => {
+    const { container } = moldura("/gestao");
+    const html = container.innerHTML;
+    expect(html).not.toContain("border-t-marca");
+    expect(html).not.toContain("ativo-na-coluna-da-gestao");
+  });
+
+  it("o cabeçalho do telemóvel: o logótipo decorativo 44×44, escondido a partir de 1024, antes do <main>", () => {
+    const { container } = moldura("/gestao");
+
+    const imagem = container.querySelector("img");
+    expect(imagem).not.toBeNull();
+    expect(imagem).toHaveAttribute("alt", "");
+    expect(imagem).toHaveAttribute("width", "44");
+    expect(imagem).toHaveAttribute("height", "44");
+    const cabecalho = imagem?.closest('[aria-hidden="true"]');
+    expect(cabecalho, "o cabeçalho é aria-hidden").not.toBeNull();
+    expect(cabecalho?.classList.contains("lg:hidden")).toBe(true);
+    // Nem <header> nem banner: só um logótipo decorativo.
+    expect(screen.queryByRole("banner")).toBeNull();
+    const posicao = cabecalho?.compareDocumentPosition(screen.getByRole("main")) ?? 0;
+    expect(posicao & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("o <main> continua a descontar a ocupação da barra pela classe da folga", () => {
+    moldura("/gestao");
+    expect(screen.getByRole("main").classList.contains("folga-da-barra-da-gestao")).toBe(true);
+  });
+});
+
+describe("a ligação de salto (R-03, 3.1)", () => {
+  it("é do papel, com borda e cantos de botão: no painel o anel dourado dava 1,72 (critério 9.6)", () => {
+    moldura("/gestao");
+    const salto = screen.getByRole("link", { name: TEXTOS_DA_GESTAO.saltar });
+    for (const classe of ["superficie-papel", "rounded-botao", "border-medio", "border-contorno"]) {
+      expect(salto.classList.contains(classe), `o salto devia ter «${classe}»`).toBe(true);
+    }
+    expect(salto.classList.contains("superficie-painel")).toBe(false);
+  });
+});

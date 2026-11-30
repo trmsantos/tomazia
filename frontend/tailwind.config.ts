@@ -136,9 +136,10 @@ export default {
       // controlo, e a divisória DENTRO de uma superfície. No creme divergem as
       // três (ver o comentário de `.superficie-creme` em `tokens.css`).
       "fio-interno": "var(--cor-fio-interno)",
-      // O esqueleto (R-02 / ADR 0024). Declarado só no creme e no papel; nos
-      // âmbitos escuros não existe e cai para o fio interno deles.
-      esqueleto: "var(--cor-esqueleto, var(--cor-fio-interno))",
+      // O esqueleto (R-02 / ADR 0024). Declarado em todos os âmbitos desde o
+      // R-03 (D3.2), por isso sem recurso: um recurso só esconderia um âmbito
+      // novo que se esquecesse dele.
+      esqueleto: "var(--cor-esqueleto)",
       foco: "var(--cor-foco)",
       acao: "var(--cor-acao)",
       "sobre-acao": "var(--cor-texto-sobre-acao)",
@@ -210,8 +211,6 @@ export default {
       0: "0px",
       DEFAULT: "var(--contorno-fino)",
       medio: "var(--contorno-medio)",
-      // A barra do destino ativo na navegação da gestão (F4-01, 5.2).
-      marca: "var(--espessura-marca-ativa)",
     },
 
     // A caixa do cartaz de um evento (F3-04, 6.2) e o quadrado de cada foto
@@ -279,8 +278,9 @@ export default {
       inset: {
         cabecalho: "var(--altura-cabecalho)",
         // A barra de guardar das definições (F4-05a) assenta por cima da barra
-        // inferior da gestão: `bottom-barra-gestao`, do token que já existe.
-        "barra-gestao": "var(--altura-barra-gestao)",
+        // flutuante da gestão: `bottom-barra-gestao`, do que a barra tapa em
+        // baixo (R-03, secção 2: a altura mais a folga).
+        "barra-gestao": "var(--ocupacao-barra-gestao)",
       },
       // A folga do `<main>` por baixo do cabeçalho fixo (F3-03, secção 2). O
       // `inset` acima dá `top-cabecalho` e **não** dá `padding`: a escala de
@@ -307,8 +307,8 @@ export default {
         carril: "var(--carril-altura)",
         manipulo: "var(--manipulo)",
         barra: "var(--altura-barra-chips)",
-        // A barra inferior da gestão no telemóvel (F4-01, 5.2). O `<main>`
-        // desconta-a com `.folga-da-barra-da-gestao`, do mesmo token.
+        // A barra flutuante da gestão no telemóvel (R-03, 3.1). O `<main>`
+        // desconta a ocupação dela com `.folga-da-barra-da-gestao`.
         "barra-gestao": "var(--altura-barra-gestao)",
         // A altura do cabeçalho fixo, do mesmo sítio de onde sai a âncora das
         // categorias. 8 px a mais aqui desalinham os onze saltos de uma vez, e

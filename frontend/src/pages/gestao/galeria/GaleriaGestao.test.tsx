@@ -103,6 +103,12 @@ describe("carregar", () => {
     expect(botaoEnviarDaPagina()).toBeInTheDocument();
     expect(h2()).toHaveTextContent(new RegExp(`^${TEXTOS.fotosAEspera}$`));
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    // R-03, D3.4: o esqueleto da fila é a primitiva (`bg-esqueleto`), num cartão escondido.
+    const busy = document.querySelector('[aria-busy="true"]');
+    expect(busy?.className).toMatch(/lg:w-3\/5/);
+    expect(busy?.querySelector(".bg-esqueleto")).not.toBeNull();
+    expect(busy?.innerHTML).not.toMatch(/bg-fio-interno/);
+    expect(busy?.querySelector('[aria-hidden="true"].superficie-papel')).not.toBeNull();
     const regiao = screen.getByRole("region", { name: TEXTOS.fotosAEspera });
     expect(
       (regiao.textContent ?? "").trim(),

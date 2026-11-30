@@ -10,6 +10,7 @@ import {
 } from "../src/testes/clientes-dados";
 import { TEXTOS_CLIENTES as T } from "../src/testes/clientes-gestao-textos";
 import { TEXTOS_DA_GESTAO as TG } from "../src/testes/gestao";
+import { medirDourados, medirNaFolha, provaDoMedidor } from "./apoio/dourados";
 import {
   abrirClientes,
   aviso,
@@ -553,6 +554,8 @@ test.describe("alvos (Q-04) e foco visível, a 390 × 844", () => {
     await expect(botoesEliminar(page).nth(1)).toBeFocused();
   });
 
+  // R-03: revisto. Compara o botão com ele próprio, antes e depois do `:hover`, e não depende do
+  // âmbito (papel ou creme): fica como estava.
   test("sem hover que mude alguma coisa: o `:hover` do «Eliminar» não altera o fundo nem a cor", async ({
     page,
   }) => {
@@ -572,7 +575,7 @@ test.describe("alvos (Q-04) e foco visível, a 390 × 844", () => {
 });
 
 test.describe("«Mais» e a navegação (critério 16)", () => {
-  test("«Mais» → «Clientes» (a seguir a «Definições») → lista; «Voltar a Mais» volta; o foco vai ao <h1> em cada passo", async ({
+  test("«Mais» → «Clientes» (antes de «Definições») → lista; «Voltar a Mais» volta; o foco vai ao <h1> em cada passo", async ({
     page,
   }) => {
     await abrirClientes(page, { esperar: false });
@@ -583,7 +586,8 @@ test.describe("«Mais» e a navegação (critério 16)", () => {
     await medida(linha, "a linha «Clientes» do Mais");
     await semViolacoesGraves(page, "mais");
     const ligacoes = await page.locator("main ul a").allInnerTexts();
-    expect(ligacoes.map((t) => t.split("\n")[0])).toEqual(["Definições", T.linhaNoMais]);
+    // R-03, Tarefa 12 (decisão 4 do Tomás): Clientes antes de Definições.
+    expect(ligacoes.map((t) => t.split("\n")[0])).toEqual([T.linhaNoMais, "Definições"]);
 
     await linha.tap();
     await expect(page.getByRole("heading", { level: 1, name: T.titulo })).toBeFocused();
@@ -651,3 +655,73 @@ test.describe("o ecrã nunca guarda a lista fora da memória (secção 2)", () =
     await expect(itens(page)).toHaveCount(3);
   });
 });
+
+/**
+ * R-03, 3.10 — os Clientes no estilo B, a 390 e a 1024.
+ *
+ * **Prova:** nenhum dourado pela cor computada (e nenhum `data-variante="dourado"`), na lista e com
+ * a Folha de eliminar aberta; a lista é um cartão papel (fundo diferente do creme da página) e a
+ * última linha não tem fio.
+ * **Deixa passar:** o contraste do perigo na Folha (está em `contraste.test.ts`).
+ */
+for (const [largura, altura] of [
+  [390, 844],
+  [1024, 768],
+] as const) {
+  test.describe(`estilo B (R-03), a ${String(largura)} × ${String(altura)}`, () => {
+    test.use({ viewport: { width: largura, height: altura }, hasTouch: largura === 390 });
+
+    test("nenhum dourado, na lista e na Folha de eliminar", async ({ page }) => {
+      await abrirClientes(page);
+      await expect(page.locator('[data-variante="dourado"]')).toHaveCount(0);
+      await provaDoMedidor(page);
+      const medicao = await medirDourados(page);
+      expect(medicao.vistos, "o medidor leu o ecrã").toBeGreaterThan(20);
+      expect(medicao.dourados.filter((d) => d.alcancavel).map((d) => d.descricao)).toEqual([]);
+
+      const clique = (alvo: Locator): Promise<void> =>
+        largura === 390 ? alvo.tap() : alvo.click();
+      await clique(botoesEliminar(page).first());
+      const folha = folhaDeEliminar(page);
+      await expect(folha).toBeVisible();
+      await medirNaFolha(
+        page,
+        "Folha de eliminar",
+        folha.getByRole("button", { name: T.eliminar, exact: true }),
+        async (ecra) => {
+          await provaDoMedidor(page);
+          const naFolha = await medirDourados(page);
+          expect(naFolha.vistos, `[${ecra}] o medidor leu a Folha`).toBeGreaterThan(20);
+          expect(
+            naFolha.dourados.filter((d) => d.alcancavel).map((d) => d.descricao),
+            `[${ecra}] nenhum dourado com a Folha aberta (R-03, D1)`,
+          ).toEqual([]);
+        },
+        "var(--cor-perigo)",
+      );
+    });
+
+    test("a lista é um cartão papel sobre o creme e a última linha não tem fio", async ({
+      page,
+    }) => {
+      await abrirClientes(page);
+      const dados = await page.evaluate(() => {
+        const lista = document.querySelector("main ul");
+        if (lista === null) return null;
+        const linhas = [...lista.children];
+        const ultima = linhas[linhas.length - 1];
+        return {
+          fundoDaLista: getComputedStyle(lista).backgroundColor,
+          fundoDaPagina: getComputedStyle(document.body).backgroundColor,
+          fioDaPrimeira: getComputedStyle(linhas[0] as Element).borderBottomWidth,
+          fioDaUltima: ultima === undefined ? null : getComputedStyle(ultima).borderBottomWidth,
+        };
+      });
+      expect(dados, "guarda: achei a lista").not.toBeNull();
+      expect(dados?.fundoDaLista).not.toBe("rgba(0, 0, 0, 0)");
+      expect(dados?.fundoDaLista, "o papel não é o creme da página").not.toBe(dados?.fundoDaPagina);
+      expect(parseFloat(dados?.fioDaPrimeira ?? "0")).toBeGreaterThan(0);
+      expect(parseFloat(dados?.fioDaUltima ?? "1")).toBe(0);
+    });
+  });
+}

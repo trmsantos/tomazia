@@ -1,6 +1,7 @@
 import type { HTMLAttributes, KeyboardEvent, ReactElement, Ref } from "react";
 import { useId } from "react";
 
+import { IconeDeLupa } from "../../../components/ui/IconeDeLupa";
 import { juntar } from "../../../components/ui/juntar";
 
 /**
@@ -47,7 +48,44 @@ export type PropriedadesDoCampoDaGestao = {
    * a descrição que se está a guardar fica parada mas focável.
    */
   multilinha?: boolean;
+  /**
+   * A lupa da ementa pública dentro do campo, à esquerda (R-03, Tarefa 12, decisão 6 do Tomás):
+   * para a pesquisa da ementa. Decorativa (`aria-hidden`): o nome do campo continua a ser a
+   * etiqueta. Só no `<input>`.
+   */
+  comLupa?: boolean;
 };
+
+/**
+ * Com a lupa, o `<input>` fica numa caixa `relative` com a lupa por cima, à esquerda; sem ela, o
+ * `<input>` fica onde sempre esteve (nenhum invólucro a mais nos outros campos).
+ */
+function CaixaDaLupa({
+  comLupa,
+  parado,
+  children,
+}: {
+  comLupa: boolean;
+  /** Parado, a lupa apaga-se com o campo (a mesma opacidade). */
+  parado: boolean;
+  children: ReactElement;
+}): ReactElement {
+  if (!comLupa) return children;
+  return (
+    <div className="relative">
+      <span
+        aria-hidden="true"
+        className={juntar(
+          "pointer-events-none absolute inset-y-0 left-3 flex items-center text-texto-suave",
+          parado && "opacity-desativado",
+        )}
+      >
+        <IconeDeLupa />
+      </span>
+      {children}
+    </div>
+  );
+}
 
 export function CampoDaGestao({
   etiqueta,
@@ -65,6 +103,7 @@ export function CampoDaGestao({
   aoTeclar,
   ref,
   multilinha = false,
+  comLupa = false,
 }: PropriedadesDoCampoDaGestao): ReactElement {
   const gerado = useId();
   const identificador = id ?? gerado;
@@ -75,8 +114,12 @@ export function CampoDaGestao({
       .filter((id) => id !== null)
       .join(" ") || undefined;
 
+  const lupa = comLupa && !multilinha;
   const classes = juntar(
-    "min-h-toque w-full rounded-pequeno border bg-transparent px-3 py-2 text-corpo text-texto",
+    "min-h-toque w-full rounded-campo border bg-controlo py-2 text-corpo text-texto",
+    // Com a lupa, o texto começa depois dela: 12 px + 24 px da lupa + 12 px (`pl-12`, 48 px;
+    // a escala de espaços não tem `pl-11`).
+    lupa ? "pl-12 pr-3" : "px-3",
     erro !== undefined ? "border-erro" : "border-contorno",
     parado && "opacity-desativado cursor-not-allowed",
   );
@@ -104,27 +147,29 @@ export function CampoDaGestao({
           className={classes}
         />
       ) : (
-        <input
-          id={identificador}
-          ref={ref}
-          type="text"
-          value={valor}
-          inputMode={inputMode ?? (decimal ? "decimal" : undefined)}
-          enterKeyHint={enterKeyHint ?? (decimal ? "done" : undefined)}
-          autoComplete="off"
-          autoCapitalize={autoCapitalize ?? (decimal ? "none" : undefined)}
-          autoCorrect={spellCheck === false ? "off" : undefined}
-          spellCheck={spellCheck ?? (decimal ? false : undefined)}
-          aria-invalid={erro !== undefined ? "true" : undefined}
-          aria-describedby={descritoPor}
-          aria-disabled={parado ? "true" : undefined}
-          onKeyDown={aoTeclar}
-          onChange={(evento) => {
-            if (parado) return;
-            aoMudar(evento.target.value);
-          }}
-          className={classes}
-        />
+        <CaixaDaLupa comLupa={lupa} parado={parado}>
+          <input
+            id={identificador}
+            ref={ref}
+            type="text"
+            value={valor}
+            inputMode={inputMode ?? (decimal ? "decimal" : undefined)}
+            enterKeyHint={enterKeyHint ?? (decimal ? "done" : undefined)}
+            autoComplete="off"
+            autoCapitalize={autoCapitalize ?? (decimal ? "none" : undefined)}
+            autoCorrect={spellCheck === false ? "off" : undefined}
+            spellCheck={spellCheck ?? (decimal ? false : undefined)}
+            aria-invalid={erro !== undefined ? "true" : undefined}
+            aria-describedby={descritoPor}
+            aria-disabled={parado ? "true" : undefined}
+            onKeyDown={aoTeclar}
+            onChange={(evento) => {
+              if (parado) return;
+              aoMudar(evento.target.value);
+            }}
+            className={classes}
+          />
+        </CaixaDaLupa>
       )}
       {ajuda !== undefined && (
         <p id={idDaAjuda} className="text-nota text-texto-suave">

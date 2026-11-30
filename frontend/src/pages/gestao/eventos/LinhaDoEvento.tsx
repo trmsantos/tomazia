@@ -2,8 +2,11 @@ import type { ReactElement } from "react";
 import { useEffect, useRef } from "react";
 
 import { Botao } from "../../../components/ui/Botao";
+import { classesDeCartao } from "../../../components/ui/Cartao";
 import { Interruptor } from "../../../components/ui/Interruptor";
+import { juntar } from "../../../components/ui/juntar";
 import type { EventoGestao } from "../../../lib/api/gestao-eventos";
+import { diaEMesDoEvento } from "../../../lib/formato/data-do-evento";
 import { formatarDataNaGestao } from "./data-na-gestao";
 import { TEXTOS } from "./textos";
 
@@ -18,7 +21,12 @@ import { TEXTOS } from "./textos";
  * ```
  *
  * O título é um botão cujo nome acessível é só o título (o lápis é decorativo); nada se corta.
- * **Eliminar não está aqui**: fica na folha de editar. O arquivo não tem interruptor.
+ * **Eliminar não está aqui**: fica na folha de editar. Os eventos passados não têm interruptor.
+ *
+ * Desde o R-03 (3.8) a linha é um cartão papel, com o bloco da data do cartão público à
+ * esquerda (`aria-hidden`: quem ouve tem a data por extenso na linha de baixo). Nos eventos passados o bloco
+ * fica esbatido, com borda e sem o destaque, e o cartão não: o texto a 0,6 de opacidade dava 4,44
+ * contra o papel, e um evento passado continua a ter ações (D4). O rascunho sem data não tem bloco.
  *
  * Os nomes acessíveis distinguem uma lista de dez «Duplicar» e dez «Publicado»: «Duplicar
  * {título}» e «Publicado, {título}». O `Interruptor` não aceita um nome diferente da etiqueta
@@ -77,8 +85,10 @@ function InterruptorDoEvento({
     };
   }, [nome, chave, registar]);
 
+  // R-03, Tarefa 12 (decisão 7): a largura toda, como o «Disponível» da ementa — o carril
+  // encosta-se à direita do cartão (era `w-1/2`, e ficava a meio).
   return (
-    <div ref={caixa} className="w-1/2 min-w-0">
+    <div ref={caixa} className="w-full min-w-0">
       <Interruptor
         etiqueta={TEXTOS.etiquetaPublicado}
         ligado={ligado}
@@ -86,6 +96,27 @@ function InterruptorDoEvento({
         aoMudar={aoMudar}
       />
     </div>
+  );
+}
+
+/** O bloco da data (dia e mês curto de Lisboa), cheio nos próximos e esbatido no arquivo. */
+function BlocoDaData({ inicio, esbatido }: { inicio: string; esbatido: boolean }): ReactElement {
+  // Lança sem Lisboa: a gestão mostra o ecrã «sem Lisboa» antes de desenhar a lista, por isso
+  // aqui nunca falta (R-03, 3.8; regra 10).
+  const { dia, mes } = diaEMesDoEvento(inicio);
+  return (
+    <span
+      aria-hidden="true"
+      className={juntar(
+        "flex min-h-toque w-bloco-data flex-none flex-col items-center justify-center rounded-botao px-3 py-2",
+        esbatido
+          ? "border-medio border-contorno-superficie text-texto-suave"
+          : "superficie-destaque",
+      )}
+    >
+      <span className="font-preco text-seccao">{dia}</span>
+      <span className="text-nota font-medio">{mes}</span>
+    </span>
   );
 }
 
@@ -117,21 +148,28 @@ export function LinhaDoEvento({
   aoDuplicar: () => void;
 }): ReactElement {
   return (
-    <li className="flex flex-col gap-2 border-t border-fio-interno py-3 first:border-t-0 first:pt-0">
-      <button
-        ref={registar(`titulo-${String(evento.id)}`)}
-        type="button"
-        onClick={aoAbrir}
-        className="flex min-h-toque min-w-0 items-center gap-2 py-2 text-left text-corpo font-forte text-texto"
-      >
-        <span className="min-w-0 break-words">{evento.titulo}</span>
-        <Lapis />
-      </button>
+    <li className={juntar(classesDeCartao("papel"), "flex flex-col gap-2 p-4")}>
+      <div className="flex items-start gap-3">
+        {evento.inicio !== null && <BlocoDaData inicio={evento.inicio} esbatido={noArquivo} />}
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <button
+            ref={registar(`titulo-${String(evento.id)}`)}
+            type="button"
+            onClick={aoAbrir}
+            className="flex min-h-toque min-w-0 items-center gap-2 py-2 text-left text-corpo font-forte text-texto"
+          >
+            <span className="min-w-0 break-words">{evento.titulo}</span>
+            <Lapis />
+          </button>
 
-      <p className="text-nota text-texto-suave">{formatarDataNaGestao(evento.inicio, agora)}</p>
-      {nota !== null && <p className="text-nota text-texto-suave">{nota}</p>}
+          <p className="text-nota text-texto-suave">{formatarDataNaGestao(evento.inicio, agora)}</p>
+          {nota !== null && <p className="text-nota text-texto-suave">{nota}</p>}
+        </div>
+      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* R-03, Tarefa 12 (decisão 7): o interruptor numa linha sua, à direita; o «Duplicar» por
+          baixo, à esquerda. A ordem no DOM não muda. */}
+      <div className="flex flex-col items-start gap-2">
         {!noArquivo && (
           <InterruptorDoEvento
             chave={`interruptor-${String(evento.id)}`}

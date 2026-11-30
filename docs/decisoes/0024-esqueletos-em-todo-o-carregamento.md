@@ -83,6 +83,17 @@ encontrou três situações:
   hoje não há esqueleto em nenhum desses âmbitos, e um que apareça (a gestão
   no R-03 é escura) tem de declarar o seu ou confirmar o recurso ao fio
   interno.
+  **R-03 (D3):** o `--cor-esqueleto` passa a ser declarado em todos os âmbitos
+  (`:root`, creme, papel, escuro, painel e destaque): bordo-tomazia a 35 % nos
+  claros e creme-sombra a 30 % nos escuros, sempre sobre o fundo local, e o
+  `bg-esqueleto` do Tailwind perde o recurso ao fio interno. Os esqueletos da
+  gestão (no creme, no destaque do Início e no escuro da barra) passam à
+  primitiva, e o `Esqueleto` ganha a altura `titulo` e a `RegiaoEmCarga` o
+  `como="main"`, para a abertura da gestão.
+- **R-03 (D1):** no painel e no destaque, o `--cor-acao` passa a creme-papel
+  (com texto bordo-noite), e a `Folha` é sempre papel. Um principal ou um
+  Chip ativo nesses âmbitos sai creme, e o único dourado fora do escuro é o
+  Botão `dourado`.
 - O pacote público cresce com a primitiva e o esqueleto dos eventos. O sinal
   de revisão da Q-02 (88 000 bytes) não muda.
 - Um esqueleto novo usa a primitiva. Uma largura ou altura que não esteja na

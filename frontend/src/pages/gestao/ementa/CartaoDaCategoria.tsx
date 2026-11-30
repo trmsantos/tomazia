@@ -83,16 +83,13 @@ export function CartaoDaCategoria({
   }, [ordem, categoria.produtos]);
 
   return (
-    <section
-      aria-labelledby={idDoTitulo}
-      className="superficie-painel flex flex-col gap-3 rounded-cartao border border-contorno-superficie p-4"
-    >
+    <section aria-labelledby={idDoTitulo} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2
           id={idDoTitulo}
           ref={registar("titulo")}
           tabIndex={-1}
-          className="min-w-0 break-words font-titulo text-titulo text-texto"
+          className="min-w-0 break-words font-seccao text-seccao text-texto"
         >
           {categoria.nome}
         </h2>
@@ -137,7 +134,7 @@ export function CartaoDaCategoria({
         </>
       ) : (
         categoria.produtos.length > 0 && (
-          <ul className="flex flex-col">
+          <ul className="flex flex-col gap-2">
             {categoria.produtos.map((produto) => (
               <LinhaDoProdutoGestao
                 key={produto.id}

@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Botao } from "../../components/ui/Botao";
+import { classesDeCartao } from "../../components/ui/Cartao";
 import { sair } from "../../lib/api/auth";
 import { ErroDaApi } from "../../lib/api/cliente";
 import { ClientesGestao } from "./clientes/ClientesGestao";
@@ -14,6 +15,7 @@ import { GaleriaGestao } from "./galeria/GaleriaGestao";
 import { InicioGestao } from "./inicio/InicioGestao";
 import { eCliqueSimples, navegar } from "./navegacao";
 import { armarPrazo } from "./prazo";
+import { TituloDoDestino } from "./TituloDoDestino";
 
 /**
  * O conteúdo de cada destino (F4-01, secções 6 e 7). Todos os destinos têm já o seu ecrã (o
@@ -29,16 +31,8 @@ const TEXTOS = {
     "Não consegui sair, por isso a sessão continua aberta. O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
 } as const;
 
-function Titulo({ children }: { children: string }): ReactElement {
-  return (
-    <h1 tabIndex={-1} className="pb-3 pt-8 font-titulo text-titulo text-texto">
-      {children}
-    </h1>
-  );
-}
-
 /**
- * «Sair» (7.2 a 7.4). Secundário, do tamanho do texto, sem confirmação e sem
+ * «Sair» (7.2 a 7.4). Texto `perigo` (R-03, Tarefa 12), sem confirmação e sem
  * «Desfazer»: sair não apaga nada e volta a entrar-se.
  *
  * Nunca se finge que a sessão fechou: se o pedido falha, o dono fica em «Mais»,
@@ -91,29 +85,12 @@ function Mais(): ReactElement {
 
   return (
     <>
-      <Titulo>Mais</Titulo>
+      <TituloDoDestino>Mais</TituloDoDestino>
       <div className="flex flex-col items-start gap-4">
-        {/* A lista de «Mais»: Definições (F4-05a) e Clientes (F4-05b); a F4-05c junta-lhe «Conta»
-            e o «Sair» passa então para lá. Uma linha inteira é a ligação. */}
-        <ul className="superficie-painel w-full divide-y divide-fio-interno rounded-cartao border border-contorno-superficie">
-          <li>
-            <a
-              href="/gestao/mais/definicoes"
-              onClick={(evento) => {
-                if (!eCliqueSimples(evento)) return;
-                evento.preventDefault();
-                navegar("/gestao/mais/definicoes");
-              }}
-              className="flex min-h-toque flex-col justify-center px-4 py-3"
-            >
-              <span className="text-corpo font-forte text-texto">
-                {TEXTOS_DAS_DEFINICOES.ligacaoNoMais}
-              </span>
-              <span className="text-nota text-texto-suave">
-                {TEXTOS_DAS_DEFINICOES.linhaDaLigacaoNoMais}
-              </span>
-            </a>
-          </li>
+        {/* A lista de «Mais»: Clientes (F4-05b) e Definições (F4-05a), por esta ordem desde a
+            R-03 (Tarefa 12, decisão 4 do Tomás); a F4-05c junta-lhe «Conta» e o «Sair» passa
+            então para lá. Uma linha inteira é a ligação. */}
+        <ul className={`${classesDeCartao("papel")} w-full divide-y divide-fio-interno`}>
           <li>
             <a
               href="/gestao/mais/clientes"
@@ -132,19 +109,43 @@ function Mais(): ReactElement {
               </span>
             </a>
           </li>
+          <li>
+            <a
+              href="/gestao/mais/definicoes"
+              onClick={(evento) => {
+                if (!eCliqueSimples(evento)) return;
+                evento.preventDefault();
+                navegar("/gestao/mais/definicoes");
+              }}
+              className="flex min-h-toque flex-col justify-center px-4 py-3"
+            >
+              <span className="text-corpo font-forte text-texto">
+                {TEXTOS_DAS_DEFINICOES.ligacaoNoMais}
+              </span>
+              <span className="text-nota text-texto-suave">
+                {TEXTOS_DAS_DEFINICOES.linhaDaLigacaoNoMais}
+              </span>
+            </a>
+          </li>
         </ul>
-        <Botao
-          ref={botao}
-          desativado={aSair}
-          aTrabalhar={aSair}
-          textoATrabalhar={TEXTOS.aSair}
-          descritoPor={falha !== null ? idDaLinha : undefined}
-          onClick={() => {
-            void aoSair();
-          }}
-        >
-          {TEXTOS.sair}
-        </Botao>
+        {/* R-03, Tarefa 12 (decisão 4): texto `perigo`, sem fundo, com os 44 px do `Botao`;
+            centrado, como na maqueta (ronda 1: à esquerda, o `px-6` metia-o ~9 px para dentro
+            das linhas do cartão). */}
+        <div className="flex w-full justify-center">
+          <Botao
+            ref={botao}
+            variante="perigo-discreto"
+            desativado={aSair}
+            aTrabalhar={aSair}
+            textoATrabalhar={TEXTOS.aSair}
+            descritoPor={falha !== null ? idDaLinha : undefined}
+            onClick={() => {
+              void aoSair();
+            }}
+          >
+            {TEXTOS.sair}
+          </Botao>
+        </div>
         {falha !== null && (
           <p id={idDaLinha} role="status" className="text-nota text-erro">
             {falha.texto}

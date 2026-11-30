@@ -21,7 +21,15 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { join } from "node:path";
+
 import { arredondar, contraste, contrasteDeCores, lerCor, sobrepor } from "../testes/contraste";
+import {
+  RAIZ_FRONTEND,
+  caminhoRelativo,
+  lerTexto,
+  listarFicheiros,
+} from "../testes/percorrer-arvore";
 import {
   AMBITOS,
   blocosDosTokens,
@@ -216,43 +224,81 @@ describe("papéis de cor por âmbito", () => {
     expect(falhas).toEqual([]);
   });
 
-  it("o esqueleto é mais leve que o fio interno no creme e no papel, e só lá existe", () => {
-    // R-02 / ADR 0024: `--cor-esqueleto` é o bordo-tomazia a 35 % sobre o
-    // fundo local, repetido em cada âmbito claro (um `var()` congela onde é
-    // declarado). É decorativo e `aria-hidden`, por isso não há mínimo da
-    // 1.4.11; o que se prende é que se lê como forma e pesa menos que o fio.
-    // Os âmbitos escuros não o declaram, e o `bg-esqueleto` cai para o
-    // `--cor-fio-interno` deles (`tailwind.config.ts`).
+  it("o esqueleto é declarado em cada bloco e é mais leve que o fio interno", () => {
+    // R-03, D3: era "no creme e no papel, e só lá existe". Com o `:root`
+    // creme (D2), um destaque ou um escuro sem declaração própria herdava o
+    // esqueleto já resolvido contra o creme (um `var()` congela onde é
+    // declarado): 5,10 contra o bordo-tomazia, mais forte que o texto suave.
+    // Por isso o `:root` e os cinco âmbitos declaram-no, e sai o ciclo que
+    // exigia a ausência no `:root`, no escuro, no painel e no destaque. Nos
+    // claros é o bordo-tomazia a 35 %, nos escuros o creme-sombra a 30 %, os
+    // dois sobre o fundo local. É decorativo e `aria-hidden`, por isso não há
+    // mínimo da 1.4.11; o que se prende é a tabela da D3 e que pesa menos
+    // que o fio.
     const blocos = blocosDosTokens();
     const esperados: Record<string, number> = {
+      ":root": 1.96,
       ".superficie-creme": 1.96,
       ".superficie-papel": 2,
+      ".superficie-escura": 2.01,
+      ".superficie-painel": 1.98,
+      ".superficie-destaque": 1.89,
     };
+    expect(
+      Object.keys(esperados).sort(),
+      "guarda: a tabela tem de cobrir o :root e os cinco âmbitos",
+    ).toEqual([":root", ...AMBITOS].sort());
+    const falhas: string[] = [];
     for (const [ambito, racioEsperado] of Object.entries(esperados)) {
-      expect(blocos.get(ambito)?.has("--cor-esqueleto"), `${ambito} declara-o`).toBe(true);
+      const declarados = blocos.get(ambito);
+      if (declarados === undefined) {
+        falhas.push(`${ambito}: não consegui ler o bloco — falha de leitura`);
+        continue;
+      }
+      if (!declarados.has("--cor-esqueleto")) {
+        falhas.push(`${ambito}: não declara --cor-esqueleto`);
+        continue;
+      }
+      // Regra 10: um valor que não se resolve é uma falha, nunca um salto.
       const esqueleto = resolver(blocos, ambito, "--cor-esqueleto");
       const fio = resolver(blocos, ambito, "--cor-fio-interno");
       const fundo = resolver(blocos, ambito, "--cor-fundo-local");
-      expect(esqueleto, `não consegui resolver --cor-esqueleto em ${ambito}`).not.toBeNull();
-      expect(fio, `não consegui resolver --cor-fio-interno em ${ambito}`).not.toBeNull();
-      expect(fundo, `não consegui resolver --cor-fundo-local em ${ambito}`).not.toBeNull();
+      for (const [papel, cor] of [
+        ["--cor-esqueleto", esqueleto],
+        ["--cor-fio-interno", fio],
+        ["--cor-fundo-local", fundo],
+      ] as const) {
+        if (cor === null) falhas.push(`${ambito}: não consegui resolver ${papel}`);
+      }
       if (esqueleto === null || fio === null || fundo === null) continue;
       const racio = arredondar(contraste(esqueleto, fundo));
-      expect(racio, ambito).toBe(racioEsperado);
-      expect(racio, `${ambito}: mais leve que o fio interno`).toBeLessThan(
-        arredondar(contraste(fio, fundo)),
-      );
+      if (racio !== racioEsperado) {
+        falhas.push(
+          `${ambito}: o esqueleto dá ${racio} contra o fundo e a D3 diz ${racioEsperado}`,
+        );
+      }
+      const racioDoFio = arredondar(contraste(fio, fundo));
+      if (racio >= racioDoFio) {
+        falhas.push(`${ambito}: o esqueleto (${racio}) não é mais leve que o fio (${racioDoFio})`);
+      }
     }
-    for (const ambito of [
-      ":root",
-      ".superficie-escura",
-      ".superficie-painel",
-      ".superficie-destaque",
-    ]) {
-      const declarados = blocos.get(ambito);
-      expect(declarados, `guarda: não consegui ler ${ambito}`).toBeDefined();
-      expect(declarados?.has("--cor-esqueleto"), `${ambito} cai para o fio interno`).toBe(false);
-    }
+    expect(falhas).toEqual([]);
+  });
+
+  it("um --cor-esqueleto que não se resolve falha, e não é saltado", () => {
+    // R-03, D3 (regra 10): a mesma leitura do caso de cima, sobre um bloco
+    // feito para isso. `null` do `resolver` é "não consegui resolver".
+    // O nome vem de uma constante para o varrimento de `var()` de
+    // `cores-so-nos-tokens.test.ts` não o tomar por um token em falta.
+    const emFalta = "--cor-que-nao-existe";
+    const blocos = lerBlocos(`
+      .superficie-prova {
+        --cor-fundo-local: #f5e6d3;
+        --cor-esqueleto: color-mix(in srgb, var(${emFalta}) 35%, var(--cor-fundo-local));
+      }
+    `);
+    expect(blocos.get(".superficie-prova")?.has("--cor-esqueleto")).toBe(true);
+    expect(resolver(blocos, ".superficie-prova", "--cor-esqueleto")).toBeNull();
   });
 
   it("o anel de foco dentro do cartão creme não é dourado, e vê-se", () => {
@@ -348,6 +394,56 @@ describe("papéis de cor por âmbito", () => {
     },
   );
 
+  it.each([".superficie-painel", ".superficie-destaque"])(
+    "R-03, D1: o principal no %s é creme-papel, com texto bordo-noite",
+    (ambito) => {
+      // Fecha a porta a um segundo dourado: um principal ou um Chip ativo que
+      // um dia apareça no painel ou no destaque sai creme, e o único
+      // preenchimento dourado fora do escuro é o `--cor-acao-dourada`.
+      const blocos = blocosDosTokens();
+      expect(blocos.get(ambito)?.has("--cor-acao"), `${ambito} declara-o`).toBe(true);
+      expect(resolver(blocos, ambito, "--cor-acao")).toBe("#f5e6d3");
+      expect(resolver(blocos, ambito, "--cor-texto-sobre-acao")).toBe("#3d0f24");
+    },
+  );
+
+  it("R-03, D1: o escuro mantém o principal dourado", () => {
+    // A barra da gestão e o Visualizador público; mexer aqui mexia nos pares
+    // da F3-01 sem ganho.
+    const blocos = blocosDosTokens();
+    expect(resolver(blocos, ".superficie-escura", "--cor-acao")).toBe("#d4af37");
+    expect(resolver(blocos, ".superficie-escura", "--cor-texto-sobre-acao")).toBe("#3d0f24");
+  });
+
+  it("R-03, D2: o :root resolve cada papel como o creme", () => {
+    // O `:root` passou a creme: `:root, .superficie-creme` partilham o bloco.
+    // A lista é a do escuro, que declara todos os papéis.
+    const blocos = blocosDosTokens();
+    const papeis = [...(blocos.get(".superficie-escura")?.keys() ?? [])];
+    expect(papeis.length, "não consegui ler os papéis do .superficie-escura").toBeGreaterThan(10);
+    const ler = (ambito: string, nome: string): string =>
+      eTransparente(blocos, ambito, nome)
+        ? "transparent"
+        : (resolver(blocos, ambito, nome) ?? `não consegui resolver ${nome} em ${ambito}`);
+
+    const diferentes = papeis.filter(
+      (papel) => ler(":root", papel) !== ler(".superficie-creme", papel),
+    );
+    expect(diferentes).toEqual([]);
+    expect(resolver(blocos, ":root", "--cor-fundo-local")).toBe("#f5e6d3");
+    expect(resolver(blocos, ":root", "--cor-texto")).toBe("#3d0f24");
+  });
+
+  it("R-03, D2: o .superficie-escura continua a ser o escuro", () => {
+    // Com o bloco próprio, os papéis do escuro já não vêm do `:root`; os
+    // valores que importam são os de antes.
+    const blocos = blocosDosTokens();
+    expect(resolver(blocos, ".superficie-escura", "--cor-fundo-local")).toBe("#3d0f24");
+    expect(resolver(blocos, ".superficie-escura", "--cor-texto")).toBe("#f5e6d3");
+    expect(resolver(blocos, ".superficie-escura", "--cor-foco")).toBe("#d4af37");
+    expect(eTransparente(blocos, ".superficie-escura", "--cor-fundo-controlo")).toBe(true);
+  });
+
   it("o fundo do papel é o creme a 25 % com branco, e dá #fdf9f4", () => {
     // R 245*0,25+255*0,75 = 252,5, que o Math.round leva a 253 (fd).
     const blocos = blocosDosTokens();
@@ -373,50 +469,64 @@ describe("papéis de cor por âmbito", () => {
     }
   });
 
-  it.each([".superficie-painel", ".superficie-papel", ".superficie-destaque"])(
-    "o %s declara todos os papéis, sem herdar nenhum",
-    (ambito) => {
-      // Um `var()` declarado num âmbito resolve-se lá e desce já resolvido
-      // (a nota de `--cor-fio-interno` em tokens.css). Um cartão papel dentro
-      // de um painel herdava papéis do painel, por isso declara-os todos.
-      // R-01 / ADR 0023: o painel entrou na lista. Uma Folha aberta num ecrã
-      // creme (R-02) herdava do creme tudo o que não declarasse.
-      const declarados = blocosDosTokens().get(ambito) ?? new Map<string, string>();
-      const papeis = [
-        "--cor-fundo-local",
-        "--cor-texto",
-        "--cor-texto-suave",
-        "--cor-texto-marca",
-        "--cor-contorno",
-        "--cor-contorno-superficie",
-        "--cor-fio-interno",
-        "--cor-pontilhado",
-        "--cor-foco",
-        "--cor-acao",
-        "--cor-texto-sobre-acao",
-        "--cor-acao-dourada",
-        "--cor-texto-sobre-dourada",
-        "--cor-contorno-dourada",
-        "--cor-fundo-controlo",
-        "--cor-perigo",
-        "--cor-texto-sobre-perigo",
-        "--cor-erro",
-        "--cor-sucesso",
-      ];
+  // R-03, D2 e D3: o `:root` passou a creme, por isso o `.superficie-escura`
+  // deixou de ter de onde herdar e declara todos os papéis do escuro; o
+  // `:root` e o creme partilham o bloco e declaram-nos também. O
+  // `--cor-esqueleto` entrou na lista (D3).
+  it.each([
+    ":root",
+    ".superficie-escura",
+    ".superficie-painel",
+    ".superficie-creme",
+    ".superficie-papel",
+    ".superficie-destaque",
+  ])("o %s declara todos os papéis, sem herdar nenhum", (ambito) => {
+    // Um `var()` declarado num âmbito resolve-se lá e desce já resolvido
+    // (a nota de `--cor-fio-interno` em tokens.css). Um cartão papel dentro
+    // de um painel herdava papéis do painel, por isso declara-os todos.
+    // R-01 / ADR 0023: o painel entrou na lista. Uma Folha aberta num ecrã
+    // creme (R-02) herdava do creme tudo o que não declarasse.
+    const declarados = blocosDosTokens().get(ambito) ?? new Map<string, string>();
+    const papeis = [
+      "--cor-fundo-local",
+      "--cor-texto",
+      "--cor-texto-suave",
+      "--cor-texto-marca",
+      "--cor-contorno",
+      "--cor-contorno-superficie",
+      "--cor-fio-interno",
+      "--cor-esqueleto",
+      "--cor-pontilhado",
+      "--cor-foco",
+      "--cor-acao",
+      "--cor-texto-sobre-acao",
+      "--cor-acao-dourada",
+      "--cor-texto-sobre-dourada",
+      "--cor-contorno-dourada",
+      "--cor-fundo-controlo",
+      "--cor-perigo",
+      "--cor-texto-sobre-perigo",
+      "--cor-erro",
+      "--cor-sucesso",
+    ];
 
-      expect(papeis.filter((papel) => !declarados.has(papel))).toEqual([]);
-    },
-  );
+    expect(declarados.size, `guarda: não consegui ler ${ambito}`).toBeGreaterThan(0);
+    expect(papeis.filter((papel) => !declarados.has(papel))).toEqual([]);
+  });
 
   it.each([".superficie-painel", ".superficie-papel", ".superficie-destaque"])(
-    "um %s dentro de um .superficie-creme resolve cada papel como sozinho",
+    "um %s dentro de um .superficie-creme resolve cada papel como dentro do escuro",
     (dentro) => {
       // R-01 / ADR 0023. O `resolver` não modela herança (cai sempre para
       // `:root`), por isso o encaixe faz-se aqui como o browser o faz: o
       // papel que o âmbito de dentro declara resolve-se nele; o que não
-      // declara chega já resolvido do âmbito de fora. Sozinho, o de fora é o
-      // `:root`. A lista de papéis é a do escuro, para um papel novo entrar
-      // aqui sem ninguém se lembrar dele.
+      // declara chega já resolvido do âmbito de fora. A lista de papéis é a
+      // do escuro, para um papel novo entrar aqui sem ninguém se lembrar dele.
+      //
+      // R-03, D2: o de fora era o `:root` (o escuro). Com o `:root` creme,
+      // comparar com ele era comparar o creme com o creme e o teste passava
+      // sem medir nada; compara-se com o `.superficie-escura`, que continua
+      // a ser o âmbito de fora mais diferente do creme.
       const blocos = blocosDosTokens();
       const papeis = [...(blocos.get(".superficie-escura")?.keys() ?? [])];
       expect(papeis.length, "não consegui ler os papéis do .superficie-escura").toBeGreaterThan(10);
@@ -431,17 +541,19 @@ describe("papéis de cor por âmbito", () => {
       const diferentes = papeis
         .map((papel) => ({
           papel,
-          sozinho: encaixado(":root", papel),
+          noEscuro: encaixado(".superficie-escura", papel),
           noCreme: encaixado(".superficie-creme", papel),
         }))
-        .filter(({ sozinho, noCreme }) => sozinho !== noCreme);
+        .filter(({ noEscuro, noCreme }) => noEscuro !== noCreme);
       expect(diferentes).toEqual([]);
     },
   );
 
-  it("o painel é o escuro com fundo vinho: só o fundo e o fio mudam", () => {
+  it("o painel é o escuro com fundo vinho: só o fundo, o fio, o esqueleto e a ação mudam", () => {
     // R-01 / ADR 0023. Declarar todos os papéis no painel não pode mudar o
-    // que ele era: cada papel resolve como no escuro, menos estes dois.
+    // que ele era: cada papel resolve como no escuro, menos estes.
+    // R-03, D1 e D3: entram a ação (creme-papel no painel, dourado no escuro)
+    // e o esqueleto (resolvido contra o fundo de cada um).
     const blocos = blocosDosTokens();
     const papeis = [...(blocos.get(".superficie-escura")?.keys() ?? [])];
     expect(papeis.length).toBeGreaterThan(10);
@@ -451,7 +563,12 @@ describe("papéis de cor por âmbito", () => {
     const mudam = papeis.filter(
       (papel) => ler(".superficie-painel", papel) !== ler(".superficie-escura", papel),
     );
-    expect(mudam.sort()).toEqual(["--cor-fio-interno", "--cor-fundo-local"]);
+    expect(mudam.sort()).toEqual([
+      "--cor-acao",
+      "--cor-esqueleto",
+      "--cor-fio-interno",
+      "--cor-fundo-local",
+    ]);
     expect(resolver(blocos, ".superficie-painel", "--cor-fundo-local")).toBe("#4a1830");
   });
 
@@ -552,6 +669,57 @@ describe("papéis de cor por âmbito", () => {
     const erro = resolver(blocos, ".superficie-destaque", "--cor-erro");
     expect(erro, "não consegui resolver --cor-erro no destaque").toMatch(/^#/);
     expect(erro).not.toBe(erroEscuro);
+  });
+});
+
+/**
+ * R-03, Tarefa 12, ronda 1 (revisor de código): o `perigo-discreto` do `Botao` é texto `perigo`
+ * sobre o fundo do âmbito, sem preenchimento. Como texto precisa de 4,5. Passa no creme (5,16), no
+ * papel (6,03), no escuro (5,51) e no painel (4,86); no destaque o perigo é o erro-escuro, que
+ * sobre o bordo-tomazia dá 4,13. Por isso a variante **nunca** vai no destaque, e há dois guardas:
+ * a conta por âmbito (o destaque tem de ser o único abaixo) e a varredura de quem a usa.
+ */
+describe("o perigo-discreto: texto perigo sobre o fundo do âmbito", () => {
+  it("passa 4,5 em todos os âmbitos menos no destaque, que dá 4,13", () => {
+    const blocos = blocosDosTokens();
+    const racios = AMBITOS.map((ambito) => {
+      const perigo = resolver(blocos, ambito, "--cor-perigo");
+      const fundo = resolver(blocos, ambito, "--cor-fundo-local");
+      expect(perigo, `não consegui resolver --cor-perigo em ${ambito}`).toMatch(/^#/);
+      expect(fundo, `não consegui resolver --cor-fundo-local em ${ambito}`).toMatch(/^#/);
+      return { ambito, racio: arredondar(contraste(perigo ?? "", fundo ?? "")) };
+    });
+    expect(racios.filter((r) => r.racio < 4.5).map((r) => r.ambito)).toEqual([
+      ".superficie-destaque",
+    ]);
+    expect(racios.find((r) => r.ambito === ".superficie-destaque")?.racio).toBeCloseTo(4.13, 2);
+    expect(racios.find((r) => r.ambito === ".superficie-creme")?.racio).toBeCloseTo(5.16, 2);
+  });
+
+  it("nenhum ficheiro que usa o perigo-discreto desenha o destaque", () => {
+    const ficheiros = [
+      ...listarFicheiros(join(RAIZ_FRONTEND, "src", "pages"), { extensoes: [".tsx"] }),
+      ...listarFicheiros(join(RAIZ_FRONTEND, "src", "components"), { extensoes: [".tsx"] }),
+    ].filter((f) => !/\.test\.tsx$/.test(f));
+    expect(ficheiros.length, "não encontrei ficheiros para varrer").toBeGreaterThan(20);
+
+    const usam = ficheiros
+      .map((f) => ({ f, texto: lerTexto(f, f) }))
+      .filter(({ f, texto }) => texto.includes('"perigo-discreto"') && !f.endsWith("Botao.tsx"));
+    // Guarda: hoje há um uso (o «Sair» do Mais). Sem ele, a varredura não prova nada.
+    expect(usam.map(({ f }) => caminhoRelativo(f))).toContain("src/pages/gestao/Destino.tsx");
+
+    const comDestaque = usam
+      .filter(({ texto }) =>
+        /superficie-destaque|tom="destaque"|classesDeCartao\("destaque"\)|cartao-destaque/.test(
+          texto,
+        ),
+      )
+      .map(({ f }) => caminhoRelativo(f));
+    expect(
+      comDestaque,
+      "o perigo-discreto no destaque dá 4,13 (abaixo de 4,5): usar o `perigo` cheio",
+    ).toEqual([]);
   });
 });
 

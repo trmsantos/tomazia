@@ -8,6 +8,9 @@ import { TEXTOS as TF } from "../src/pages/gestao/galeria/textos";
 import { TEXTOS_DA_GESTAO as TG } from "../src/testes/gestao";
 import { fingirApiDasFotos, fingirSitePublico } from "./apoio/gestao-fotos";
 import { fingirApiDeEventos } from "./apoio/gestao-eventos";
+import { medirDourados, provaDoMedidor } from "./apoio/dourados";
+import { type Rgb, razaoDeContraste } from "./apoio/contraste-do-anel";
+import { instalarLeitorDeCores } from "./apoio/ler-cor";
 import { abrirInicio, leiturasDoResumo, linhaDeEstado, type Falha } from "./apoio/gestao-clientes";
 
 /**
@@ -69,7 +72,10 @@ test.describe("as três secções (critérios 1 a 3)", () => {
     await expect(eventos).toContainText("Fado ao vivo");
     await expect(eventos).toContainText("Quinta-feira, 5 de novembro, às 22:00");
     await expect(eventos).toContainText("Sexta-feira, 6 de novembro, às 00:30");
-    await expect(seccao(page, T.registosTitulo)).toContainText(T.registosN(2));
+    // R-03, Tarefa 12 (decisão 2): o número grande e a janela, no lugar de «Houve 2 novos registos…».
+    await expect(seccao(page, T.registosTitulo)).toContainText(`2 ${T.registosJanela}`);
+    // R-03, Tarefa 12 (decisão 2): a data de hoje (AGORA = segunda, 2/11/2026, 10:00 em Lisboa).
+    await expect(page.getByText("Segunda, 2 de novembro", { exact: true })).toBeVisible();
     await expect(page).toHaveTitle("Início — Gestão — Bar da Tomazia");
   });
 
@@ -87,18 +93,38 @@ test.describe("as três secções (critérios 1 a 3)", () => {
 
   test("com fotos há UM dourado na página; sem fotos, nenhum", async ({ page }) => {
     await abrirInicio(page);
-    await expect(page.locator('main [class*="bg-acao"]')).toHaveCount(1);
+    await expect(page.locator('main [data-variante="dourado"]')).toHaveCount(1);
+    // R-03, 6: o dourado conta-se pela cor computada, depois da prova do medidor (regra 10).
+    await provaDoMedidor(page);
+    const medicao = await medirDourados(page);
+    // R-03, vaga final (M2): > 20 como no `gestao-dourados.spec.ts`; um ecrã lido pela metade não é um ecrã sem dourados.
+    expect(medicao.vistos, "guarda: o medidor leu o ecrã").toBeGreaterThan(20);
+    expect(medicao.dourados).toHaveLength(1);
+    expect(medicao.dourados[0]?.dourado, "o dourado pintado é a variante declarada").toBe(true);
+    await expect(page.getByRole("link", { name: T.irParaAFila })).toHaveAttribute(
+      "data-variante",
+      "dourado",
+    );
   });
 
-  test("0 fotos, 0 eventos, 0 registos: as três frases de zero, sem botão dourado", async ({
+  // R-03, 6: "sem botão dourado" prova-se de duas maneiras, pelo `data-variante` e pela cor
+  // computada (o medidor, depois da prova de que apanha um dourado plantado; regra 10). Antes do
+  // R-03 bastava a ausência do `bg-acao`, que deixou de querer dizer dourado no creme.
+  // R-03, Tarefa 12 (decisão 2): o zero dos registos passa a ser o número grande «0».
+  test("0 fotos, 0 eventos, 0 registos: as frases de zero e o 0 dos registos, sem botão dourado", async ({
     page,
   }) => {
     await abrirInicio(page, { fotosPendentes: 0, eventos: [], novosRegistos: 0 });
     await expect(page.getByText(T.fotos0)).toBeVisible();
     await expect(page.getByText(T.eventosVazio)).toBeVisible();
-    await expect(page.getByText(T.registos0)).toBeVisible();
+    await expect(seccao(page, T.registosTitulo)).toContainText(`0 ${T.registosJanela}`);
     await expect(page.getByRole("link", { name: T.irParaAFila })).toHaveCount(0);
-    await expect(page.locator('main [class*="bg-acao"]')).toHaveCount(0);
+    await expect(page.locator('main [data-variante="dourado"]')).toHaveCount(0);
+    await provaDoMedidor(page);
+    const medicao = await medirDourados(page);
+    // R-03, vaga final (M2): > 20 como no `gestao-dourados.spec.ts`; um ecrã lido pela metade não é um ecrã sem dourados.
+    expect(medicao.vistos, "o medidor leu o ecrã").toBeGreaterThan(20);
+    expect(medicao.dourados, "sem fotos não há dourado pela cor").toEqual([]);
     // A ligação dos eventos é o caminho para criar um; a dos clientes está sempre.
     await expect(page.getByRole("link", { name: T.verOsEventos })).toBeVisible();
     await expect(page.getByRole("link", { name: T.verOsClientes })).toBeVisible();
@@ -107,7 +133,8 @@ test.describe("as três secções (critérios 1 a 3)", () => {
   test("1 foto e 1 registo: o singular", async ({ page }) => {
     await abrirInicio(page, { fotosPendentes: 1, novosRegistos: 1, eventos: eventosDoResumo(1) });
     await expect(page.getByText(T.fotos1)).toBeVisible();
-    await expect(page.getByText(T.registos1)).toBeVisible();
+    // R-03, Tarefa 12 (decisão 2): o número grande não tem singular nem plural.
+    await expect(seccao(page, T.registosTitulo)).toContainText(`1 ${T.registosJanela}`);
   });
 
   test.describe("a data é a de Lisboa num aparelho noutro fuso", () => {
@@ -115,6 +142,33 @@ test.describe("as três secções (critérios 1 a 3)", () => {
     test("Quinta-feira, 5 de novembro, às 22:00 (e não a hora de Auckland)", async ({ page }) => {
       await abrirInicio(page);
       await expect(page.getByText("Quinta-feira, 5 de novembro, às 22:00")).toBeVisible();
+    });
+
+    // R-03, Tarefa 12 (decisão 2): a data de hoje é a de Lisboa. Às 23:30 UTC de 2 de novembro
+    // Lisboa ainda está em segunda, 2; Auckland (UTC+13) já vai em terça, 3, às 12:30.
+    test("a data de hoje: «Segunda, 2 de novembro» quando Auckland já está em terça, 3", async ({
+      page,
+    }) => {
+      await abrirInicio(page, { relogio: new Date("2026-11-02T23:30:00Z") });
+      const data = page.getByText("Segunda, 2 de novembro", { exact: true });
+      await expect(data).toBeVisible();
+      await expect(page.getByText(/Terça, 3 de novembro/)).toHaveCount(0);
+      expect(
+        await page.evaluate(() => new Date().getDate()),
+        "guarda: o aparelho está em terça, 3",
+      ).toBe(3);
+      // Na mesma linha do <h1>, à direita (como na maqueta), sem passar da largura do ecrã.
+      const titulo = await page.getByRole("heading", { level: 1, name: T.titulo }).boundingBox();
+      const caixa = await data.boundingBox();
+      expect(titulo, "guarda: o <h1> tem caixa").not.toBeNull();
+      expect(caixa, "guarda: a data tem caixa").not.toBeNull();
+      if (titulo === null || caixa === null) return;
+      expect(caixa.x, "a data fica à direita do título").toBeGreaterThan(titulo.x + titulo.width);
+      expect(caixa.x + caixa.width).toBeLessThanOrEqual(390);
+      expect(caixa.y, "a data na faixa do <h1>").toBeGreaterThanOrEqual(titulo.y);
+      expect(caixa.y + caixa.height, "a data na faixa do <h1>").toBeLessThanOrEqual(
+        titulo.y + titulo.height,
+      );
     });
   });
 });
@@ -190,7 +244,7 @@ test.describe("estados (critério 4)", () => {
     await expect(page.getByText(T.erroTitulo)).toBeVisible();
     await expect(page.getByText(T.erroSemResposta)).toBeVisible();
     await expect(page.getByText(T.fotos0)).toHaveCount(0);
-    await expect(page.getByText(T.registos0)).toHaveCount(0);
+    await expect(page.getByText(T.registosJanela)).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Ementa" })).toBeVisible();
     const antes = leiturasDoResumo(servidor);
     falhar = false;
@@ -218,10 +272,49 @@ test.describe("estados (critério 4)", () => {
   });
 
   test("a carregar: esqueleto sem texto (e nada de números)", async ({ page }) => {
+    await instalarLeitorDeCores(page);
     await abrirInicio(page, { atrasoMs: 1500, esperar: false });
     const esqueleto = page.locator('main [aria-busy="true"]');
     await expect(esqueleto.first()).toBeVisible();
     expect((await esqueleto.first().innerText()).trim()).toBe("");
+    // R-03, D3.1: o esqueleto do destaque resolve contra o bordo-tomazia, não contra o creme.
+    //
+    // R-03, vaga final (I1): este teste era cego. Lia `color(srgb 0.549 …)` (o
+    // `color-mix` computado) com uma regex de 0-255 e a razão dava ≈ 1,72 com
+    // qualquer cor. Agora as duas cores passam pelo canvas (`apoio/ler-cor.ts`),
+    // têm de ser opacas, e um controlo positivo prova que a mesma leitura vê um
+    // esqueleto errado: o do creme (bordo-tomazia a 35 % sobre o creme-papel),
+    // plantado no mesmo destaque, dá mais de 2,5.
+    const destaque = page.locator('main [aria-busy="true"] .superficie-destaque').first();
+    await expect(destaque.locator(".bg-esqueleto").first()).toBeVisible();
+    const lido = await destaque.evaluate((no) => {
+      const barra = no.querySelector(".bg-esqueleto");
+      if (barra === null) throw new Error("não há barra de esqueleto no destaque");
+      const plantado = document.createElement("div");
+      plantado.style.backgroundColor =
+        "color-mix(in srgb, var(--cor-bordo-tomazia) 35%, var(--cor-creme-papel))";
+      no.appendChild(plantado);
+      const errado = getComputedStyle(plantado).backgroundColor;
+      plantado.remove();
+      return {
+        esqueleto: window.__lerCor(getComputedStyle(barra).backgroundColor),
+        fundo: window.__lerCor(getComputedStyle(no).backgroundColor),
+        errado: window.__lerCor(errado),
+      };
+    });
+    expect(lido.esqueleto[3], "o esqueleto é opaco (o canvas leu-o)").toBe(1);
+    expect(lido.fundo[3], "o destaque é opaco (o canvas leu-o)").toBe(1);
+    expect(lido.errado[3], "o controlo plantado é opaco (o canvas leu-o)").toBe(1);
+    const rgb = (c: readonly number[]): Rgb => [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0];
+    const fundo = rgb(lido.fundo);
+    expect(
+      razaoDeContraste(rgb(lido.errado), fundo),
+      "controlo positivo: o esqueleto do creme no destaque passa de 2,5",
+    ).toBeGreaterThan(2.5);
+    expect(
+      razaoDeContraste(rgb(lido.esqueleto), fundo),
+      "o esqueleto do destaque (creme-sombra a 30 % sobre o bordo-tomazia) dá 1,89",
+    ).toBeCloseTo(1.89, 1);
     await expect(page.getByRole("link", { name: T.verOsEventos })).toHaveCount(0);
   });
 

@@ -1,15 +1,19 @@
 import type { MouseEvent, ReactElement } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { Botao } from "../../../components/ui/Botao";
+import { Botao, classesDeBotao } from "../../../components/ui/Botao";
+import { Cartao, classesDeCartao } from "../../../components/ui/Cartao";
 import { EstadoVazio } from "../../../components/ui/EstadoVazio";
+import { Esqueleto, RegiaoEmCarga } from "../../../components/ui/Esqueleto";
 import { ErroDaApi } from "../../../lib/api/cliente";
 import { obterResumo, type Resumo } from "../../../lib/api/gestao-resumo";
 import { formatarDataNaGestao } from "../eventos/data-na-gestao";
 import { eCliqueSimples, navegar } from "../navegacao";
 import { armarPrazo } from "../prazo";
 import { useSessaoDaGestao } from "../SessaoDaGestao";
-import { TEXTOS as T, fraseDasFotos, fraseDosRegistos } from "./textos";
+import { TituloDoDestino } from "../TituloDoDestino";
+import { dataDeHoje } from "./data-de-hoje";
+import { TEXTOS as T, fraseDasFotos } from "./textos";
 
 /**
  * O destino «Início» da gestão (F4-05b, `docs/ecras/F4-05b.md`, secção 4): o resumo em três
@@ -25,16 +29,11 @@ import { TEXTOS as T, fraseDasFotos, fraseDosRegistos } from "./textos";
  *  - O `401` leva ao login pela via da guarda; a leitura aborta ao desmontar.
  */
 
-/** O aspeto do `Botao` principal numa ligação (o `Botao` é um `<button>`; isto leva a outra página). */
-const CLASSE_DO_BOTAO_PRINCIPAL =
-  "inline-flex items-center justify-center gap-2 min-h-toque min-w-toque px-6 rounded-pequeno " +
-  "font-corpo font-forte text-corpo text-center bg-acao text-sobre-acao " +
-  "transition-transform duration-curta ease-curva active:translate-y-premido";
-
 const CLASSE_DA_LIGACAO_DE_TEXTO =
   "inline-flex min-h-toque items-center text-corpo text-texto underline";
 
-type Pronto = { resumo: Resumo; datas: string[] };
+/** `hoje` é a data do cabeçalho (R-03, Tarefa 12), lida no mesmo instante que as dos eventos. */
+type Pronto = { resumo: Resumo; datas: string[]; hoje: string };
 
 type Estado =
   | { estado: "a-carregar" }
@@ -47,27 +46,22 @@ type Leitura =
   | { tipo: "sessao" }
   | { tipo: "erro"; semResposta: boolean };
 
-function Titulo(): ReactElement {
-  return (
-    <h1 tabIndex={-1} className="pb-3 pt-8 font-titulo text-titulo text-texto">
-      {T.titulo}
-    </h1>
-  );
-}
-
 function Ligacao({
   caminho,
   className,
+  variante,
   children,
 }: {
   caminho: string;
   className: string;
+  variante?: "dourado";
   children: string;
 }): ReactElement {
   return (
     <a
       href={caminho}
       className={className}
+      data-variante={variante}
       onClick={(evento: MouseEvent<HTMLAnchorElement>) => {
         if (!eCliqueSimples(evento)) return;
         evento.preventDefault();
@@ -79,25 +73,46 @@ function Ligacao({
   );
 }
 
-/** O esqueleto: sem texto, uma barra por título e uma por corpo (spec 4.4). */
-function Esqueleto(): ReactElement {
+/**
+ * O esqueleto (R-03, D3.4): um cartão de destaque, com o lugar do botão, e dois de papel. Sem
+ * texto; a região leva o `aria-busy` e os cartões ficam fora da árvore de acessibilidade.
+ */
+function EsqueletoDoInicio(): ReactElement {
   return (
-    <>
-      {[0, 1, 2].map((i) => (
-        <div
-          key={i}
-          aria-busy="true"
-          className={
-            i === 0
-              ? "flex flex-col gap-3"
-              : "mt-6 flex flex-col gap-3 border-t border-fio-interno pt-6"
-          }
-        >
-          <div className="h-4 w-1/2 rounded-pequeno bg-fio-interno" />
-          <div className="h-4 w-3/4 rounded-pequeno bg-fio-interno" />
+    <RegiaoEmCarga ocupada className="flex flex-col gap-4">
+      <Cartao tom="destaque" escondido>
+        <div className="flex flex-col items-start gap-3">
+          <Esqueleto largura="1/2" altura="seccao" />
+          <Esqueleto largura="3/4" altura="corpo" />
+          <Esqueleto largura="1/2" altura="toque" forma="bloco" />
         </div>
+      </Cartao>
+      {[0, 1].map((i) => (
+        <Cartao key={i} escondido>
+          <div className="flex flex-col gap-3">
+            <Esqueleto largura="1/2" altura="seccao" />
+            <Esqueleto largura="3/4" altura="corpo" />
+          </div>
+        </Cartao>
       ))}
-    </>
+    </RegiaoEmCarga>
+  );
+}
+
+/**
+ * O cabeçalho: o `<h1>` e, com o resumo pronto, a data de hoje à direita (R-03, Tarefa 12,
+ * decisão 2), como na maqueta. A data vem **depois** do `<h1>` no DOM (quem chega pelo foco no
+ * título lê-a a seguir) e só com o resumo: a carregar e no erro não há números.
+ *
+ * É o mesmo invólucro nos três estados, e não só no pronto: o `AppGestao` põe o foco no `<h1>`
+ * ao chegar, e um `<h1>` que mudasse de pai ao chegar o resumo era um nó novo e o foco caía.
+ */
+function Cabecalho({ hoje }: { hoje?: string }): ReactElement {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+      <TituloDoDestino>{T.titulo}</TituloDoDestino>
+      {hoje !== undefined && <p className="text-nota text-texto-suave">{hoje}</p>}
+    </div>
   );
 }
 
@@ -135,7 +150,7 @@ export function InicioGestao(): ReactElement {
       const datas = resumo.proximos_eventos.map((evento) =>
         formatarDataNaGestao(evento.inicio, agora),
       );
-      return { tipo: "ok", resumo, datas };
+      return { tipo: "ok", resumo, datas, hoje: dataDeHoje(agora) };
     } catch (erro) {
       // Desmontou a meio (ou o `StrictMode`): não é uma falha.
       if (controlador.signal.aborted && !(erro instanceof ErroDaApi)) return { tipo: "cancelada" };
@@ -166,7 +181,12 @@ export function InicioGestao(): ReactElement {
     }
     haResumo.current = true;
     setDesatualizado(false);
-    setEstado({ estado: "pronto", resumo: leitura.resumo, datas: leitura.datas });
+    setEstado({
+      estado: "pronto",
+      resumo: leitura.resumo,
+      datas: leitura.datas,
+      hoje: leitura.hoje,
+    });
   }
 
   function reler(): void {
@@ -220,8 +240,8 @@ export function InicioGestao(): ReactElement {
   if (estado.estado === "a-carregar") {
     return (
       <>
-        <Titulo />
-        <Esqueleto />
+        <Cabecalho />
+        <EsqueletoDoInicio />
       </>
     );
   }
@@ -229,7 +249,7 @@ export function InicioGestao(): ReactElement {
   if (estado.estado === "erro") {
     return (
       <>
-        <Titulo />
+        <Cabecalho />
         <EstadoVazio
           tom="erro"
           titulo={T.erroTitulo}
@@ -243,10 +263,10 @@ export function InicioGestao(): ReactElement {
     );
   }
 
-  const { resumo, datas } = estado;
+  const { resumo, datas, hoje } = estado;
   return (
     <>
-      <Titulo />
+      <Cabecalho hoje={hoje} />
       {desatualizado && (
         <div className="mb-4 flex flex-col items-start gap-3">
           <p role="status" className="text-nota text-texto">
@@ -258,56 +278,71 @@ export function InicioGestao(): ReactElement {
         </div>
       )}
 
-      <section aria-labelledby={idFotos} className="flex flex-col items-start gap-3">
-        <h2 id={idFotos} className="font-titulo text-seccao text-texto">
-          {T.fotosTitulo}
-        </h2>
-        <p className="text-corpo text-texto">{fraseDasFotos(resumo.fotos_pendentes)}</p>
-        {resumo.fotos_pendentes > 0 && (
-          <Ligacao caminho="/gestao/galeria" className={CLASSE_DO_BOTAO_PRINCIPAL}>
-            {T.irParaAFila}
+      <div className="flex flex-col gap-4">
+        <section
+          aria-labelledby={idFotos}
+          className={`${classesDeCartao("destaque")} flex flex-col items-start gap-3 px-4 py-6`}
+        >
+          <h2 id={idFotos} className="font-seccao text-seccao text-texto">
+            {T.fotosTitulo}
+          </h2>
+          <p className="text-corpo text-texto">{fraseDasFotos(resumo.fotos_pendentes)}</p>
+          {resumo.fotos_pendentes > 0 && (
+            <Ligacao
+              caminho="/gestao/galeria"
+              className={classesDeBotao("dourado")}
+              variante="dourado"
+            >
+              {T.irParaAFila}
+            </Ligacao>
+          )}
+        </section>
+
+        <section
+          aria-labelledby={idEventos}
+          className={`${classesDeCartao("papel")} flex flex-col items-start gap-3 p-4`}
+        >
+          <h2 id={idEventos} className="font-seccao text-seccao text-texto">
+            {T.eventosTitulo}
+          </h2>
+          {resumo.proximos_eventos.length === 0 ? (
+            <p className="text-corpo text-texto">{T.eventosVazio}</p>
+          ) : (
+            <ul className="w-full divide-y divide-fio-interno">
+              {resumo.proximos_eventos.map((evento, i) => (
+                <li key={evento.id} className="py-2">
+                  <p className="line-clamp-2 break-words text-corpo font-forte text-texto">
+                    {evento.titulo}
+                  </p>
+                  <p className="text-nota text-texto-suave">{datas[i]}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Ligacao caminho="/gestao/eventos" className={CLASSE_DA_LIGACAO_DE_TEXTO}>
+            {T.verOsEventos}
           </Ligacao>
-        )}
-      </section>
+        </section>
 
-      <section
-        aria-labelledby={idEventos}
-        className="mt-6 flex flex-col items-start gap-3 border-t border-fio-interno pt-6"
-      >
-        <h2 id={idEventos} className="font-titulo text-seccao text-texto">
-          {T.eventosTitulo}
-        </h2>
-        {resumo.proximos_eventos.length === 0 ? (
-          <p className="text-corpo text-texto">{T.eventosVazio}</p>
-        ) : (
-          <ul className="w-full">
-            {resumo.proximos_eventos.map((evento, i) => (
-              <li key={evento.id} className="py-2">
-                <p className="line-clamp-2 break-words text-corpo font-forte text-texto">
-                  {evento.titulo}
-                </p>
-                <p className="text-nota text-texto-suave">{datas[i]}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-        <Ligacao caminho="/gestao/eventos" className={CLASSE_DA_LIGACAO_DE_TEXTO}>
-          {T.verOsEventos}
-        </Ligacao>
-      </section>
-
-      <section
-        aria-labelledby={idRegistos}
-        className="mt-6 flex flex-col items-start gap-3 border-t border-fio-interno pt-6"
-      >
-        <h2 id={idRegistos} className="font-titulo text-seccao text-texto">
-          {T.registosTitulo}
-        </h2>
-        <p className="text-corpo text-texto">{fraseDosRegistos(resumo.novos_registos)}</p>
-        <Ligacao caminho="/gestao/mais/clientes" className={CLASSE_DA_LIGACAO_DE_TEXTO}>
-          {T.verOsClientes}
-        </Ligacao>
-      </section>
+        <section
+          aria-labelledby={idRegistos}
+          className={`${classesDeCartao("papel")} flex flex-col items-start gap-3 p-4`}
+        >
+          <h2 id={idRegistos} className="font-seccao text-seccao text-texto">
+            {T.registosTitulo}
+          </h2>
+          {/* R-03, Tarefa 12 (decisão 2): o número grande e a janela, lidos juntos. */}
+          <p className="flex flex-col text-corpo text-texto">
+            <span className="font-titulo text-destaque text-texto">
+              {String(resumo.novos_registos)}
+            </span>{" "}
+            <span>{T.registosJanela}</span>
+          </p>
+          <Ligacao caminho="/gestao/mais/clientes" className={CLASSE_DA_LIGACAO_DE_TEXTO}>
+            {T.verOsClientes}
+          </Ligacao>
+        </section>
+      </div>
     </>
   );
 }

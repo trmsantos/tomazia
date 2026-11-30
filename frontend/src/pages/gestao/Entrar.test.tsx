@@ -129,14 +129,28 @@ afterEach(() => {
 });
 
 describe("o que se vê ao chegar", () => {
-  it("o nome do bar, o <h1> e os dois campos com a etiqueta certa", () => {
+  // R-03, Tarefa 12, ronda 1 (ui-ux e dominio-bar): a linha «Bar da Tomazia» por cima do título
+  // saiu; o nome do bar já está no título «Gestão do Bar da Tomazia».
+  it("o <h1> e os dois campos com a etiqueta certa; sem a linha «Bar da Tomazia» à parte", () => {
     render(<Entrar />);
 
-    expect(screen.getByText(T.nomeDoBar)).toBeInTheDocument();
+    expect(screen.queryByText(T.nomeDoBar, { exact: true })).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: T.tituloDoLogin })).toBeInTheDocument();
     expect(campoUtilizador()).toBeInTheDocument();
     expect(campoPassword()).toBeInTheDocument();
     expect(botao()).toHaveTextContent(T.botaoEntrar);
+  });
+
+  // R-03, Tarefa 12 (decisão 1 do Tomás): o título passa a «Gestão do Bar da Tomazia», no lugar
+  // de «Entrar na gestão»; a frase da maqueta («Entra para gerir…») não entra.
+  it("o <h1> é «Gestão do Bar da Tomazia», sem «Entrar na gestão» nem a frase da maqueta", () => {
+    render(<Entrar />);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      /^Gestão do Bar da Tomazia$/,
+    );
+    expect(screen.queryByText(/Entrar na gestão/)).toBeNull();
+    expect(screen.queryByText(/Entra para gerir/)).toBeNull();
   });
 
   it("os campos: type, name, autocomplete, teclado e required", () => {
@@ -181,6 +195,49 @@ describe("o que se vê ao chegar", () => {
   it("não há «Mostrar password», «Lembrar-me» nem «Esqueci-me»", () => {
     render(<Entrar />);
     expect(screen.queryByText(/mostrar|lembrar|esqueci/i)).toBeNull();
+  });
+});
+
+/**
+ * R-03, 3.3 (estilo B): a faixa de destaque com o título e o formulário numa
+ * folha creme que sobe por cima dela. O "Entrar" é o único dourado do ecrã.
+ */
+describe("o estilo B do Entrar (R-03, 3.3)", () => {
+  // R-03, Tarefa 12, ronda 1: na faixa ficam só o logótipo e o título.
+  it("o título está numa faixa superficie-destaque, relative, só com o logótipo e o <h1>", () => {
+    render(<Entrar />);
+    const titulo = screen.getByRole("heading", { level: 1 });
+    const faixa = titulo.closest(".superficie-destaque");
+    expect(faixa).not.toBeNull();
+    expect(faixa).toHaveClass("relative", "overflow-hidden", "cartao-destaque");
+    expect(faixa?.querySelectorAll("p")).toHaveLength(0);
+    expect([...(titulo.parentElement?.children ?? [])].map((n) => n.tagName)).toEqual([
+      "IMG",
+      "H1",
+    ]);
+    // O título parte em linhas (a 360 px são duas): nada que o prenda a uma.
+    expect(titulo.className).not.toMatch(/whitespace-nowrap|truncate|overflow-hidden/);
+  });
+
+  it("o formulário está numa folha creme relative (sem ela, a faixa tapava os cantos)", () => {
+    render(<Entrar />);
+    const folha = formulario().closest(".superficie-creme");
+    expect(folha).not.toBeNull();
+    expect(folha).toHaveClass("relative", "-mt-6", "rounded-t-grande");
+    expect(folha?.closest(".superficie-destaque")).toBeNull();
+  });
+
+  it("o «Entrar» é o único dourado e declara-o", () => {
+    render(<Entrar />);
+    expect(botao()).toHaveAttribute("data-variante", "dourado");
+    expect(document.querySelectorAll('[data-variante="dourado"]')).toHaveLength(1);
+  });
+
+  it("o aviso da sessão fica na folha creme, antes do formulário", () => {
+    abrirEm("/gestao/entrar", { voltar: "/gestao/ementa", sessaoTerminou: true });
+    render(<Entrar />);
+    const caixa = mensagem();
+    expect(caixa?.closest(".superficie-creme")).not.toBeNull();
   });
 });
 

@@ -17,39 +17,25 @@ import { Botao } from "./Botao";
  * `showModal()` e nunca `show()`: a segunda abre um diálogo sem camada de
  * topo, sem cortina e sem foco preso, e a diferença não aparece numa captura
  * de ecrã.
+ *
+ * **O painel é sempre papel** (R-03, D1). O R-02 deu-lhe uma propriedade
+ * `superficie`, com o painel vinho por omissão para a gestão; uma Folha da
+ * gestão no painel, com um principal dourado, dava um segundo dourado no
+ * ecrã. Agora as Folhas dos dois lados são o mesmo componente: o principal é
+ * a cor de ação do papel, cheia, e a ação dourada é do ecrã que fica por
+ * baixo da cortina.
  */
 export type PropriedadesDaFolha = {
   aberta: boolean;
   titulo: string;
   aoFechar: () => void;
-  /**
-   * O âmbito de cor do painel (R-02, D2). As Folhas públicas assentam no
-   * papel, onde o `principal` é a cor de ação do papel, cheia; as da gestão ficam no
-   * painel até ao R-03.
-   */
-  superficie?: "painel" | "papel";
   children: ReactNode;
 };
-
-/**
- * Por mapa fixo e não por interpolação: o Tailwind só gera as classes que vê
- * escritas por inteiro no código.
- */
-const CLASSE_DA_SUPERFICIE = {
-  painel: "superficie-painel",
-  papel: "superficie-papel",
-} as const;
 
 /** Classe no `<body>` enquanto há uma Folha aberta. Definida em `global.css`. */
 const TRAVAO_DO_FUNDO = "sem-deslizar";
 
-export function Folha({
-  aberta,
-  titulo,
-  aoFechar,
-  superficie = "painel",
-  children,
-}: PropriedadesDaFolha): ReactElement {
+export function Folha({ aberta, titulo, aoFechar, children }: PropriedadesDaFolha): ReactElement {
   const referencia = useRef<HTMLDialogElement>(null);
   const idDoTitulo = useId();
   const abertaAgora = useRef(aberta);
@@ -124,7 +110,7 @@ export function Folha({
     >
       <div
         className={
-          `${CLASSE_DA_SUPERFICIE[superficie]} ` +
+          "superficie-papel " +
           "folha-sobe lg:folha-aparece flex max-h-folha w-full flex-col gap-4 " +
           "overflow-y-auto rounded-t-grande border-t border-contorno-superficie p-6 " +
           "lg:max-w-folha lg:rounded-grande lg:border"
