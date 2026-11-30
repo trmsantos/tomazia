@@ -335,6 +335,85 @@ describe("a página pública", () => {
     limpar();
   });
 
+  // P-01, vaga final B4: o `popstate` (ou o `pagehide`) que chega a tempo cancela o recurso:
+  // passados os 600 ms não houve navegação à mão nem entrada nova. Este teste sozinho **não**
+  // apanha a falta do `clearTimeout` no `popstate`: o `aVoltar` solto pelo mesmo `popstate`
+  // trava o temporizador. O teste a seguir é o que a apanha.
+  it.each([
+    ["um `popstate`", () => window.dispatchEvent(new PopStateEvent("popstate"))],
+    ["um `pagehide`", () => window.dispatchEvent(new Event("pagehide"))],
+  ])('%s antes do tempo cancela o recurso do "Voltar"', async (_nome, despachar) => {
+    const { limpar } = await desenhar();
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    expect(history.state, "a entrada da ementa não diz que veio da inicial").toEqual(
+      expect.objectContaining({ de: "inicial" }),
+    );
+    vi.spyOn(history, "back").mockImplementation(() => undefined);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar }), { button: 0 });
+      expect(history.back).toHaveBeenCalledTimes(1);
+      const empurrar = vi.spyOn(history, "pushState");
+      const entradas = history.length;
+
+      act(() => {
+        despachar();
+      });
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(empurrar).not.toHaveBeenCalled();
+      expect(history.length).toBe(entradas);
+      expect(location.pathname).toBe("/ementa");
+    } finally {
+      vi.useRealTimers();
+    }
+
+    limpar();
+  });
+
+  it('o recurso de um "Voltar" já recuado não dispara a meio do "Voltar" seguinte', async () => {
+    /*
+     * Sem o `clearTimeout` no `popstate`, o temporizador do primeiro toque continua vivo; o
+     * segundo toque volta a armar o `aVoltar`, e aos 500 ms do primeiro o temporizador velho
+     * encontra-o armado e navega à mão por cima do `back()` que ainda está a caminho.
+     */
+    const { limpar } = await desenhar();
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    vi.spyOn(history, "back").mockImplementation(() => undefined);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const empurrar = vi.spyOn(history, "pushState");
+      const entradas = history.length;
+      const voltar = screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar });
+
+      fireEvent.click(voltar, { button: 0 });
+      act(() => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      fireEvent.click(voltar, { button: 0 });
+      expect(history.back).toHaveBeenCalledTimes(2);
+      // 550 ms depois do primeiro toque, 250 depois do segundo: só o velho podia disparar.
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+
+      expect(empurrar).not.toHaveBeenCalled();
+      expect(history.length).toBe(entradas);
+      expect(location.pathname).toBe("/ementa");
+    } finally {
+      vi.useRealTimers();
+    }
+
+    limpar();
+  });
+
   // P-01 (ADR 0025), achado do e2e: os chips e o «Saltar para o conteúdo» são `<a href="#…">`
   // que o browser trata sozinho; sem isto a entrada de onde se sai fica sem posição.
   it.each([
