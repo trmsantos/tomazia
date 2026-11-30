@@ -141,6 +141,16 @@ test.describe("390 × 844", () => {
   });
 });
 
+// R-03, Tarefa 12, ronda 1 (ui-ux): o título «Gestão do Bar da Tomazia» na largura mais estreita
+// que se mede, sem a linha do nome por cima.
+test.describe("360 × 780", () => {
+  test.use({ viewport: { width: 360, height: 780 } });
+  test("Entrar", async ({ page }) => {
+    await ecra(page, "Entrar");
+    await tirar(page, "360-entrar");
+  });
+});
+
 test.describe("1024 × 768", () => {
   test.use({ viewport: { width: 1024, height: 768 }, isMobile: false, hasTouch: false });
 
