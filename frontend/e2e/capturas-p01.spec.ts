@@ -89,6 +89,15 @@ test.describe("390 × 844", () => {
     await expect(page.getByRole("status")).toHaveText(/produtos? encontrados?\./);
     await guardar("P-01-390-ementa-pesquisa", (c) => page.screenshot({ path: c }));
   });
+
+  test("ementa: pesquisa sem resultados, com o rodapé no fundo", async ({ page }) => {
+    await abrir(page, "/ementa");
+    await lupa(page).click();
+    await campoDePesquisa(page).fill("xkcd");
+    await expect(cartoes(page)).toHaveCount(0);
+    await expect(page.getByRole("status")).not.toHaveText("", { timeout: 2000 });
+    await guardar("P-01-390-ementa-sem-resultados", (c) => page.screenshot({ path: c }));
+  });
 });
 
 test.describe("1024 × 768", () => {
