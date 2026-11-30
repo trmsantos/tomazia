@@ -2,7 +2,9 @@ import type { ComponentType, ReactElement } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { Botao } from "../components/ui/Botao";
+import { Cartao } from "../components/ui/Cartao";
 import { EstadoVazio } from "../components/ui/EstadoVazio";
+import { Esqueleto, RegiaoEmCarga } from "../components/ui/Esqueleto";
 
 /**
  * Os ecrãs de «a abrir a gestão» e de «não consegui abrir» (F4-01, secção 4).
@@ -15,8 +17,6 @@ import { EstadoVazio } from "../components/ui/EstadoVazio";
  * `main.tsx` precisa e custa umas centenas de bytes.
  */
 const TEXTOS = {
-  nomeDoBar: "Bar da Tomazia",
-  aAbrir: "A abrir a gestão…",
   erroTitulo: "Não consegui abrir a gestão.",
   erroSemResposta: "Verifica a ligação e tenta outra vez.",
   erroServidor: "O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
@@ -25,18 +25,85 @@ const TEXTOS = {
 } as const;
 
 /**
- * «A abrir a gestão…» (4.1): sem moldura (a barra só aparece com sessão
- * confirmada), sem botões, sem animação.
+ * As classes da barra e do conteúdo da gestão vivem aqui e a `MolduraDaGestao`
+ * importa-as (R-03, 3.2): a gestão pode importar do público, o contrário não, e
+ * assim o esqueleto e a moldura nunca divergem em medidas. A barra flutuante
+ * (<1024) e a coluna lateral (≥1024) estão em 3.1.
  */
-export function AAbrirAGestao(): ReactElement {
+export const CLASSES_DA_BARRA_DA_GESTAO =
+  "superficie-escura barra-flutuante-da-gestao fixed inset-x-3 z-20 mx-auto h-barra-gestao max-w-coluna rounded-barra p-2 " +
+  "lg:sticky lg:inset-x-auto lg:top-0 lg:z-auto lg:mx-0 lg:h-screen lg:max-w-none lg:rounded-none lg:p-4";
+
+export const CLASSES_DO_CONTEUDO_DA_GESTAO =
+  "folga-da-barra-da-gestao mx-auto w-full max-w-coluna px-4 lg:px-8 lg:pb-8";
+
+const DESTINOS_NA_ABERTURA = [0, 1, 2, 3, 4] as const;
+
+/**
+ * A abertura da gestão em esqueleto (R-03, D3.5 e 3.2): a forma da moldura e de
+ * um destino, sem uma palavra. A região é um `<main aria-busy>` — sem
+ * `role="status"`, sem texto, sem botões nem ligações — e a barra é um bloco
+ * `aria-hidden` com as classes da `<nav>` verdadeira, para a moldura não saltar
+ * quando chega.
+ *
+ * `comBarra` é falso em `/gestao/entrar`: aí não há sessão nem barra, e o
+ * esqueleto é o do Entrar (a faixa de destaque e a folha creme).
+ */
+export function AAbrirAGestao({ comBarra }: { comBarra: boolean }): ReactElement {
+  if (!comBarra) {
+    return (
+      <RegiaoEmCarga como="main" ocupada className="min-h-dvh">
+        <div className="superficie-destaque cartao-destaque relative overflow-hidden px-4 pb-12 pt-12">
+          <div className="mx-auto flex max-w-folha flex-col gap-3">
+            <Esqueleto largura="1/3" altura="corpo" />
+            <Esqueleto largura="1/2" altura="titulo" />
+          </div>
+        </div>
+        <div className="superficie-creme relative -mt-6 rounded-t-grande px-4 pb-8 pt-6">
+          <div className="mx-auto flex max-w-folha flex-col gap-4">
+            <Esqueleto largura="full" altura="toque" forma="bloco" />
+            <Esqueleto largura="full" altura="toque" forma="bloco" />
+            <Esqueleto largura="full" altura="toque" forma="bloco" />
+          </div>
+        </div>
+      </RegiaoEmCarga>
+    );
+  }
+
   return (
-    <main
-      role="status"
-      className="mx-auto flex max-w-vazio flex-col items-center gap-3 px-4 pt-12 text-center"
-    >
-      <p className="font-titulo text-titulo text-texto">{TEXTOS.nomeDoBar}</p>
-      <p className="text-corpo text-texto-suave">{TEXTOS.aAbrir}</p>
-    </main>
+    <div className="lg:grid lg:grid-cols-gestao">
+      <div aria-hidden="true" className={CLASSES_DA_BARRA_DA_GESTAO}>
+        <div className="grid h-full grid-cols-5 gap-1 lg:flex lg:flex-col lg:gap-3">
+          {DESTINOS_NA_ABERTURA.map((indice) => (
+            <div key={indice} className="flex items-center justify-center">
+              <Esqueleto largura="1/2" altura="corpo" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="min-w-0">
+        {/* O espaço do logótipo (44 px), sem esqueleto: o logótipo real chega a seguir e não salta. */}
+        <div aria-hidden="true" className="px-4 pt-4 lg:hidden">
+          <div className="mx-auto min-h-toque max-w-coluna" />
+        </div>
+        <RegiaoEmCarga como="main" ocupada className={CLASSES_DO_CONTEUDO_DA_GESTAO}>
+          <div className="pb-3 pt-4 lg:pt-8">
+            <Esqueleto largura="1/3" altura="titulo" />
+          </div>
+          <div className="flex flex-col gap-4">
+            {[0, 1].map((indice) => (
+              <Cartao key={indice} escondido>
+                <div className="flex flex-col gap-3">
+                  <Esqueleto largura="1/2" altura="seccao" />
+                  <Esqueleto largura="3/4" altura="corpo" />
+                </div>
+              </Cartao>
+            ))}
+          </div>
+        </RegiaoEmCarga>
+      </div>
+    </div>
   );
 }
 
@@ -87,6 +154,11 @@ export function ErroAoAbrirAGestao({
   );
 }
 
+/** `/gestao/entrar` (com ou sem barra final): aí não há sessão, e por isso não há barra. */
+function eOLogin(): boolean {
+  return window.location.pathname.replace(/\/+$/, "") === "/gestao/entrar";
+}
+
 type Resultado = { tipo: "pronto"; Gestao: ComponentType } | { tipo: "falhou" };
 
 function iniciar(carregar: () => Promise<{ default: ComponentType }>): Promise<Resultado> {
@@ -134,7 +206,7 @@ export function CarregadorDaGestao({
   }, [carregar]);
 
   if (estado.tipo === "pronto") return <estado.Gestao />;
-  if (estado.tipo === "a-abrir") return <AAbrirAGestao />;
+  if (estado.tipo === "a-abrir") return <AAbrirAGestao comBarra={!eOLogin()} />;
 
   return (
     <ErroAoAbrirAGestao

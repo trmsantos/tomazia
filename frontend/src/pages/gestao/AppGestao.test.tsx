@@ -161,15 +161,21 @@ function pendente<T2>() {
 }
 
 describe("a guarda: a abrir", () => {
-  it("enquanto o /auth/eu não responde: «A abrir a gestão…» em role=status, sem moldura", async () => {
+  it("enquanto o /auth/eu não responde: o esqueleto da moldura, sem texto, sem role=status e sem ligações (R-03, D3.5)", async () => {
     quemSouEuFalso.mockReturnValue(new Promise(() => undefined));
     await abrir("/gestao/ementa");
 
-    const estado = screen.getByRole("status");
-    expect(estado).toHaveTextContent(T.nomeDoBar);
-    expect(estado).toHaveTextContent(T.aAbrir);
+    // R-03: saem «A abrir a gestão…» e o role=status; entra um <main aria-busy>.
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(T.aAbrir)).toBeNull();
+    const regiao = document.querySelector("main[aria-busy='true']");
+    expect(regiao, "a região em carga").not.toBeNull();
+    expect(regiao?.textContent).toBe("");
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+    // A barra do esqueleto está lá, mas fora da árvore de acessibilidade.
+    expect(document.querySelector('[aria-hidden="true"].barra-flutuante-da-gestao')).not.toBeNull();
     expect(quemSouEuFalso).toHaveBeenCalledTimes(1);
   });
 

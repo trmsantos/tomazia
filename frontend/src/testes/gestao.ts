@@ -26,6 +26,7 @@ export const TEXTOS_DA_GESTAO = {
   servidor:
     "Não consegui entrar. O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
 
+  // R-03, D3.5: já não existe no ecrã; fica para os testes provarem que não volta.
   aAbrir: "A abrir a gestão…",
   erroDaGuardaTitulo: "Não consegui abrir a gestão.",
   erroDaGuardaSemResposta: "Verifica a ligação e tenta outra vez.",

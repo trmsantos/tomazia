@@ -145,6 +145,65 @@ test.describe("a moldura, a 390 × 844", () => {
     expect(medida.barra).toBeCloseTo(medida.token, 1);
   });
 
+  test("a barra flutua, o <main> desconta a ocupação e o foco do ativo é dourado (R-03, 3.1)", async ({
+    page,
+  }) => {
+    await page.goto("/gestao");
+    await expect(navegacao(page)).toBeVisible();
+
+    const medidas = await page.evaluate(() => {
+      const sonda = (valor: string): number => {
+        const no = document.createElement("div");
+        no.style.height = valor;
+        document.body.appendChild(no);
+        const altura = no.getBoundingClientRect().height;
+        no.remove();
+        return altura;
+      };
+      const nav = document.querySelector("nav");
+      const principal = document.querySelector("main");
+      const caixa = nav?.getBoundingClientRect();
+      return {
+        ocupacao: sonda("var(--ocupacao-barra-gestao)"),
+        folga: sonda("var(--folga-barra-gestao)"),
+        paddingDoMain: Number.parseFloat(
+          principal === null ? "0" : getComputedStyle(principal).paddingBottom,
+        ),
+        baseDaBarra: window.innerHeight - (caixa?.bottom ?? 0),
+        margemEsquerda: caixa?.left ?? 0,
+        fundoDaBarra: nav === null ? "" : getComputedStyle(nav).backgroundColor,
+        fundoDoAtivo:
+          document.querySelector("nav a[aria-current]") === null
+            ? ""
+            : getComputedStyle(document.querySelector("nav a[aria-current]") as Element)
+                .backgroundColor,
+      };
+    });
+    // A barra assenta a folga do fundo e a folga dos lados; o <main> desconta a
+    // ocupação (barra + folga) e ainda os 16 px de respiro.
+    expect(medidas.baseDaBarra).toBeCloseTo(medidas.folga, 0);
+    expect(medidas.margemEsquerda).toBeCloseTo(medidas.folga, 0);
+    expect(medidas.paddingDoMain).toBeGreaterThanOrEqual(medidas.ocupacao);
+    // A cápsula do ativo distingue-se da barra pelo preenchimento.
+    expect(medidas.fundoDoAtivo).not.toBe(medidas.fundoDaBarra);
+
+    // O anel de foco do separador ativo é dourado sobre a barra (contraste 7,73).
+    await page.keyboard.press("Tab"); // o salto
+    await page.keyboard.press("Tab"); // «Início», o ativo
+    await expect(navegacao(page).getByRole("link", { name: "Início" })).toBeFocused();
+    const anel = await navegacao(page)
+      .getByRole("link", { name: "Início" })
+      .evaluate((no) => {
+        const sonda = document.createElement("div");
+        sonda.style.color = "var(--cor-foco)";
+        no.parentElement?.appendChild(sonda);
+        const dourado = getComputedStyle(sonda).color;
+        sonda.remove();
+        return { outline: getComputedStyle(no).outlineColor, dourado };
+      });
+    expect(anel.outline).toBe(anel.dourado);
+  });
+
   test("tocar em Eventos muda o endereço e o aria-current; o Recuar volta", async ({ page }) => {
     // Eventos pede a sua API: fingida, para não depender de um backend real na 8070.
     await fingirApiDeEventos(page);
@@ -289,7 +348,8 @@ for (const [largura, altura] of [
     test("a abrir", async ({ page }) => {
       await page.route("**/api/auth/eu", () => undefined);
       await page.goto("/gestao");
-      await expect(page.getByText(T.aAbrir)).toBeVisible();
+      // R-03, D3.5: a espera é o esqueleto da moldura, sem texto.
+      await expect(page.locator("main[aria-busy='true']")).toBeVisible();
       await semViolacoesGraves(page, `a abrir ${String(largura)}`);
     });
 
@@ -362,10 +422,10 @@ test.describe("capturas a 390 × 844", () => {
   });
 
   test("a abrir e o erro da guarda", async ({ page }) => {
-    // O `/auth/eu` fica por responder: é o ecrã «A abrir a gestão…».
+    // O `/auth/eu` fica por responder: é o esqueleto da abertura (R-03: sem texto).
     await page.route("**/api/auth/eu", () => undefined);
     await page.goto("/gestao");
-    await expect(page.getByText(T.aAbrir)).toBeVisible();
+    await expect(page.locator("main[aria-busy='true']")).toBeVisible();
     await semViolacoesGraves(page, "a abrir");
     await capturar(page, "390-gestao-a-abrir");
   });
