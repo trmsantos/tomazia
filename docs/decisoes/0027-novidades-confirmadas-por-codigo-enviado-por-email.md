@@ -1,7 +1,8 @@
 # 0027. Novidades opcionais, confirmadas por código enviado por email
 
 - Data: 2026-11-30
-- Estado: proposta — o código por email, o SMTP do cPanel e o formato do telemóvel são do Tomás (2026-11-30); o modelo de dados e os limites são do arquiteto e só o Tomás os aceita
+- Estado: aceite (Tomás, 2026-11-30)
+- Nota da aprovação: nas palavras do Tomás, «a newsletter está aprovada, eu depois vejo como fica». Os pormenores (textos, limites) podem ainda mudar na P-02 e na P-04; o que mudar de decisão leva ADR novo.
 
 ## Contexto
 

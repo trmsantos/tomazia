@@ -1,7 +1,7 @@
 # 0025. Página inicial com as informações e a ementa numa página à parte
 
 - Data: 2026-11-30
-- Estado: proposta — pedido e ordem da inicial decididos pelo Tomás a 2026-11-30; o encaminhamento é do arquiteto e confirma-se no PR
+- Estado: aceite (Tomás, 2026-11-30)
 
 ## Contexto
 

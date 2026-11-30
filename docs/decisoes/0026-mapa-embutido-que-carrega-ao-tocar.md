@@ -1,7 +1,7 @@
 # 0026. Mapa do Google embutido, que só carrega ao tocar
 
 - Data: 2026-11-30
-- Estado: proposta — o mapa ao tocar foi pedido pelo Tomás a 2026-11-30; a CSP é dele e só ele a aceita
+- Estado: aceite (Tomás, 2026-11-30)
 
 ## Contexto
 

@@ -1,11 +1,12 @@
 # Página inicial com informações, ementa à parte, novidades e mapa: desenho
 
 Data: 2026-11-30. Pedido e decisões do Tomás de 2026-11-30. Desenho do
-arquiteto, para o Tomás aprovar antes de alguma tarefa começar. Estado:
-**proposta**. Não altera ainda `docs/TAREFAS.md` nem `docs/ESPECIFICACAO.md`;
-isso faz-se depois da aprovação (secção 12).
+arquiteto. Estado: **aprovado pelo Tomás em 2026-11-30**. As tarefas P-01 a
+P-05 estão em `docs/TAREFAS.md` e os "Ecrãs públicos" da
+`docs/ESPECIFICACAO.md` já descrevem as duas páginas; o resto da
+especificação (API, modelo de dados, S-08) acerta-se na tarefa respetiva.
 
-ADR que acompanham este desenho, todos em "proposta":
+ADR que acompanham este desenho, todos aceites pelo Tomás em 2026-11-30:
 
 - `docs/decisoes/0025-pagina-inicial-com-informacoes-e-ementa-a-parte.md`
 - `docs/decisoes/0026-mapa-embutido-que-carrega-ao-tocar.md`
