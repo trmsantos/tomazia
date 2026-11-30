@@ -388,7 +388,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Agentes:** ui-ux, dominio-bar, frontend, qa. **ADR 0025.**
 - **Depende de:** R-02 (na `main`).
 - **Faz:** `lib/rota.ts`; `/ementa` com "Voltar", `<h1>` "Ementa" e categorias em `<h2>`; o "Ver a ementa" no cartão de cima; as duas páginas montadas depois da primeira visita; foco e `<title>`; âncoras antigas para `/ementa`; "Saltar para o conteúdo"; o caso do `/ementa` no teste do `htaccess.exemplo`; e2e e capturas que assumiam a ementa em `/` passam para `/ementa`. Ainda sem o cartão das novidades (P-04) e sem o mapa (P-05): a inicial não mostra nada no lugar do cartão, e o Visita-nos fica como está. Plano: `docs/superpowers/plans/2026-11-30-P-01-inicial-e-ementa.md`.
-- **Feito quando:** recuar no browser e o "Voltar" devolvem a pessoa à mesma posição da inicial (e2e); entrar direto em `/ementa` e tocar em "Voltar" abre a inicial; a ementa não se pede antes de abrir a página; o "Ver a ementa" está à vista sem deslizar no 390×844; um só dourado por ecrã; o foco vai para o `<h1>` ao mudar de página; Q-02, Q-03, Q-04, Q-05; capturas 390×844 das duas páginas.
+- **Feito quando:** recuar no browser e o "Voltar" devolvem a pessoa à mesma posição da inicial (e2e); entrar direto em `/ementa` e tocar em "Voltar" abre a inicial; a ementa não se pede antes de abrir a página; o "Ver a ementa" está à vista sem deslizar no 390×844; um só dourado por ecrã; o foco vai para o `<h1>` "Ementa" ao entrar na ementa e para o "Ver a ementa" ao voltar à inicial (ESPECIFICACAO, ecrãs públicos; desenho 6.5); Q-02, Q-03, Q-04, Q-05; capturas 390×844 das duas páginas.
 
 ### P-02 Novidades com código por email (backend; substitui a F2-07)
 
