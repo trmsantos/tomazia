@@ -207,6 +207,26 @@ function App(): ReactElement {
    * só quando a página não mudou (numa mudança de página este ouvinte corre
    * antes do render e a página ainda é a anterior).
    */
+  /*
+   * Os chips e o «Saltar para o conteúdo» são `<a href="#…">` que o browser
+   * segue sozinho, e nada grava a posição da entrada de onde se sai. Com a
+   * restauração manual, recuar para ela levava ao topo. Grava-se aqui, em
+   * captura e antes do browser saltar, só em ligações de fragmento.
+   */
+  useEffect(() => {
+    function aoClicarNumFragmento(evento: MouseEvent): void {
+      const alvo = evento.target;
+      if (!(alvo instanceof Element)) return;
+      const ligacao = alvo.closest("a");
+      if (ligacao?.getAttribute("href")?.startsWith("#") !== true) return;
+      guardarPosicaoAqui();
+    }
+    document.addEventListener("click", aoClicarNumFragmento, true);
+    return () => {
+      document.removeEventListener("click", aoClicarNumFragmento, true);
+    };
+  }, []);
+
   useEffect(() => {
     function aoRecuar(): void {
       aVoltar.current = false;

@@ -278,19 +278,20 @@ test.describe("fechar o que ficou aberto", () => {
 
 test.describe("recuar entre chips e âncoras antigas", () => {
   test("recuar de um chip para a entrada sem fragmento repõe a posição", async ({ page }) => {
-    // ACHADO DA TAREFA 11: o chip é um `<a href="#...">` que o browser trata
-    // sozinho, e nada guarda a posição da entrada sem fragmento (só
-    // `guardarPosicaoAqui`, chamada pelo `navegar`). Com `scrollRestoration`
-    // manual, recuar de um chip leva ao topo e não à posição de antes: uma
-    // regressão face ao browser a repor sozinho. Marcado `fail` até a Task 9
-    // o corrigir; quando passar, o Playwright acusa e tira-se o `test.fail`.
-    test.fail(true, "recuar de um chip não repõe a posição da entrada sem fragmento");
+    // Os chips são `<a href="#...">` que o browser segue sozinho: o `App` grava a posição
+    // da entrada de onde se sai (captura de cliques em ligações de fragmento), porque com
+    // `scrollRestoration` manual nada a repunha e recuar levava ao topo.
     await abrirAEmentaDireto(page);
     await deslizarPara(page, 120);
     const y = await scrollY(page);
     expect(y, "guarda: a ementa deslizou").toBeGreaterThan(100);
 
-    await chips(page).nth(2).click();
+    // Clique pelo rato, nas coordenadas do chip: o `click()` do Playwright faz
+    // `scrollIntoViewIfNeeded` e, num elemento `fixed`, leva o documento ao topo
+    // antes do clique, o que apagava a posição que este teste quer medir.
+    const caixa = await chips(page).nth(2).boundingBox();
+    expect(caixa, "guarda: o chip tem caixa").not.toBeNull();
+    await page.mouse.click((caixa?.x ?? 0) + (caixa?.width ?? 0) / 2, (caixa?.y ?? 0) + 10);
     await esperarQueAPaginaPare(page);
     expect(page.url(), "guarda: o chip pôs um fragmento").toMatch(/#ementa-/);
     expect(await scrollY(page), "guarda: o chip deslizou a página").toBeGreaterThan(y + 50);

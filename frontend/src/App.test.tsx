@@ -335,6 +335,40 @@ describe("a página pública", () => {
     limpar();
   });
 
+  // P-01 (ADR 0025), achado do e2e: os chips e o «Saltar para o conteúdo» são `<a href="#…">`
+  // que o browser trata sozinho; sem isto a entrada de onde se sai fica sem posição.
+  it.each([
+    ["um chip", () => document.querySelector<HTMLElement>('nav a[href^="#ementa-"]')],
+    [
+      "o «Saltar para o conteúdo»",
+      () => document.querySelector<HTMLElement>(`a[href="#lista-da-ementa"]`),
+    ],
+  ])("clicar em %s guarda a posição na entrada de onde se sai", async (_nome, ligacao) => {
+    const { deslocamento, limpar } = await desenhar("/ementa");
+    deslocamento.posicionarJanela(120);
+    const alvo = ligacao();
+    expect(alvo, "não encontrei a ligação — não verifiquei nada").not.toBeNull();
+    // O jsdom não tem `scrollIntoView`, e o salto a um fragmento chama-o pelo `popstate`.
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vi.fn() as unknown as typeof original;
+    const antes = vi.spyOn(history, "replaceState");
+    try {
+      fireEvent.click(alvo as HTMLElement);
+      // A posição grava-se na entrada que se deixa, antes de o browser a trocar pela do fragmento.
+      expect(antes).toHaveBeenCalledWith(expect.objectContaining({ tomazia: 1, scrollY: 120 }), "");
+      // O jsdom dispara o `popstate` do fragmento de forma assíncrona: deixa-o assentar aqui.
+      await new Promise((cumprir) => setTimeout(cumprir, 0));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+
+    expect(deslocamento.daJanela(), "o clique num fragmento não desloca a página por si").toEqual(
+      [],
+    );
+
+    limpar();
+  });
+
   it("recuar para a entrada sem fragmento (vindo de um chip) volta à posição dela", async () => {
     const { deslocamento, limpar } = await desenhar("/ementa");
     history.replaceState({ tomazia: 1, de: "inicial", scrollY: 75 }, "", "/ementa");
