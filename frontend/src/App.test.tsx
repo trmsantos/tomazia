@@ -352,12 +352,16 @@ describe("a página pública", () => {
     const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = vi.fn() as unknown as typeof original;
     const antes = vi.spyOn(history, "replaceState");
+    // O `popstate` do fragmento chega numa tarefa do jsdom, sem ordem garantida contra um
+    // `setTimeout(0)`: espera-se por ele, senão chegava no teste seguinte (1 em 8 corridas).
+    const popstateDoFragmento = new Promise<void>((cumprir) => {
+      window.addEventListener("popstate", () => cumprir(), { once: true });
+    });
     try {
       fireEvent.click(alvo as HTMLElement);
       // A posição grava-se na entrada que se deixa, antes de o browser a trocar pela do fragmento.
       expect(antes).toHaveBeenCalledWith(expect.objectContaining({ tomazia: 1, scrollY: 120 }), "");
-      // O jsdom dispara o `popstate` do fragmento de forma assíncrona: deixa-o assentar aqui.
-      await new Promise((cumprir) => setTimeout(cumprir, 0));
+      await popstateDoFragmento;
     } finally {
       Element.prototype.scrollIntoView = original;
     }
