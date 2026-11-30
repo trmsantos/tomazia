@@ -123,8 +123,8 @@ desenho não mexe em tokens nem em componentes base.
 2. **Endereço montado a partir da morada** (`https://www.google.com/maps?q=…&output=embed`).
    Não precisa de configuração, mas é uma forma não documentada que o Google
    pode deixar de servir sem aviso, e o pino cai onde o geocodificador achar,
-   não na ficha do bar. Recusada como principal; fica como alternativa se o
-   Tomás preferir não configurar nada (pergunta 7).
+   não na ficha do bar. Recusada. **Decidido pelo Tomás em 2026-11-30:** o
+   endereço de incorporação cola-se em Definições (`maps_embed_url`).
 3. **Maps Embed API com chave** (`/maps/embed/v1/place?key=…`). Oficial, mas
    precisa de uma conta Google Cloud com faturação e de uma chave que fica
    pública no HTML. Recusada.
@@ -266,7 +266,7 @@ mudava a altura da página e a posição guardada deixava de bater certo).
   valer "a ementa está a um toque, e o botão vê-se sem deslizar" (ADR 0025).
 - **A F3-09 (Atalhos) deixa de fazer falta.** A inicial fica curta (um cartão,
   até três eventos, a galeria e o Visita-nos) e nada obriga a passar pela
-  ementa. Proposta: cancelar a F3-09 (pergunta 6).
+  ementa. **Decidido pelo Tomás em 2026-11-30: a F3-09 cancela-se.**
 
 ## 7. Novidades
 
@@ -497,8 +497,10 @@ Formato decidido pelo Tomás: 9 dígitos, a começar por 91, 92, 93 ou 96.
   muda.
 - O CSV já neutraliza fórmulas (`neutralizar_formula`); com 9 dígitos sem `+`
   já não há nada a neutralizar, mas a função fica.
-- **Obrigatório ou opcional, e para quê, é a pergunta 1.** O desenho assume
-  opcional, como a coluna, até o Tomás responder.
+- **Decidido pelo Tomás em 2026-11-30:** o telemóvel é **opcional**. Se for
+  preenchido, tem de ser um número português válido, no formato acima; um
+  valor preenchido e inválido é `422` com `campo: "telemovel"`, nunca se
+  guarda como `None` em silêncio. O consentimento fala só de email.
 
 ### 7.8 Envio por SMTP
 
@@ -765,8 +767,10 @@ no Google Maps":
   de privacidade (texto longo) e a de cancelar entram **à parte**, por
   `import()` como a gestão, porque o pacote de entrada só se mede desde a
   F4-01. A ementa fica no pacote de entrada: é a página do QR. Estimativa final
-  ~90,5 kB. Cada PR recalibra o tecto de vigilância com o número medido, por
-  decisão do Tomás, como até aqui.
+  ~90,5 kB. **Decidido pelo Tomás em 2026-11-30:** o tecto de vigilância do
+  `src/orcamento-q02.test.ts` sobe quando um PR o ultrapassa, e esse PR diz
+  quanto subiu e porquê (no comentário do tecto e na descrição do PR). O
+  critério Q-02, 100 kB, não muda.
 - **Q-01.** A inicial deixa de ter a ementa; a maior imagem passa a ser da
   galeria ou, depois da F3-11, a fotografia. Não piora.
 - **Acessibilidade.** Mudança de página sem leitura: tratado pelo foco no
@@ -893,6 +897,10 @@ acerta a `ESPECIFICACAO.md` e passa os ADR 0025 a 0027 a "aceite".
   obrigatório. **ADR 0027.**
 - **Depende de:** F2-01 (na `main`). **Manual antes do merge:** secção 11,
   ponto 1.
+- **Bloqueada, só no merge, pelas perguntas 4 (remetente) e 5 (limite de
+  envio da dominios.pt).** O código pode ser escrito antes: o remetente é uma
+  variável do `.env`, e o limite global de 60 por hora é uma constante que se
+  acerta com a resposta à pergunta 5 antes do merge.
 - **Faz:** `app/email.py` (os três enviadores); as variáveis em `config.py` e o
   validador de produção; `backend/.env.example`; a migração (só acrescenta):
   `inscricoes_pendentes`, `tentativas_de_novidades`,
@@ -906,7 +914,8 @@ acerta a `ESPECIFICACAO.md` e passa os ADR 0025 a 0027 a "aceite".
 ### P-03 Política de privacidade e rodapé (substitui parte da F3-06b)
 
 - **Agentes:** dominio-bar, ui-ux, frontend, qa.
-- **Depende de:** P-01 (encaminhamento) e do texto do Tomás (pergunta 2).
+- **Depende de:** P-01 (encaminhamento) e do texto do Tomás.
+- **Bloqueada pela pergunta 2** (política de privacidade).
 - **Faz:** `/privacidade` carregada à parte por `import()`; o rodapé com
   "Política de privacidade" e o "Livro de Reclamações Eletrónico" (ligação
   externa normal). A política fala das novidades, do mapa do Google e das
@@ -918,6 +927,8 @@ acerta a `ESPECIFICACAO.md` e passa os ADR 0025 a 0027 a "aceite".
 
 - **Agentes:** ui-ux, dominio-bar, frontend, qa; revisor-seguranca obrigatório.
 - **Depende de:** P-01, P-02, P-03.
+- **Bloqueada pela pergunta 2**, através da P-03: o formulário liga para a
+  política de privacidade e não vai para o ar sem ela.
 - **Faz:** o cartão das novidades na inicial, com os três passos e os erros da
   secção 7.1, o `sessionStorage` e o campo-isco; `/novidades/cancelar#token`,
   carregada à parte, com o `POST` só depois do toque e o fragmento apagado do
@@ -950,7 +961,7 @@ Onde entram na ordem geral (antes ou depois do R-03) é do Tomás.
 | --- | --- |
 | F2-07 Novidades | substituída pela P-02 |
 | F3-06b Novidades e rodapé | substituída pela P-03 e pela P-04 |
-| F3-09 Atalhos | cancelada (secção 6.6); pergunta 6 |
+| F3-09 Atalhos | **cancelada** (decidido pelo Tomás em 2026-11-30; secção 6.6). Sai da ordem em `TAREFAS.md` e a linha 152 da especificação apaga-se |
 | F3-02 | o "Feito quando" "a ementa sem um toque" passa a "a um toque" (ADR 0025) |
 | F3-07 | as capturas e o axe passam a cobrir `/ementa`, `/privacidade` e `/novidades/cancelar` |
 | F5-01 | `/cardapio` vai para `/ementa`; os caminhos novos entram na lista de "nenhuma regra apanha" |
@@ -962,23 +973,23 @@ folha das novidades; a tabela da API ganha `POST /novidades/confirmar` e o
 `maps_embed_url`; o modelo de dados ganha as duas tabelas e a chave de
 `definicoes`; o S-08 alarga-se ao confirmar.
 
-## 13. Perguntas que só o Tomás responde
+## 13. Respostas do Tomás e perguntas em aberto
 
-1. **O telemóvel é obrigatório ou opcional, e para que serve?** Se for para
-   SMS, o consentimento tem de dizer "por email ou SMS", e o SMS está fora da
-   v1. Se não tiver uso, o RGPD (minimização) pede que não se recolha. O
-   desenho assume opcional.
-2. **A política de privacidade:** quem é o responsável pelo tratamento (nome
-   da empresa ou do empresário, NIF, morada, contacto) e quanto tempo se
-   guardam os inscritos. Sem isto não há P-03, e sem P-03 a P-04 não vai para
-   o ar.
-3. **O QR das mesas:** para onde aponta o que está impresso? Se deve abrir a
-   ementa diretamente, a F5-01 leva esse endereço para `/ementa`.
-4. **O endereço do remetente** (por exemplo `novidades@<domínio>`).
-5. **O limite de emails por hora** da conta na dominios.pt, para acertar o
-   limite global de 60.
-6. **Cancelar a F3-09 (Atalhos)?**
-7. **O endereço do mapa:** colado em Definições (proposta) ou montado a partir
-   da morada, sem configuração mas numa forma não documentada do Google?
-8. **O tecto de vigilância do Q-02** sobe com cada PR, com o número medido,
-   como até aqui?
+### Decidido pelo Tomás em 2026-11-30
+
+- **Telemóvel:** opcional; se for preenchido, tem de ser um número português
+  válido (secção 7.7; ADR 0027).
+- **F3-09 (Atalhos):** cancela-se (secção 6.6 e secção 12; ADR 0025).
+- **Mapa:** o endereço de incorporação cola-se em Definições, na chave
+  `maps_embed_url` (secção 8.2; ADR 0026).
+- **Q-02:** o tecto de vigilância sobe quando um PR o ultrapassa, e o PR diz
+  quanto e porquê; o limite de 100 kB não muda (secção 9).
+
+### Em aberto
+
+| Pergunta | Bloqueia |
+| --- | --- |
+| 2. **Política de privacidade:** quem é o responsável pelo tratamento (nome da empresa ou do empresário, NIF, morada, contacto) e quanto tempo se guardam os inscritos. | **P-03**, e por ela a **P-04** (o cartão das novidades não vai para o ar sem a política). |
+| 3. **QR das mesas:** para onde aponta o que está impresso, e se deve abrir já a `/ementa`. | **F5-01** (o destino do redirecionamento). Não bloqueia nenhuma P. |
+| 4. **Remetente** dos emails (por exemplo `novidades@<domínio>`). | O **merge da P-02** (é o `EMAIL_REMETENTE` do `.env`, e a caixa tem de existir). |
+| 5. **Limite de emails por hora** da conta na dominios.pt. | O **merge da P-02** (acerta a constante do limite global, hoje 60 por hora). |

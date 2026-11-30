@@ -52,7 +52,8 @@ secção 6.
   ementa a um toque, com o botão à vista sem deslizar". A secção 6 da
   `docs/ecras/R-02.md` deixa de ser critério; a inicial tem o seu próprio
   (o botão à vista).
-- **A F3-09 (Atalhos) deixa de fazer falta**; o desenho propõe cancelá-la.
+- **A F3-09 (Atalhos) cancela-se. Decidido pelo Tomás em 2026-11-30.** Sai da
+  ordem em `docs/TAREFAS.md`, e a linha 152 da especificação apaga-se.
 - A especificação, linhas 138-152, reescreve-se com as duas páginas quando o
   Tomás aprovar. A frase "O QR code da mesa abre diretamente aqui, sem
   formulário" continua verdade quanto ao "sem formulário"; para onde o QR

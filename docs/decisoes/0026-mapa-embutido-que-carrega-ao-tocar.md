@@ -28,7 +28,7 @@ cookies dele.
    mapa".
 3. **O endereço vem de uma chave nova em Definições, `maps_embed_url`**,
    colada pelo Tomás ou pelo dono a partir de "Partilhar › Incorporar um mapa".
-   O backend só aceita `https://www.google.com/maps/embed?pb=…` (anfitrião e
+   **Decidido pelo Tomás em 2026-11-30.** O backend só aceita `https://www.google.com/maps/embed?pb=…` (anfitrião e
    caminho exatos). Vazio = sem mapa, como hoje. A tabela `definicoes` é
    chave/valor, por isso não há migração.
 4. **O `<iframe>`** leva `title`, `referrerPolicy="no-referrer"` e `sandbox`
@@ -60,7 +60,8 @@ secção 8.
 
 - **Endereço montado a partir da morada** (`/maps?q=…&output=embed`). Não
   precisa de configuração, mas é uma forma não documentada e o pino cai onde o
-  geocodificador quiser. Fica como recurso se o Tomás não quiser configurar.
+  geocodificador quiser. O Tomás escolheu colar o endereço em Definições
+  (2026-11-30).
 - **Maps Embed API com chave.** Precisa de uma conta Google Cloud com
   faturação, e a chave fica pública no HTML.
 - **`frame-src https://*.google.com` ou `https:`.** Mais largo do que o

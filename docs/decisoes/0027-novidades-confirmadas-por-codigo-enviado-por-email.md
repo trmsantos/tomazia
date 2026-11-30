@@ -20,7 +20,8 @@ A 2026-11-30 o Tomás decidiu:
 - o email confirma-se com um **código de 6 dígitos** enviado pela caixa do
   domínio no cPanel (SMTP), sem custo e aceitando qualquer fornecedor;
 - o telemóvel só se valida no formato: 9 dígitos, começado por 91, 92, 93 ou
-  96;
+  96. **Decidido pelo Tomás em 2026-11-30:** é opcional; se for preenchido,
+  tem de ser um número português válido;
 - o registo só fica completo quando a pessoa escreve o código, e os inscritos
   aparecem em Mais › Clientes.
 
@@ -58,7 +59,10 @@ A 2026-11-30 o Tomás decidiu:
    boas-vindas, como `{URL_PUBLICA}/novidades/cancelar#{token}`. O token vai no
    fragmento, que nunca chega ao servidor, e o cancelamento é um `POST` depois
    de um toque, nunca ao abrir a página.
-10. **`versao_termos` é um `Literal`** no esquema, para o frontend ter o valor
+10. **Telemóvel opcional** (decidido pelo Tomás em 2026-11-30): vazio é
+    `None`; preenchido e fora do formato é `422` com `campo: "telemovel"`,
+    nunca guardado como `None` em silêncio. O consentimento fala só de email.
+11. **`versao_termos` é um `Literal`** no esquema, para o frontend ter o valor
     exato nos tipos gerados; outra versão é `409`.
 
 Desenho completo, com contratos, estados, textos e testes:
