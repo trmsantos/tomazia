@@ -1,0 +1,140 @@
+import type { MouseEvent } from "react";
+import { useMemo, useSyncExternalStore } from "react";
+
+/**
+ * O encaminhamento público (P-01, ADR 0025), sem biblioteca: `location.pathname`,
+ * `history.pushState`/`replaceState` e o `popstate`, como na gestão. É um
+ * módulo à parte porque a gestão é outro pacote e o público não a importa (Q-02).
+ */
+
+export type Rota = { pagina: "inicial" } | { pagina: "ementa" };
+export type Pagina = Rota["pagina"];
+
+export const CAMINHO_DA_EMENTA = "/ementa";
+export const TITULO_DA_PAGINA: Readonly<Record<Pagina, string>> = {
+  inicial: "Bar da Tomazia",
+  ementa: "Ementa · Bar da Tomazia",
+};
+
+/** O que o site guarda no `history.state`. Nunca dados da pessoa. */
+export type EstadoDoHistorico = { tomazia: 1; de?: Pagina; scrollY?: number };
+
+/** Os caminhos que o `aoClicarLigacaoInterna` trata; o resto é do browser. */
+const CAMINHOS_INTERNOS: ReadonlySet<string> = new Set(["/", "/ementa", "/ementa/"]);
+
+/** Última posição de scroll guardada ao sair de cada página. */
+const posicoes = new Map<Pagina, number>();
+
+export function rotaDe(pathname: string): Rota {
+  return pathname === "/ementa" || pathname === "/ementa/"
+    ? { pagina: "ementa" }
+    : { pagina: "inicial" };
+}
+
+/** Só o que o site escreveu: qualquer outra forma (a gestão, `null`, lixo) dá `null`. */
+export function lerEstado(valor: unknown): EstadoDoHistorico | null {
+  if (typeof valor !== "object" || valor === null) return null;
+  const o = valor as Record<string, unknown>;
+  if (o.tomazia !== 1) return null;
+  if (o.de !== undefined && o.de !== "inicial" && o.de !== "ementa") return null;
+  if (
+    o.scrollY !== undefined &&
+    !(typeof o.scrollY === "number" && Number.isFinite(o.scrollY) && o.scrollY >= 0)
+  ) {
+    return null;
+  }
+  const estado: EstadoDoHistorico = { tomazia: 1 };
+  if (o.de !== undefined) estado.de = o.de;
+  if (o.scrollY !== undefined) estado.scrollY = o.scrollY;
+  return estado;
+}
+
+/** `/#ementa…` (endereços do site antigo da página única) -> o endereço novo, ou `null`. */
+export function ancoraAntigaPara(local: {
+  pathname: string;
+  search: string;
+  hash: string;
+}): string | null {
+  if (local.pathname !== "/") return null;
+  if (local.hash === "#ementa" || local.hash === "#lista-da-ementa") {
+    return CAMINHO_DA_EMENTA + local.search;
+  }
+  if (/^#ementa-[a-z0-9-]+$/.test(local.hash)) {
+    return CAMINHO_DA_EMENTA + local.search + local.hash;
+  }
+  return null;
+}
+
+/** `replaceState`, nunca `pushState`: o recuar não pode voltar a `/#ementa`. */
+export function corrigirAncoraAntiga(): void {
+  const novo = ancoraAntigaPara(location);
+  if (novo !== null) history.replaceState({ tomazia: 1 }, "", novo);
+}
+
+/** Um clique «normal» (sem Ctrl, Cmd, Shift nem Alt, botão principal) deixa de ser do browser. */
+export function eCliqueSimples(evento: MouseEvent<HTMLAnchorElement>): boolean {
+  return (
+    evento.button === 0 && !evento.metaKey && !evento.ctrlKey && !evento.shiftKey && !evento.altKey
+  );
+}
+
+export function posicaoAoSair(pagina: Pagina): number | undefined {
+  return posicoes.get(pagina);
+}
+
+export function esquecerPosicoesParaTestes(): void {
+  posicoes.clear();
+}
+
+/** Guarda o scroll da página atual no mapa e na entrada do histórico em que estamos. */
+export function guardarPosicaoAqui(): void {
+  const scrollY = window.scrollY;
+  posicoes.set(rotaDe(location.pathname).pagina, scrollY);
+  history.replaceState({ ...(lerEstado(history.state) ?? { tomazia: 1 }), scrollY }, "");
+}
+
+export function navegar(
+  destino: string,
+  opcoes?: { substituir?: boolean; estado?: { scrollY?: number } },
+): void {
+  const de = rotaDe(location.pathname).pagina;
+  if (opcoes?.substituir !== true) guardarPosicaoAqui();
+  const estado: EstadoDoHistorico = { tomazia: 1, de, ...opcoes?.estado };
+  if (opcoes?.substituir === true) history.replaceState(estado, "", destino);
+  else history.pushState(estado, "", destino);
+  // Como a gestão: um só mecanismo serve o `navegar` e o recuar.
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
+export function aoClicarLigacaoInterna(evento: MouseEvent<HTMLAnchorElement>): void {
+  if (!eCliqueSimples(evento) || evento.defaultPrevented) return;
+  const a = evento.currentTarget;
+  const alvo = a.getAttribute("target");
+  if (alvo !== null && alvo !== "" && alvo !== "_self") return;
+  if (a.hasAttribute("download")) return;
+  const href = a.getAttribute("href");
+  if (href === null) return;
+  const url = new URL(href, location.href);
+  if (url.origin !== location.origin) return;
+  if (!CAMINHOS_INTERNOS.has(url.pathname)) return;
+  // Um salto dentro da mesma página (`#lista-da-ementa`) é do browser.
+  if (url.pathname === location.pathname && url.search === location.search && url.hash !== "") {
+    return;
+  }
+  evento.preventDefault();
+  navegar(url.pathname + url.search + url.hash);
+}
+
+function subscrever(aoMudar: () => void): () => void {
+  window.addEventListener("popstate", aoMudar);
+  return () => window.removeEventListener("popstate", aoMudar);
+}
+
+export function useRota(): Rota {
+  const caminho = useSyncExternalStore(
+    subscrever,
+    () => location.pathname,
+    () => "/",
+  );
+  return useMemo(() => rotaDe(caminho), [caminho]);
+}
