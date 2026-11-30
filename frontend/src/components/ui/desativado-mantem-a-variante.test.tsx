@@ -94,7 +94,7 @@ describe("desativado mantém a variante — Botão", () => {
         expect(
           desativado.has(marca),
           `o ${variante} desativado perdeu a ${marca}, que é o que o distingue das outras ` +
-            "quatro variantes",
+            "cinco variantes",
         ).toBe(true);
       }
     },
@@ -104,7 +104,7 @@ describe("desativado mantém a variante — Botão", () => {
     // Este é o caso que estava ao contrário. Um botão desligado com mais
     // peso visual do que o mesmo botão ligado lê-se como o oposto do que é.
     // R-01 / ADR 0023: o discreto passou a ter `border-medio border-transparent`
-    // na caixa (para as cinco variantes terem o mesmo tamanho), por isso a guarda
+    // na caixa (para as variantes terem todas o mesmo tamanho), por isso a guarda
     // é que o contorno é invisível e que o desativado não o altera.
     const normal = botao("discreto", false);
     const desativado = botao("discreto", true);
@@ -122,7 +122,7 @@ describe("desativado mantém a variante — Botão", () => {
     ).toEqual(comContorno(normal));
   });
 
-  it("as cinco variantes continuam distinguíveis umas das outras quando desativadas", () => {
+  it("as seis variantes continuam distinguíveis umas das outras quando desativadas", () => {
     // A regra anterior apagava a variante toda no principal e no perigo, e
     // os cinco desativados ficavam iguais. Um "Eliminar produto"
     // desativado com a cara de um "Cancelar" desativado é uma confusão que
