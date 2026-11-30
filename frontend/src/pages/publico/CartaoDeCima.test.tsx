@@ -75,7 +75,6 @@ describe("o cartão de cima", () => {
   const SEM_MOMENTO: [string, EstadoDoInfo][] = [
     ["a carregar", { estado: "a-carregar" }],
     ["falhou", { estado: "falhou" }],
-    ["pronto sem horário", { estado: "pronto", info: infoVazia() }],
     ["pronto sem horário", { estado: "pronto", info: { ...infoVazia(), horario: null } }],
   ];
 

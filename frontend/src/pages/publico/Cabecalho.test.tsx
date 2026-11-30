@@ -319,7 +319,7 @@ describe("R-02: o cabeçalho no creme", () => {
 describe("a ligação «Saltar para o conteúdo»", () => {
   /**
    * **Prova:** que a ligação existe, que diz o que a tabela de 10 manda, que
-   * aponta para `#lista-da-ementa` e que **nenhum controlo aparece antes
+   * aponta para o destino que recebe e que **nenhum controlo aparece antes
    * dela** no documento.
    *
    * **Deixa passar:** que ela se veja ao receber foco e que não ocupe lugar
@@ -341,14 +341,14 @@ describe("a ligação «Saltar para o conteúdo»", () => {
     ).toBe(ligacao);
   });
 
-  it.each([
-    ["lista-da-ementa", ID_DO_DESTINO_DO_SALTO],
-    ["conteudo", ID_DO_DESTINO_DO_SALTO_NA_INICIAL],
-  ])("com destinoDoSalto=%s aponta para #%s", (destino, esperado) => {
-    desenhar(A_CARREGAR, destino);
-    const ligacao = screen.getByRole("link", { name: "Saltar para o conteúdo" });
-    expect(ligacao).toHaveAttribute("href", `#${esperado}`);
-  });
+  it.each([ID_DO_DESTINO_DO_SALTO, ID_DO_DESTINO_DO_SALTO_NA_INICIAL])(
+    "com destinoDoSalto=%s o href aponta para ele",
+    (destino) => {
+      desenhar(A_CARREGAR, destino);
+      const ligacao = screen.getByRole("link", { name: TEXTOS_DO_WIFI.saltar });
+      expect(ligacao).toHaveAttribute("href", `#${destino}`);
+    },
+  );
 
   /**
    * **Prova:** que a ligação vive **fora** do `<header>`.

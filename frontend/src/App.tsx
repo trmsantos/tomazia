@@ -143,7 +143,7 @@ function App(): ReactElement {
         {/*
          * O cartão de cima (R-02, 3.3) é o primeiro filho do `<main>` e traz o
          * `<h1>` (D4). Fica **entre** o cabeçalho e a ementa, e é para isso
-         * que a ligação "Saltar para a ementa" existe: quem navega com
+         * que a ligação "Saltar para o conteúdo" existe: quem navega com
          * teclado passa-lhe por cima e aterra na lista. Não desconta o
          * cabeçalho: isso é do `<main>`.
          */}

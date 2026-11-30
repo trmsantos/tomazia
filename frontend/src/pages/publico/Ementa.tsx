@@ -32,7 +32,7 @@ import type { CategoriaIndexada, CategoriaPublica } from "../../lib/ementa/pesqu
  * A única coisa que a F3-03 acrescentou a este ecrã é um `id`: o
  * `ID_DA_LISTA_DA_EMENTA` está em **exactamente um** elemento nos quatro
  * estados — a lista dos cartões, o bloco que está a carregar, o Estado vazio e
- * o bloco de erro — e é o destino da ligação "Saltar para a ementa". Um
+ * o bloco de erro — e é o destino da ligação "Saltar para o conteúdo" (na ementa). Um
  * fragmento que não existe não faz absolutamente nada, em silêncio, e faria
  * nada exactamente nos estados em que a página já não está bem (F3-03, 5.2).
  *

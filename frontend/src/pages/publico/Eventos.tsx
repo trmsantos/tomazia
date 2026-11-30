@@ -14,7 +14,7 @@ import type { DataDoEvento } from "../../lib/formato/data-do-evento";
 /**
  * Próximos eventos — a terceira secção da página pública (`docs/ecras/F3-04.md`).
  *
- * Entra **depois da ementa** (2.1): assim a ligação "Saltar para a ementa" do
+ * Entra **depois da ementa** (2.1): assim a ligação "Saltar para o conteúdo" do
  * cabeçalho continua a aterrar onde aterrava, sem nada pelo meio, e esta
  * secção não paga uma segunda ligação de salto a toda a gente.
  *
