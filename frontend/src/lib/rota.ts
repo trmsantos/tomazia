@@ -122,6 +122,10 @@ export function aoClicarLigacaoInterna(evento: MouseEvent<HTMLAnchorElement>): v
     return;
   }
   evento.preventDefault();
+  // A mesma página, sem fragmento: não há para onde ir. Nem entrada nova (o
+  // recuar ficava preso na mesma página) nem `replaceState` (apagava o `de` e
+  // o `scrollY` da entrada): não se faz nada, e o clique fica só sem efeito.
+  if (url.pathname === location.pathname && url.search === location.search) return;
   navegar(url.pathname + url.search + url.hash);
 }
 

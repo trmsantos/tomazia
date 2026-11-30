@@ -15,6 +15,7 @@ import {
   navegar,
   posicaoAoSair,
   esquecerPosicoesParaTestes,
+  guardarPosicaoAqui,
   rotaDe,
   useRota,
 } from "./rota";
@@ -58,6 +59,13 @@ describe("lerEstado", () => {
 
   it.each([{ tomazia: 1 }, { tomazia: 1, de: "inicial", scrollY: 120 }])("aceita %j", (valor) => {
     expect(lerEstado(valor)).toEqual(valor);
+  });
+
+  it("descarta os campos desconhecidos", () => {
+    expect(lerEstado({ tomazia: 1, de: "ementa", nome: "Ana", extra: { a: 1 } })).toEqual({
+      tomazia: 1,
+      de: "ementa",
+    });
   });
 });
 
@@ -152,10 +160,64 @@ describe("aoClicarLigacaoInterna", () => {
   ])("não interceta: %s", (_nome, href, atributos, init) => {
     const empurrar = vi.spyOn(history, "pushState");
     render(ligacao(href, atributos));
-    const evento = new MouseEvent("click", { bubbles: true, cancelable: true, ...init });
-    screen.getByRole("link").dispatchEvent(evento);
-    expect(evento.defaultPrevented).toBe(false);
+    // Corre depois do ouvinte raiz do React: guarda o que ele deixou e cancela
+    // o clique, para o jsdom não tentar navegar de verdade.
+    let deixadoPeloReact: boolean | null = null;
+    const ouvinte = (e: Event): void => {
+      deixadoPeloReact = e.defaultPrevented;
+      e.preventDefault();
+    };
+    document.addEventListener("click", ouvinte);
+    screen
+      .getByRole("link")
+      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
+    document.removeEventListener("click", ouvinte);
+    expect(deixadoPeloReact).toBe(false); // null = o ouvinte não correu
     expect(empurrar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["/", "/"],
+    ["/ementa", "/ementa"],
+  ])("P-01: clicar na página em que já se está (%s) não escreve no histórico", (aqui, href) => {
+    irPara(aqui);
+    const empurrar = vi.spyOn(history, "pushState");
+    const substituir = vi.spyOn(history, "replaceState");
+    render(ligacao(href));
+    const evento = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+    screen.getByRole("link").dispatchEvent(evento);
+    expect(evento.defaultPrevented).toBe(true); // foi tratado, não é do browser
+    expect(empurrar).not.toHaveBeenCalled();
+    expect(substituir).not.toHaveBeenCalled();
+    expect(location.pathname).toBe(aqui);
+  });
+});
+
+describe("guardarPosicaoAqui", () => {
+  it("guarda o scroll no mapa e na entrada atual, sem perder o resto do estado", () => {
+    irPara("/ementa");
+    history.replaceState({ tomazia: 1, de: "inicial" }, "");
+    definirScrollY(320);
+    guardarPosicaoAqui();
+    expect(posicaoAoSair("ementa")).toBe(320);
+    expect(history.state).toEqual({ tomazia: 1, de: "inicial", scrollY: 320 });
+  });
+
+  it("sobre um estado que não é nosso, começa de novo", () => {
+    history.replaceState({ gestao: true }, "");
+    definirScrollY(10);
+    guardarPosicaoAqui();
+    expect(history.state).toEqual({ tomazia: 1, scrollY: 10 });
+  });
+});
+
+describe("navegar com `substituir`", () => {
+  it("não guarda a posição e funde `opcoes.estado`", () => {
+    irPara("/ementa");
+    definirScrollY(999);
+    navegar("/", { substituir: true, estado: { scrollY: 50 } });
+    expect(posicaoAoSair("ementa")).toBeUndefined();
+    expect(history.state).toEqual({ tomazia: 1, de: "ementa", scrollY: 50 });
   });
 });
 
