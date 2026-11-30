@@ -3,7 +3,6 @@ import type { ReactElement } from "react";
 
 import { Botao } from "../../components/ui/Botao";
 import type { Info } from "../../lib/api/publico";
-import { ID_DA_LISTA_DA_EMENTA } from "../../lib/ementa/ancoras";
 import { FolhaWifi } from "./FolhaWifi";
 
 /**
@@ -31,7 +30,7 @@ import { FolhaWifi } from "./FolhaWifi";
 
 /** Secção 10, palavra por palavra. */
 const TEXTOS = {
-  saltar: "Saltar para a ementa",
+  saltar: "Saltar para o conteúdo",
   wifi: "WiFi",
 } as const;
 
@@ -54,7 +53,18 @@ const TEXTOS = {
 export type EstadoDoInfo =
   { estado: "a-carregar" } | { estado: "pronto"; info: Info } | { estado: "falhou" };
 
-export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
+/**
+ * `destinoDoSalto` é o id do que a ligação "Saltar para o conteúdo" salta
+ * (P-01, ADR 0025): na inicial, o `<main>`; na ementa, a lista, para passar por
+ * cima do "Voltar" e dos chips.
+ */
+export function Cabecalho({
+  info,
+  destinoDoSalto,
+}: {
+  info: EstadoDoInfo;
+  destinoDoSalto: string;
+}): ReactElement {
   const [folhaAberta, setFolhaAberta] = useState(false);
 
   return (
@@ -112,7 +122,7 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
        * (`e2e/ementa-acessibilidade.spec.ts`) mede, e mede bem.
        */}
       <a
-        href={`#${ID_DA_LISTA_DA_EMENTA}`}
+        href={`#${destinoDoSalto}`}
         className={
           "superficie-papel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
           "items-center rounded-botao border-medio border-contorno px-6 font-corpo font-forte " +

@@ -45,6 +45,7 @@ import {
   A_CARREGAR,
   CINCO_LEITURAS,
   ID_DO_DESTINO_DO_SALTO,
+  ID_DO_DESTINO_DO_SALTO_NA_INICIAL,
   INFO_COM_WIFI,
   INFO_SEM_REDE,
   TEXTOS_DO_WIFI,
@@ -124,8 +125,8 @@ afterEach(() => {
   media.restaurar();
 });
 
-function desenhar(info: EstadoDoInfo) {
-  return render(<Cabecalho info={info} />);
+function desenhar(info: EstadoDoInfo, destinoDoSalto: string = ID_DO_DESTINO_DO_SALTO) {
+  return render(<Cabecalho info={info} destinoDoSalto={destinoDoSalto} />);
 }
 
 function cabecalho(raiz: HTMLElement): HTMLElement {
@@ -314,7 +315,8 @@ describe("R-02: o cabeçalho no creme", () => {
   });
 });
 
-describe("a ligação «Saltar para a ementa»", () => {
+// P-01 (ADR 0025): a frase é a mesma nas duas páginas; só o destino muda.
+describe("a ligação «Saltar para o conteúdo»", () => {
   /**
    * **Prova:** que a ligação existe, que diz o que a tabela de 10 manda, que
    * aponta para `#lista-da-ementa` e que **nenhum controlo aparece antes
@@ -337,6 +339,15 @@ describe("a ligação «Saltar para a ementa»", () => {
       "treze controlos à frente de zero controlos é o retrato de uma página que " +
         "precisa de uma ligação de salto (5.1) — e ela tem de vir antes deles",
     ).toBe(ligacao);
+  });
+
+  it.each([
+    ["lista-da-ementa", ID_DO_DESTINO_DO_SALTO],
+    ["conteudo", ID_DO_DESTINO_DO_SALTO_NA_INICIAL],
+  ])("com destinoDoSalto=%s aponta para #%s", (destino, esperado) => {
+    desenhar(A_CARREGAR, destino);
+    const ligacao = screen.getByRole("link", { name: "Saltar para o conteúdo" });
+    expect(ligacao).toHaveAttribute("href", `#${esperado}`);
   });
 
   /**

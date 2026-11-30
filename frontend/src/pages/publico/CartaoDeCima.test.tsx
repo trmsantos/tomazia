@@ -75,6 +75,7 @@ describe("o cartão de cima", () => {
   const SEM_MOMENTO: [string, EstadoDoInfo][] = [
     ["a carregar", { estado: "a-carregar" }],
     ["falhou", { estado: "falhou" }],
+    ["pronto sem horário", { estado: "pronto", info: infoVazia() }],
     ["pronto sem horário", { estado: "pronto", info: { ...infoVazia(), horario: null } }],
   ];
 
@@ -128,6 +129,7 @@ describe('o "Ver a ementa"', () => {
   const ESTADOS: [string, EstadoDoInfo][] = [
     ["a-carregar", { estado: "a-carregar" }],
     ["falhou", { estado: "falhou" }],
+    ["pronto sem horário", { estado: "pronto", info: infoVazia() }],
     ["pronto", { estado: "pronto", info: infoCom({ horario: horarioPadrao() }) }],
   ];
 

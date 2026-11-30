@@ -29,7 +29,7 @@ export { NOME_DO_BAR } from "./ementa";
  * dominio-bar poder validar a tabela inteira numa leitura.
  */
 export const TEXTOS_DO_WIFI = {
-  saltar: "Saltar para a ementa",
+  saltar: "Saltar para o conteúdo",
   wifi: "WiFi",
   fechar: "Fechar",
   rede: "Rede",
@@ -49,6 +49,9 @@ export const TEXTOS_DO_WIFI = {
  * que o dono vai poder editar (F4-02).
  */
 export const ID_DO_DESTINO_DO_SALTO = "lista-da-ementa";
+
+/** P-01 (ADR 0025): na inicial o salto vai para o `<main id="conteudo">`. */
+export const ID_DO_DESTINO_DO_SALTO_NA_INICIAL = "conteudo";
 
 /** Seletor do destino, para quem conta quantos elementos o têm. */
 export const SELETOR_DO_DESTINO = `#${ID_DO_DESTINO_DO_SALTO}`;

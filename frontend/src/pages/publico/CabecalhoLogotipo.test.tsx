@@ -24,7 +24,9 @@ function logotipo(container: HTMLElement): HTMLImageElement {
 
 describe("o logótipo do cabeçalho (R-02, D4)", () => {
   it("é um <img> decorativo, 44×44, sem lazy e com srcset 1x/2x/3x", () => {
-    const { container } = render(<Cabecalho info={{ estado: "pronto", info: INFO_SEM_REDE }} />);
+    const { container } = render(
+      <Cabecalho info={{ estado: "pronto", info: INFO_SEM_REDE }} destinoDoSalto="conteudo" />,
+    );
     const img = logotipo(container);
 
     expect(img.getAttribute("alt"), "D4: decorativo, o nome está no <h1> do cartão").toBe("");
@@ -39,7 +41,9 @@ describe("o logótipo do cabeçalho (R-02, D4)", () => {
   });
 
   it("não está dentro de um <h1>, e o cabeçalho não tem <h1>", () => {
-    const { container } = render(<Cabecalho info={{ estado: "a-carregar" }} />);
+    const { container } = render(
+      <Cabecalho info={{ estado: "a-carregar" }} destinoDoSalto="conteudo" />,
+    );
     const img = logotipo(container);
 
     expect(img.closest("h1")).toBeNull();
@@ -48,7 +52,9 @@ describe("o logótipo do cabeçalho (R-02, D4)", () => {
   });
 
   it("não é uma ligação, não é focável, e o botão «WiFi» continua", () => {
-    const { container } = render(<Cabecalho info={{ estado: "falhou" }} />);
+    const { container } = render(
+      <Cabecalho info={{ estado: "falhou" }} destinoDoSalto="conteudo" />,
+    );
     const img = logotipo(container);
 
     expect(img.closest("a, button")).toBeNull();

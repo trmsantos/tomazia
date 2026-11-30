@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 
 import { ErroDaApi } from "./lib/api/cliente";
 import { obterInfo } from "./lib/api/publico";
+import { ID_DA_LISTA_DA_EMENTA } from "./lib/ementa/ancoras";
 import { Cabecalho } from "./pages/publico/Cabecalho";
 import { CartaoDeCima } from "./pages/publico/CartaoDeCima";
 import { Ementa } from "./pages/publico/Ementa";
@@ -127,7 +128,7 @@ function App(): ReactElement {
      * próprio âmbito (o Visualizador, o rodapé).
      */
     <div className="superficie-creme min-h-dvh">
-      <Cabecalho info={info} />
+      <Cabecalho info={info} destinoDoSalto={ID_DA_LISTA_DA_EMENTA} />
       {/*
        * `pt-cabecalho` e não uma margem: um elemento fixo sai do fluxo e não
        * ocupa lugar nenhum, por isso sem esta folga o `<h2> Ementa` nasce por
