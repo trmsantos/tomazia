@@ -329,6 +329,16 @@
     .aviso-sobre-a-barra-da-gestao [role="alert"] > p {
       flex-basis: 100%;
     }
+
+    /*
+     * R-03: compacto, para o aviso (já a duas linhas) não tapar o «Aprovar» da foto seguinte.
+     * Menos padding e menos espaço entre linhas; os botões do aviso mantêm os 44 px.
+     */
+    .aviso-sobre-a-barra-da-gestao [role="status"],
+    .aviso-sobre-a-barra-da-gestao [role="alert"] {
+      padding: var(--espaco-3);
+      row-gap: var(--espaco-1);
+    }
   }
 
   /*

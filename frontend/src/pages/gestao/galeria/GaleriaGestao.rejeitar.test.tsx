@@ -122,7 +122,12 @@ describe("a folha «Tem a certeza?»", () => {
     expect(confirmar().className).toMatch(/bg-perigo/);
     expect(cancelar().className).not.toMatch(/bg-perigo/);
     for (const b of within(f).getAllByRole("button")) {
-      expect(b.className, "o dourado confirmava uma destruição").not.toMatch(/bg-acao/);
+      // R-03: `bg-acao` é agora o principal bordo-noite; o dourado mede-se por `data-variante`.
+      expect(b, "o dourado confirmava uma destruição").not.toHaveAttribute(
+        "data-variante",
+        "dourado",
+      );
+      expect(b.className).not.toMatch(/bg-dourada/);
     }
   });
 

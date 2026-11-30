@@ -509,8 +509,12 @@ describe("o que cada item mostra (2.1) e o que nunca mostra (critério 10)", () 
 
   it("o «Eliminar» da lista não é vermelho nem dourado (perigo só na folha, dourado só no «Aprovar» da fila)", async () => {
     await abrirGaleria();
-    for (const b of botoesEliminar()) expect(b.className).not.toMatch(/bg-perigo|bg-acao/);
-    expect(aprovadas().innerHTML).not.toMatch(/bg-acao|bg-perigo/);
+    // R-03: `bg-acao` já não é sinal de dourado; usa-se `data-variante` e `bg-dourada`.
+    for (const b of botoesEliminar()) {
+      expect(b.className).not.toMatch(/bg-perigo|bg-dourada/);
+      expect(b).not.toHaveAttribute("data-variante", "dourado");
+    }
+    expect(aprovadas().innerHTML).not.toMatch(/bg-dourada|bg-perigo|data-variante="dourado"/);
   });
 
   it("o alvo do «Eliminar» é de 44 px (`min-h-toque`)", async () => {
