@@ -435,6 +435,45 @@ test.describe("pesquisa e estados", () => {
     await expect(page.getByText(T.semResultados)).toBeVisible();
   });
 
+  // R-03, Tarefa 12 (decisão 6 do Tomás, 2026-11-30): a lupa da ementa pública dentro do campo,
+  // decorativa. O nome do campo não muda, a lupa fica dentro da caixa, à esquerda, centrada na
+  // altura, e o texto escrito começa depois dela (não a tapa nem é tapado). O axe continua limpo.
+  test("a lupa no campo de pesquisa: dentro da caixa, à esquerda, antes do texto; o nome não muda", async ({
+    page,
+  }) => {
+    await abrir(page, "/gestao/ementa");
+    const campo = page.getByRole("textbox", { name: T.pesquisa, exact: true });
+    await expect(campo).toBeVisible();
+    const lupa = page.locator("main svg").filter({ has: page.locator('circle[r="6"]') });
+    await expect(lupa, "uma lupa só na ementa da gestão").toHaveCount(1);
+    await expect(lupa).toHaveAttribute("aria-hidden", "true");
+
+    await campo.fill("Café");
+    const c = await campo.boundingBox();
+    const l = await lupa.boundingBox();
+    const inicioDoTexto = await campo.evaluate(
+      (no) =>
+        parseFloat(getComputedStyle(no).paddingLeft) +
+        parseFloat(getComputedStyle(no).borderLeftWidth),
+    );
+    expect(c, "guarda: o campo tem caixa").not.toBeNull();
+    expect(l, "guarda: a lupa tem caixa").not.toBeNull();
+    if (c === null || l === null) return;
+    expect(l.width, "a lupa tem 24 px").toBeCloseTo(24, 0);
+    expect(l.x, "dentro do campo, à esquerda").toBeGreaterThan(c.x);
+    expect(l.y).toBeGreaterThanOrEqual(c.y);
+    expect(l.y + l.height).toBeLessThanOrEqual(c.y + c.height);
+    expect(Math.abs(l.y + l.height / 2 - (c.y + c.height / 2)), "centrada na altura").toBeLessThan(
+      1.5,
+    );
+    expect(l.x + l.width, "o texto começa depois da lupa").toBeLessThanOrEqual(c.x + inicioDoTexto);
+    // Tocar na lupa leva ao campo (não apanha o toque).
+    await campo.blur();
+    await page.mouse.click(l.x + l.width / 2, l.y + l.height / 2);
+    await expect(campo).toBeFocused();
+    await semViolacoesGraves(page, "ementa com a lupa");
+  });
+
   test("regra 10 no GET: abortar é erro (nunca vazio); [] é vazio (nunca erro)", async ({
     page,
   }) => {

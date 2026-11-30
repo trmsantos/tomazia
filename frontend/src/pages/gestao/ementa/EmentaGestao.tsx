@@ -735,6 +735,7 @@ export function EmentaGestao(): ReactElement {
                 registar("pesquisa")(no);
               }}
               etiqueta={TEXTOS.pesquisa}
+              comLupa
               valor={termo}
               parado={ocupadoComOrdem}
               aoMudar={setTermo}

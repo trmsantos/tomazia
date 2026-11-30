@@ -6,11 +6,12 @@
  * (`classesDeChip`, `classesDeCartao`) e não cópias; a cor e a medida pintadas
  * medem-se no e2e (`e2e/gestao-ementa.spec.ts`).
  */
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { classesDeCartao } from "../../../components/ui/Cartao";
 import { classesDeChip } from "../../../components/ui/Chip";
+import { IconeDeLupa } from "../../../components/ui/IconeDeLupa";
 import { TEXTOS_DA_EMENTA_GESTAO as T } from "../../../testes/gestao";
 import {
   abrirEmenta,
@@ -110,6 +111,32 @@ describe("a ementa da gestão no estilo B", () => {
     expect(classesDe(campoDoPreco())).toEqual(
       expect.arrayContaining(["rounded-campo", "bg-controlo"]),
     );
+  });
+
+  // R-03, Tarefa 12 (decisão 6 do Tomás, 2026-11-30): a lupa da ementa pública dentro do campo
+  // de pesquisa, decorativa. O nome acessível do campo («Pesquisar produto») não muda, e o texto
+  // escrito começa depois da lupa (`pl-12`, 48 px), sem a tapar.
+  it("a pesquisa tem a lupa da ementa pública, aria-hidden, sem mudar o nome do campo", async () => {
+    prepararApi();
+    await abrirEmenta();
+    const pesquisa = screen.getByRole("textbox", { name: T.pesquisa });
+    expect(pesquisa).toHaveAccessibleName(T.pesquisa);
+    const caixa = pesquisa.parentElement as HTMLElement;
+    const lupa = caixa.querySelector("svg");
+    expect(lupa, "a lupa está na caixa do campo").not.toBeNull();
+    // Só a pesquisa tem lupa: nenhum outro sítio da ementa (antes de desenhar a de referência).
+    expect(document.querySelectorAll('svg circle[r="6"]')).toHaveLength(1);
+    const { container } = render(<IconeDeLupa />);
+    expect(lupa?.outerHTML).toBe(container.innerHTML);
+    expect(lupa?.getAttribute("aria-hidden")).toBe("true");
+    const envolta = lupa?.parentElement as HTMLElement;
+    expect(envolta.getAttribute("aria-hidden")).toBe("true");
+    expect(classesDe(envolta)).toEqual(
+      expect.arrayContaining(["pointer-events-none", "absolute", "text-texto-suave"]),
+    );
+    expect(classesDe(caixa)).toContain("relative");
+    expect(classesDe(pesquisa)).toContain("pl-12");
+    expect(classesDe(pesquisa)).not.toContain("px-3");
   });
 
   it("o modo «Ordenar»: a lista é um cartão de papel e a pega tem o canto do botão", async () => {
