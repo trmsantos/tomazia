@@ -31,6 +31,7 @@ import {
 import {
   SELETOR_DOS_CHIPS,
   barra,
+  cartoes,
   chips,
   esperarQueAPaginaPare,
   noFimDaPagina,
@@ -526,10 +527,33 @@ test.describe("a ligação de salto, com teclado", () => {
   });
 
   /**
+   * P-01 (ADR 0025): na inicial o salto vai para o `<main id="conteudo">`; na
+   * ementa continua a ir para `#lista-da-ementa` (os testes acima, em
+   * `/ementa`, não mudam de asserção).
+   */
+  test("P-01: na inicial o salto vai para o `<main>`", async ({ page }) => {
+    await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");
+
+    const destino = page.locator(`#${ID_DO_DESTINO_DO_SALTO_NA_INICIAL}`);
+    await expect(destino, "guarda: `#conteudo` existe uma vez só").toHaveCount(1);
+    expect(await destino.evaluate((el) => el.tagName.toLowerCase())).toBe("main");
+    await expect(destino, "o `<main>` da inicial não está escondido").not.toHaveAttribute(
+      "hidden",
+      /.*/,
+    );
+    await expect(ligacaoDeSalto(page)).toHaveCount(1);
+    await expect(ligacaoDeSalto(page)).toHaveAttribute(
+      "href",
+      `#${ID_DO_DESTINO_DO_SALTO_NA_INICIAL}`,
+    );
+  });
+
+  /**
    * **Prova:** que o destino existe e que segui-lo **não** leva a um chip.
    *
-   * Saltar para a ementa é saltar para a leitura, não para um controlo: a
-   * ementa não tem nenhum, por decisão da F3-02. A paragem seguinte é o
+   * P-01 (ADR 0025): em `/ementa` o salto é para a leitura da ementa
+   * (`#lista-da-ementa`), não para um controlo: a lista não tem nenhum, por
+   * decisão da F3-02. A paragem seguinte é o
    * primeiro controlo *depois* dela — hoje, o próprio browser (5.4).
    */
   test("seguir a ligação põe a leitura na ementa, e o `Tab` seguinte não é um chip", async ({
@@ -859,29 +883,10 @@ test.describe("a Folha do WiFi", () => {
     // P-01 (ADR 0025): a ementa, carregada de novo, sem nenhum dourado.
     await page.goto("/ementa");
     await expect(page.getByRole("heading", { name: "Ementa", level: 1 })).toBeVisible();
+    // Só com os produtos desenhados: o `<h1>` já existe durante o esqueleto, e
+    // um «zero» medido aí não diria nada sobre a ementa.
+    await expect(cartoes(page).first(), "guarda: a ementa tem de ter chegado").toBeVisible();
     await medirAqui("ementa");
-  });
-
-  /**
-   * P-01 (ADR 0025): na inicial o salto vai para o `<main id="conteudo">`; na
-   * ementa continua a ir para `#lista-da-ementa` (os testes acima, em
-   * `/ementa`, não mudam de asserção).
-   */
-  test("P-01: na inicial o salto vai para o `<main>`", async ({ page }) => {
-    await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");
-
-    const destino = page.locator(`#${ID_DO_DESTINO_DO_SALTO_NA_INICIAL}`);
-    await expect(destino, "guarda: `#conteudo` existe uma vez só").toHaveCount(1);
-    expect(await destino.evaluate((el) => el.tagName.toLowerCase())).toBe("main");
-    await expect(destino, "o `<main>` da inicial não está escondido").not.toHaveAttribute(
-      "hidden",
-      /.*/,
-    );
-    await expect(ligacaoDeSalto(page)).toHaveCount(1);
-    await expect(ligacaoDeSalto(page)).toHaveAttribute(
-      "href",
-      `#${ID_DO_DESTINO_DO_SALTO_NA_INICIAL}`,
-    );
   });
 
   // R-02 (Task 11): no papel o `--cor-foco` é o bordo-tomazia, não o dourado

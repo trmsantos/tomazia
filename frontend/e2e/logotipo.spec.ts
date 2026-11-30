@@ -143,7 +143,7 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
     page,
   }) => {
     // P-01 (ADR 0025): em `/ementa` são 4 paragens: o salto, o «WiFi», o
-    // «Voltar» (novo, no cabeçalho) e o primeiro chip; o texto do salto passou
+    // «Voltar» (novo, no topo do `<main>`, não no cabeçalho) e o primeiro chip; o texto do salto passou
     // a «Saltar para o conteúdo». O logótipo continua a não ser uma paragem.
     await abrirAPaginaPublica(page);
     await caixa(

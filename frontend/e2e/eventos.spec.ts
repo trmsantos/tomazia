@@ -26,7 +26,7 @@ import {
   resposta,
 } from "../src/testes/eventos";
 import { TEXTOS_DA_GALERIA } from "../src/testes/galeria";
-import { fingirInfoFixo } from "./apoio/cabecalho";
+import { cartaoDeCimaDaInicial, fingirInfoFixo } from "./apoio/cabecalho";
 import { SELETOR_DOS_CARTOES, SELETOR_DOS_CHIPS, fingirEmentaFixa } from "./apoio/ementa";
 import { fingirAGaleria } from "./apoio/galeria";
 import {
@@ -333,14 +333,6 @@ async function provarQueReconheceODourado(
   }
 }
 
-/**
- * P-01 (ADR 0025): o cartão de cima da inicial, o único `.superficie-destaque`
- * que contém o «Ver a ementa» (os cartões dos eventos usam a mesma classe).
- */
-function cartaoDeCimaDaInicial(pagina: Page): Locator {
-  return pagina.locator(".superficie-destaque", { has: pagina.locator("#ver-a-ementa") });
-}
-
 test.describe("onde a secção vive (2.1)", () => {
   test("o título dos eventos está abaixo do cartão de cima", async ({ page }) => {
     // P-01 (ADR 0025): a ementa saiu da inicial; o que está por cima dos
@@ -390,6 +382,10 @@ test.describe("onde a secção vive (2.1)", () => {
 
     const antes = await botao.boundingBox();
     const posicaoAntes = await page.evaluate(() => Math.round(window.scrollY));
+    expect(
+      posicaoAntes,
+      "guarda: a página não deslizou, e «scrollY igual» seria 0 = 0",
+    ).toBeGreaterThan(0);
 
     await expect(tituloDosEventos(page)).toBeAttached({ timeout: 10_000 });
 

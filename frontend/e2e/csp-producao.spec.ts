@@ -190,6 +190,10 @@ test("com a CSP de produção, /ementa abre sem violações e o «Ver a ementa»
   // Na inicial, tocar no «Ver a ementa» também não gera violações.
   const inicial = await page.goto(`${BASE}/`);
   expect(inicial?.status(), "não consegui abrir «/»").toBe(200);
+  expect(
+    inicial?.headers()["content-security-policy"],
+    "o cabeçalho da CSP tem de ter chegado com o documento de «/»",
+  ).toBe(csp);
   const ver = page.locator("#ver-a-ementa");
   await expect(ver, "guarda: não encontrei o «Ver a ementa»").toBeVisible();
   await ver.click();

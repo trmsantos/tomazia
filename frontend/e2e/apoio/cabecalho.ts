@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { Page, Route } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 
 import type { Info } from "../../src/lib/api/publico";
 import {
@@ -363,4 +363,12 @@ export async function provaDoMedidor(pagina: Page): Promise<void> {
       document.getElementById("prova-do-medidor")?.remove();
     });
   }
+}
+
+/**
+ * P-01 (ADR 0025): o cartão de cima da inicial, o único `.superficie-destaque`
+ * que contém o «Ver a ementa» (os cartões dos eventos usam a mesma classe).
+ */
+export function cartaoDeCimaDaInicial(pagina: Page): Locator {
+  return pagina.locator(".superficie-destaque", { has: pagina.locator("#ver-a-ementa") });
 }

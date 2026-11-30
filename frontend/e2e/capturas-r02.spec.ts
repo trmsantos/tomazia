@@ -145,6 +145,9 @@ test.describe("390 × 844", () => {
     expect(resposta?.status(), "não consegui abrir «/»").toBe(200);
     await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
     await expect.poll(() => new Set(agarrados).size, "faltam pedidos agarrados").toBe(3);
+    // Os pedidos agarrados nunca assentam, por isso não há `networkidle`: dá-se
+    // tempo para um pedido à ementa, se o houvesse, chegar à rota.
+    await page.waitForTimeout(1000);
     expect(agarrados, "em `/` a ementa não se pede").not.toContain(ROTA_DA_EMENTA);
     await guardar("R-02-390-esqueletos", (c) => page.screenshot({ path: c, fullPage: true }));
   });

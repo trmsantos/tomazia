@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { COM_E_SEM_CARTAZ, QUATRO_EVENTOS } from "../src/testes/eventos";
 import { guardar } from "./apoio/capturas";
-import { fingirInfoFixo } from "./apoio/cabecalho";
+import { cartaoDeCimaDaInicial, fingirInfoFixo } from "./apoio/cabecalho";
 import { fingirEmentaFixa } from "./apoio/ementa";
 import {
   abrirComEventos,
@@ -118,9 +118,7 @@ test.describe("telemóvel, 390 × 844", () => {
     await abrir(page, QUATRO_EVENTOS);
 
     const caixaDoTitulo = await tituloDosEventos(page).boundingBox();
-    const ultimoCartao = await page
-      .locator(".superficie-destaque", { has: page.locator("#ver-a-ementa") })
-      .boundingBox();
+    const ultimoCartao = await cartaoDeCimaDaInicial(page).boundingBox();
     expect(caixaDoTitulo, "não consegui medir o título dos eventos").not.toBeNull();
     expect(ultimoCartao, "não consegui medir o cartão de cima").not.toBeNull();
     if (caixaDoTitulo === null || ultimoCartao === null) return;
