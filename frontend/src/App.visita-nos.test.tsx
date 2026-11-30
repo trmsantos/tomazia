@@ -14,6 +14,8 @@
  *
  * Ficheiro à parte de `App.test.tsx` (que mede a árvore de títulos e continua
  * a valer tal como está: a secção só lhe acrescenta um `h2` e dois `h3`).
+ * P-01 (ADR 0025): a inicial já não tem a ementa, por isso os `h2` são os de Eventos,
+ * Galeria e Visita-nos.
  *
  * **O que deixa passar:** a forma de cada estado (`VisitaNos.test.tsx`), o
  * cabeçalho (`Cabecalho.test.tsx`) e o layout (e2e).
@@ -26,10 +28,11 @@ import App from "./App";
 import { ErroDaApi } from "./lib/api/cliente";
 import { obterEmenta, obterEventos, obterGaleria, obterInfo } from "./lib/api/publico";
 import type { Info } from "./lib/api/publico";
-import { EMENTA_DE_TESTE, TEXTOS_DA_EMENTA } from "./testes/ementa";
+import { EMENTA_DE_TESTE } from "./testes/ementa";
 import { AGORA, TEXTOS_DOS_EVENTOS, TRES_EVENTOS } from "./testes/eventos";
 import { SEM_FOTOS, TEXTOS_DA_GALERIA } from "./testes/galeria";
 import { instalarDeslocamento, instalarMatchMedia } from "./testes/jsdom-da-ementa";
+import { irPara } from "./testes/rota";
 import { MOMENTOS, TEXTOS_DO_VISITA_NOS as T, infoCompleta, infoVazia } from "./testes/visita-nos";
 
 vi.mock("./lib/api/publico", () => ({
@@ -44,6 +47,8 @@ const pedirInfo = vi.mocked(obterInfo);
 let restaurar: Array<() => void> = [];
 
 beforeEach(() => {
+  // P-01 (ADR 0025): o Visita-nos é da inicial; todos os testes começam em `/`.
+  irPara("/");
   restaurar = [instalarDeslocamento().restaurar, instalarMatchMedia().restaurar];
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(MOMENTOS.qui17h00));
@@ -54,6 +59,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  irPara("/");
   vi.useRealTimers();
   for (const desfazer of restaurar) desfazer();
 });
@@ -65,8 +71,8 @@ function seccaoDoVisitaNos(): HTMLElement {
   return seccao;
 }
 
+// P-01 (ADR 0025): em `/` a ementa não monta, por isso já não há barra de chips a esperar.
 async function esperarPelaPaginaAssente(): Promise<void> {
-  await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
   await screen.findByRole("heading", { name: TEXTOS_DA_GALERIA.vazioTitulo });
 }
 
@@ -114,7 +120,8 @@ describe("um só pedido ao /info (2.3)", () => {
 });
 
 describe("onde a secção vive na página (2.1)", () => {
-  it("os <h2> vão Ementa, Eventos, Galeria, Visita-nos; e o <h1> continua a ser um só", async () => {
+  // P-01 (ADR 0025): a ementa saiu da inicial, por isso o <h2> «Ementa» já não está aqui.
+  it("os <h2> vão Eventos, Galeria, Visita-nos; e o <h1> continua a ser um só", async () => {
     vi.setSystemTime(AGORA);
     vi.mocked(obterEventos).mockResolvedValue(TRES_EVENTOS);
     pedirInfo.mockResolvedValue(infoCompleta());
@@ -125,12 +132,7 @@ describe("onde a secção vive na página (2.1)", () => {
     await screen.findByRole("heading", { level: 3, name: T.tituloDoHorario });
 
     const h2 = screen.getAllByRole("heading", { level: 2 }).map((titulo) => titulo.textContent);
-    expect(h2).toEqual([
-      TEXTOS_DA_EMENTA.titulo,
-      TEXTOS_DOS_EVENTOS.titulo,
-      TEXTOS_DA_GALERIA.titulo,
-      T.titulo,
-    ]);
+    expect(h2).toEqual([TEXTOS_DOS_EVENTOS.titulo, TEXTOS_DA_GALERIA.titulo, T.titulo]);
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(container.querySelector("main #visita-nos")).not.toBeNull();
   });
@@ -150,7 +152,7 @@ describe("onde a secção vive na página (2.1)", () => {
     expect(visita.className).not.toMatch(/pt-cabecalho/);
   });
 
-  it("sem nada para mostrar a secção não existe, e a página fica com dois <h2>", async () => {
+  it("sem nada para mostrar a secção não existe, e a página fica com um <h2>", async () => {
     pedirInfo.mockResolvedValue(infoVazia());
 
     const { container } = render(<App />);
@@ -165,7 +167,7 @@ describe("onde a secção vive na página (2.1)", () => {
 
     expect(container.querySelector("#visita-nos")).toBeNull();
     expect(screen.queryByRole("heading", { name: T.titulo })).toBeNull();
-    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2 /* ementa e galeria */);
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(1 /* a galeria */);
   });
 });
 

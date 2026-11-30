@@ -7,8 +7,10 @@
  * `h1` → `h2` → `h3`, sem saltos e com um só `h1`.
  *
  * **O que este ficheiro prova:** que o `<h1>` existe e é único; que a
- * ementa é desenhada dentro de um `<main>`, sem nenhum toque; e que a
- * hierarquia de títulos não salta um nível.
+ * hierarquia de títulos não salta um nível; e (P-01, ADR 0025) que a inicial
+ * e a ementa são duas páginas: a ementa só se pede ao entrar nela, "Ver a
+ * ementa" e "Voltar" levam de uma à outra sem pedir nada outra vez, e o
+ * título, a posição e o foco mudam com a página.
  *
  * **O que deixa passar:** tudo o que é do ecrã da ementa —
  * `src/pages/publico/Ementa.test.tsx` trata disso. E a ordem visual, que em
@@ -20,12 +22,14 @@
  * `<h2> Ementa` (o teste «de 1 a 3 sem saltar» exige que a página comece no
  * `h1`).
  */
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 import { INFO_SEM_REDE } from "./testes/cabecalho";
 import { EMENTA_DE_TESTE, ID_DA_SECCAO, NOME_DO_BAR, TEXTOS_DA_EMENTA } from "./testes/ementa";
+import { esquecerPosicoesParaTestes } from "./lib/rota";
+import { TEXTOS_DA_ROTA, irPara } from "./testes/rota";
 import { SEM_FOTOS, TEXTOS_DA_GALERIA } from "./testes/galeria";
 import { instalarDeslocamento, instalarMatchMedia } from "./testes/jsdom-da-ementa";
 import { obterEmenta, obterEventos, obterGaleria, obterInfo } from "./lib/api/publico";
@@ -50,7 +54,22 @@ vi.mock("./lib/api/publico", () => ({
   obterInfo: vi.fn(),
 }));
 
-async function desenhar() {
+// P-01 (ADR 0025): cada teste começa no caminho que escolhe, sem posições do anterior.
+beforeEach(() => {
+  vi.mocked(obterEmenta).mockClear();
+  vi.mocked(obterEventos).mockClear();
+  vi.mocked(obterGaleria).mockClear();
+  vi.mocked(obterInfo).mockClear();
+});
+
+afterEach(() => {
+  irPara("/");
+  esquecerPosicoesParaTestes();
+  vi.restoreAllMocks();
+});
+
+async function desenhar(caminho = "/") {
+  irPara(caminho);
   const deslocamento = instalarDeslocamento();
   const media = instalarMatchMedia();
   vi.mocked(obterEmenta).mockResolvedValue(EMENTA_DE_TESTE);
@@ -66,15 +85,17 @@ async function desenhar() {
   vi.mocked(obterGaleria).mockResolvedValue(SEM_FOTOS);
 
   const resultado = render(<App />);
-  await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
-  // Espera a galeria assentar no estado vazio — sem isto, o teste da
-  // hierarquia de títulos podia medir a árvore a meio da corrida, antes do
-  // `<h3>Ainda não há fotos.</h3>` nascer, e passar sem ter visto a secção
-  // inteira.
-  await screen.findByRole("heading", { name: TEXTOS_DA_GALERIA.vazioTitulo });
+  if (caminho === "/ementa") {
+    await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
+  } else {
+    // Espera a galeria assentar no estado vazio — sem isto, o teste da
+    // hierarquia de títulos podia medir a árvore a meio da corrida.
+    await screen.findByRole("heading", { name: TEXTOS_DA_GALERIA.vazioTitulo });
+  }
 
   return {
     ...resultado,
+    deslocamento,
     limpar() {
       deslocamento.restaurar();
       media.restaurar();
@@ -89,61 +110,146 @@ describe("a página pública", () => {
     expect(screen.getByRole("heading", { name: NOME_DO_BAR, level: 1 })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 
-    // R-02, D4: o `<h1>` é texto, no cartão de cima, dentro do `<main>` e
-    // antes do `<h2> Ementa`; o cabeçalho já não tem `<h1>`.
+    // R-02, D4: o `<h1>` é texto, no cartão de cima, dentro do `<main>`; o
+    // cabeçalho já não tem `<h1>`. P-01 (ADR 0025): a ementa não está nesta
+    // página, por isso já não há `<h2> Ementa` a seguir.
     const titulo = screen.getByRole("heading", { name: NOME_DO_BAR, level: 1 });
     expect(titulo.textContent).toBe(NOME_DO_BAR);
     expect(titulo.closest("main")).not.toBeNull();
     expect(titulo.closest("header")).toBeNull();
-    const ementa = screen.getByRole("heading", { level: 2, name: "Ementa" });
-    expect(
-      titulo.compareDocumentPosition(ementa) & Node.DOCUMENT_POSITION_FOLLOWING,
-      "o <h1> vem antes do <h2> Ementa",
-    ).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Ementa" })).toBeNull();
 
     limpar();
   });
 
-  it("a ementa aparece sem nenhum toque, dentro do `main`", async () => {
+  // P-01 (ADR 0025): substitui "a ementa aparece sem nenhum toque". Em `/` ela
+  // não se pede e está a um toque.
+  it("em `/`, a ementa não se pede e está a um toque", async () => {
     const { container, limpar } = await desenhar();
 
+    expect(obterEmenta).not.toHaveBeenCalled();
     const principal = container.querySelector("main");
-    expect(principal, "a ementa é o conteúdo principal da página").not.toBeNull();
-    expect(principal?.querySelector(`#${ID_DA_SECCAO}`)).not.toBeNull();
+    expect(principal, "a inicial é um <main>").not.toBeNull();
+    expect(
+      within(principal as HTMLElement).getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }),
+    ).toBeInTheDocument();
+    expect(container.querySelector(`#${ID_DA_SECCAO}`)).toBeNull();
+    expect(document.title).toBe(TEXTOS_DA_ROTA.tituloDaInicial);
+
+    limpar();
+  });
+
+  it("em `/ementa`, só a ementa monta", async () => {
+    const { container, limpar } = await desenhar("/ementa");
+
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+    expect(obterEmenta).toHaveBeenCalledTimes(1);
+    expect(obterEventos).not.toHaveBeenCalled();
+    expect(obterGaleria).not.toHaveBeenCalled();
+    expect(document.title).toBe(TEXTOS_DA_ROTA.tituloDaEmenta);
+    const h1 = screen.getByRole("heading", { level: 1, name: "Ementa" });
+    expect(document.activeElement, "na primeira pintura não se mexe no foco").not.toBe(h1);
     expect(screen.getByText("Galão")).toBeInTheDocument();
 
     limpar();
   });
 
-  it("os títulos vão de 1 a 3 sem saltar um nível", async () => {
-    const { container, limpar } = await desenhar();
+  it('"Ver a ementa" abre a ementa e "Voltar" devolve a inicial sem pedir outra vez', async () => {
+    const { container, deslocamento, limpar } = await desenhar();
+    const eventos = vi.mocked(obterEventos).mock.calls.length;
+    const galeria = vi.mocked(obterGaleria).mock.calls.length;
+    const info = vi.mocked(obterInfo).mock.calls.length;
 
-    /*
-     * R-02, D4: o `<h1>` passou para o cartão de cima, dentro do `<main>`, e o
-     * `<h2>` da Folha do WiFi (que vive no cabeçalho) ficou antes dele no DOM.
-     * Uma Folha fechada é um `<dialog>` sem `open`: não se desenha e não está
-     * na árvore de acessibilidade, por isso os títulos dela não contam aqui.
-     * Guarda: as Folhas estão lá, fechadas — sem elas o filtro não provava nada.
-     */
-    expect(container.querySelectorAll("dialog:not([open]) h2").length).toBeGreaterThan(0);
-    expect(container.querySelectorAll("dialog[open]")).toHaveLength(0);
-    const niveis = [...container.querySelectorAll("h1, h2, h3, h4, h5, h6")]
-      .filter((titulo) => titulo.closest("dialog:not([open])") === null)
-      .map((titulo) => Number(titulo.tagName.slice(1)));
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
 
-    expect(niveis[0], "a página começa no h1").toBe(1);
+    const h1 = await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    expect(location.pathname).toBe("/ementa");
+    expect(document.title).toBe(TEXTOS_DA_ROTA.tituloDaEmenta);
+    expect(document.activeElement).toBe(h1);
+    const inicial = container.querySelector("main#conteudo");
+    expect(inicial, "a inicial fica no DOM").not.toBeNull();
+    expect(inicial).toHaveAttribute("hidden");
+    expect(obterEmenta).toHaveBeenCalledTimes(1);
+    expect(deslocamento.daJanela().at(-1)?.opcoes.top).toBe(0);
 
-    const saltos: string[] = [];
-    niveis.forEach((nivel, indice) => {
-      const anterior = niveis[indice - 1];
-      if (anterior !== undefined && nivel > anterior + 1) {
-        saltos.push(`h${String(anterior)} seguido de h${String(nivel)}`);
-      }
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar }), { button: 0 });
+
+    await waitFor(() => {
+      expect(location.pathname).toBe("/");
     });
+    await waitFor(() => {
+      expect(document.title).toBe(TEXTOS_DA_ROTA.tituloDaInicial);
+    });
+    expect(document.activeElement).toBe(document.getElementById("ver-a-ementa"));
+    expect(container.querySelector("main#conteudo")).not.toHaveAttribute("hidden");
+    expect(obterEventos).toHaveBeenCalledTimes(eventos);
+    expect(obterGaleria).toHaveBeenCalledTimes(galeria);
+    expect(obterInfo).toHaveBeenCalledTimes(info);
 
-    expect(saltos, "sem saltos: h1 → h2 → h3 (F3-02, secção 2)").toEqual([]);
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    expect(obterEmenta).toHaveBeenCalledTimes(1);
 
     limpar();
+  });
+
+  it("entrar direto em /ementa e carregar em Voltar empurra `/` e vai ao topo", async () => {
+    const { container, deslocamento, limpar } = await desenhar("/ementa");
+    const empurrar = vi.spyOn(history, "pushState");
+    const recuar = vi.spyOn(history, "back");
+
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar }), { button: 0 });
+
+    await waitFor(() => {
+      expect(container.querySelector("main#conteudo")).not.toBeNull();
+    });
+    expect(empurrar).toHaveBeenCalledWith(expect.anything(), "", "/");
+    expect(recuar).not.toHaveBeenCalled();
+    expect(deslocamento.daJanela().at(-1)?.opcoes.top).toBe(0);
+    expect(obterEventos).toHaveBeenCalledTimes(1);
+
+    limpar();
+  });
+
+  it("os títulos vão de 1 a 3 sem saltar um nível, em `/` e em `/ementa`", async () => {
+    for (const caminho of ["/", "/ementa"]) {
+      const { container, limpar, unmount } = await desenhar(caminho);
+
+      /*
+       * R-02, D4: o `<h1>` passou para o cartão de cima, dentro do `<main>`, e o
+       * `<h2>` da Folha do WiFi (que vive no cabeçalho) ficou antes dele no DOM.
+       * Uma Folha fechada é um `<dialog>` sem `open`: não se desenha e não está
+       * na árvore de acessibilidade, por isso os títulos dela não contam aqui.
+       * P-01: o mesmo vale para o que está dentro de `[hidden]`.
+       * Guarda: as Folhas estão lá, fechadas — sem elas o filtro não provava nada.
+       */
+      expect(container.querySelectorAll("dialog:not([open]) h2").length, caminho).toBeGreaterThan(
+        0,
+      );
+      expect(container.querySelectorAll("dialog[open]")).toHaveLength(0);
+      const niveis = [...container.querySelectorAll("h1, h2, h3, h4, h5, h6")]
+        .filter((titulo) => titulo.closest("dialog:not([open]), [hidden]") === null)
+        .map((titulo) => Number(titulo.tagName.slice(1)));
+
+      expect(niveis.length, `${caminho}: o filtro viu títulos`).toBeGreaterThan(0);
+      expect(niveis[0], `${caminho}: a página começa no h1`).toBe(1);
+      if (caminho === "/ementa") {
+        expect(niveis.slice(0, 2), "h1 Ementa seguido de h2 de categoria").toEqual([1, 2]);
+      }
+
+      const saltos: string[] = [];
+      niveis.forEach((nivel, indice) => {
+        const anterior = niveis[indice - 1];
+        if (anterior !== undefined && nivel > anterior + 1) {
+          saltos.push(`h${String(anterior)} seguido de h${String(nivel)}`);
+        }
+      });
+
+      expect(saltos, `${caminho}: sem saltos: h1 → h2 → h3 (F3-02, secção 2)`).toEqual([]);
+
+      limpar();
+      unmount();
+    }
   });
 
   /*

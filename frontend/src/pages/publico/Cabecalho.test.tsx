@@ -328,7 +328,7 @@ describe("a ligação «Saltar para o conteúdo»", () => {
    * `#lista-da-ementa` exista nos quatro estados da ementa é
    * `lista-da-ementa.test.tsx`.
    */
-  it("é a primeira paragem possível e aponta para a lista da ementa", () => {
+  it("é a primeira paragem possível e aponta para o destino que recebe", () => {
     const { container } = desenhar(A_CARREGAR);
 
     const ligacao = screen.getByRole("link", { name: TEXTOS_DO_WIFI.saltar });

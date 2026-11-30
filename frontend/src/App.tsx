@@ -1,29 +1,43 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { ErroDaApi } from "./lib/api/cliente";
 import { obterInfo } from "./lib/api/publico";
 import { ID_DA_LISTA_DA_EMENTA } from "./lib/ementa/ancoras";
+import {
+  TITULO_DA_PAGINA,
+  guardarPosicaoAqui,
+  lerEstado,
+  navegar,
+  posicaoAoSair,
+  rotaDe,
+  useRota,
+} from "./lib/rota";
+import type { Pagina } from "./lib/rota";
 import { Cabecalho } from "./pages/publico/Cabecalho";
-import { CartaoDeCima } from "./pages/publico/CartaoDeCima";
-import { Ementa } from "./pages/publico/Ementa";
-import { Eventos } from "./pages/publico/Eventos";
-import { Galeria } from "./pages/publico/Galeria";
+import { ID_DE_VER_A_EMENTA } from "./pages/publico/CartaoDeCima";
+import { ID_DO_TITULO_DA_EMENTA } from "./pages/publico/Ementa";
+import { ID_DO_CONTEUDO_DA_INICIAL, PaginaInicial } from "./pages/publico/PaginaInicial";
+import { PaginaDaEmenta } from "./pages/publico/PaginaDaEmenta";
 import { Rodape } from "./pages/publico/Rodape";
-import { VisitaNos } from "./pages/publico/VisitaNos";
 import type { EstadoDaSeccao } from "./pages/publico/VisitaNos";
 
 /**
- * A página pública (F3-02, secção 2; F3-03, secção 2).
+ * A página pública: duas páginas, `/` e `/ementa` (P-01, ADR 0025).
  *
- * A ementa é o conteúdo principal e aparece **sem um toque**: não há ecrã
- * intermédio nem categoria por escolher. Quem abre o código da mesa quer saber
- * o que há e quanto custa — e o WiFi, que é a outra coisa, está a um toque no
- * cabeçalho.
+ * A inicial é o cartão de cima, os eventos, a galeria e o Visita-nos; a ementa
+ * tem página própria e está a um toque ("Ver a ementa"). Quem abre o código da
+ * mesa chega à inicial e toca uma vez; quem chega por `/ementa` vê só a ementa.
+ * O WiFi, a outra coisa que se procura, está a um toque no cabeçalho.
  *
- * A hierarquia é `h1` → `h2` → `h3`, sem saltos: o `h1` é o nome do bar, que
- * desde o R-02 (D4) é o texto do cartão de cima, primeiro filho do `<main>`;
- * o `h2` é o título da ementa e os `h3` são os das categorias.
+ * A hierarquia é `h1` → `h2` → `h3`, sem saltos, em cada página: na inicial o
+ * `h1` é o nome do bar (cartão de cima, R-02 D4) e os `h2` são as secções; na
+ * ementa o `h1` é "Ementa" e os `h2` são as categorias.
+ *
+ * Uma página só monta quando a pessoa lá chega pela primeira vez (a ementa não
+ * se pede em `/`), e depois nunca desmonta: a que não está à vista fica no DOM
+ * com `hidden`. É o que faz o "Voltar" devolver a pessoa ao mesmo sítio, sem
+ * pedir nada outra vez nem mostrar esqueletos.
  */
 
 /**
@@ -115,6 +129,92 @@ function App(): ReactElement {
     [],
   );
 
+  const rota = useRota();
+  const [montadas, setMontadas] = useState(() => ({
+    inicial: rota.pagina === "inicial",
+    ementa: rota.pagina === "ementa",
+  }));
+  // O padrão do React para ajustar estado a uma mudança de entrada: durante o render.
+  if (!montadas[rota.pagina]) setMontadas({ ...montadas, [rota.pagina]: true });
+
+  /*
+   * O browser deixa de repor a posição sozinho: com as duas páginas no mesmo
+   * documento ele repunha a da outra. Repõe-se à mão (abaixo) e repõe-se o
+   * valor anterior ao desmontar.
+   */
+  useEffect(() => {
+    const anterior = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    return () => {
+      history.scrollRestoration = anterior;
+    };
+  }, []);
+
+  const paginaAnterior = useRef<Pagina | null>(null);
+  const montadaAntes = useRef({ inicial: false, ementa: false });
+
+  /*
+   * Título, posição e foco, por esta ordem e antes da pintura. A primeira
+   * pintura (e a segunda corrida do StrictMode) não mexe na posição nem no
+   * foco: o browser decide. Uma página que monta agora vai ao topo, nunca a uma
+   * posição guardada de uma página que ainda não existia. O `scrollTo` vem
+   * antes do foco, e o foco não desloca (`preventScroll`).
+   */
+  useLayoutEffect(() => {
+    document.title = TITULO_DA_PAGINA[rota.pagina];
+
+    const anterior = paginaAnterior.current;
+    paginaAnterior.current = rota.pagina;
+    const jaEstavaMontada = montadaAntes.current[rota.pagina];
+    montadaAntes.current[rota.pagina] = true;
+
+    if (anterior === null || anterior === rota.pagina) return;
+
+    window.scrollTo({
+      top: jaEstavaMontada ? (lerEstado(history.state)?.scrollY ?? 0) : 0,
+      behavior: "instant",
+    });
+    const alvo = document.getElementById(
+      rota.pagina === "ementa" ? ID_DO_TITULO_DA_EMENTA : ID_DE_VER_A_EMENTA,
+    );
+    alvo?.focus({ preventScroll: true });
+  }, [rota.pagina]);
+
+  /*
+   * Os chips da ementa criam entradas de fragmento. Com `scrollRestoration`
+   * manual o recuar entre elas já não repõe a posição, por isso repõe-se aqui:
+   * só quando a página não mudou (numa mudança de página este ouvinte corre
+   * antes do render e a página ainda é a anterior).
+   */
+  useEffect(() => {
+    function aoRecuar(): void {
+      if (rotaDe(location.pathname).pagina !== paginaAnterior.current) return;
+      if (location.hash === "") return;
+      document
+        .getElementById(decodeURIComponent(location.hash.slice(1)))
+        ?.scrollIntoView({ block: "start" });
+    }
+    window.addEventListener("popstate", aoRecuar);
+    return () => {
+      window.removeEventListener("popstate", aoRecuar);
+    };
+  }, []);
+
+  /*
+   * Quem veio da inicial por um toque recua com `history.back()` (a posição
+   * volta com a entrada). Quem entrou direto em `/ementa`, ou veio por um chip
+   * (entrada de fragmento sem estado nosso), não tem inicial para onde recuar:
+   * `navegar("/")`, com a posição que a inicial deixou.
+   */
+  const voltar = useCallback(() => {
+    if (lerEstado(history.state)?.de === "inicial") {
+      guardarPosicaoAqui();
+      history.back();
+    } else {
+      navegar("/", { estado: { scrollY: posicaoAoSair("inicial") ?? 0 } });
+    }
+  }, []);
+
   return (
     /*
      * O invólucro creme (R-02, secção 2 e 3.1). O `<body>` continua a pintar
@@ -128,53 +228,33 @@ function App(): ReactElement {
      * próprio âmbito (o Visualizador, o rodapé).
      */
     <div className="superficie-creme min-h-dvh">
-      <Cabecalho info={info} destinoDoSalto={ID_DA_LISTA_DA_EMENTA} />
       {/*
-       * `pt-cabecalho` e não uma margem: um elemento fixo sai do fluxo e não
-       * ocupa lugar nenhum, por isso sem esta folga o `<h2> Ementa` nasce por
-       * baixo do cabeçalho. **Nenhum teste de âncoras apanha isto**, porque
-       * todos eles deslizam a página antes de medir seja o que for — o sintoma
-       * é a primeira pintura, e é só lá que se vê (F3-03, secção 2 e 4.4).
-       *
-       * Entrega às tarefas seguintes: o `<main>` já desconta o cabeçalho.
-       * Nenhuma secção nova volta a descontá-lo, ou desconta-o duas vezes.
+       * O mesmo cabeçalho nas duas páginas. A ligação de salto vai para o
+       * `<main id="conteudo">` na inicial e, na ementa, para a lista: aí
+       * passa por cima do "Voltar" e dos chips, que são as paragens que ela
+       * existe para saltar (F3-03, 5.2).
        */}
-      <main className="pt-cabecalho">
-        {/*
-         * O cartão de cima (R-02, 3.3) é o primeiro filho do `<main>` e traz o
-         * `<h1>` (D4). Fica **entre** o cabeçalho e a ementa, e é para isso
-         * que a ligação "Saltar para o conteúdo" existe: quem navega com
-         * teclado passa-lhe por cima e aterra na lista. Não desconta o
-         * cabeçalho: isso é do `<main>`.
-         */}
-        <CartaoDeCima info={info} />
-        <Ementa />
-        {/*
-         * Os eventos entram **depois** da ementa (F3-04, 2.1). Entre o
-         * cabeçalho e a ementa só está o cartão de cima (R-02), que não tem
-         * nada focável. Postos antes, o salto passava por cima de três
-         * cartões de evento e a correção era uma segunda ligação de salto —
-         * mais uma paragem de `Tab` para toda a gente.
-         *
-         * A secção não volta a descontar o cabeçalho: isso é do `<main>`.
-         * E pode não existir de todo — sem eventos marcados não há título,
-         * não há espaço e não há secção (F3-04, 8).
-         */}
-        <Eventos />
-        {/*
-         * A galeria entra a seguir aos eventos (F3-05, 2.1) e herda a mesma
-         * folga: o `<main>` já desconta o cabeçalho, e nenhuma secção nova o
-         * volta a descontar. Ao contrário dos eventos, a galeria **nunca**
-         * desaparece — o seu próprio `<h2>` existe nos seis estados dela.
-         */}
-        <Galeria />
-        {/*
-         * «Visita-nos» fecha a página (F3-06a, 2.1). Pode não existir: sem
-         * horário nem contactos configurados não há título, nem espaço, nem
-         * secção. O `<main>` já desconta o cabeçalho; esta não o volta a fazer.
-         */}
-        <VisitaNos info={info} aoTentarOutraVez={tentarOutraVez} />
-      </main>
+      <Cabecalho
+        info={info}
+        destinoDoSalto={
+          rota.pagina === "ementa" ? ID_DA_LISTA_DA_EMENTA : ID_DO_CONTEUDO_DA_INICIAL
+        }
+      />
+      {/*
+       * Cada página é o seu `<main>`, que já desconta o cabeçalho
+       * (`pt-cabecalho`): um elemento fixo sai do fluxo, e sem esta folga o
+       * primeiro título nasce por baixo dele. **Nenhum teste de âncoras
+       * apanha isto**, porque todos deslizam a página antes de medir (F3-03,
+       * secção 2 e 4.4). Nenhuma secção volta a descontá-lo.
+       */}
+      {montadas.inicial && (
+        <PaginaInicial
+          escondida={rota.pagina !== "inicial"}
+          info={info}
+          aoTentarOutraVez={tentarOutraVez}
+        />
+      )}
+      {montadas.ementa && <PaginaDaEmenta escondida={rota.pagina !== "ementa"} aoVoltar={voltar} />}
       {/* Fora do `<main>`, dentro do invólucro: é o `contentinfo` da página (R-02, 3.9). */}
       <Rodape />
     </div>
