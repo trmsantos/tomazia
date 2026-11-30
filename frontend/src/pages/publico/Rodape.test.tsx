@@ -35,4 +35,15 @@ describe("o rodapé", () => {
     expect(screen.queryAllByRole("link")).toEqual([]);
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
+
+  it("leva `mt-8` por omissão, e `margem` substitui-o em vez de se somar", () => {
+    const { unmount } = render(<Rodape />);
+    expect(screen.getByRole("contentinfo")).toHaveClass("mt-8");
+    unmount();
+
+    render(<Rodape margem="mt-auto" />);
+    const rodape = screen.getByRole("contentinfo");
+    expect(rodape).toHaveClass("mt-auto");
+    expect(rodape).not.toHaveClass("mt-8");
+  });
 });

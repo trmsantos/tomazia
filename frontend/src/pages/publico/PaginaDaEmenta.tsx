@@ -31,7 +31,7 @@ export function PaginaDaEmenta({
   }
 
   return (
-    <main hidden={escondida} className="pt-cabecalho">
+    <main hidden={escondida} className="pt-cabecalho pb-8">
       <div className="mx-auto max-w-coluna px-4 pt-4">
         <a href="/" className={classesDeBotao("discreto")} onClick={aoClicar}>
           Voltar

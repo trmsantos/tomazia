@@ -28,7 +28,7 @@ export function PaginaInicial({
   aoTentarOutraVez: () => Promise<void>;
 }): ReactElement {
   return (
-    <main id={ID_DO_CONTEUDO_DA_INICIAL} hidden={escondida} className="pt-cabecalho">
+    <main id={ID_DO_CONTEUDO_DA_INICIAL} hidden={escondida} className="pt-cabecalho pb-8">
       <CartaoDeCima info={info} />
       <Eventos />
       <Galeria />

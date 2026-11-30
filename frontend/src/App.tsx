@@ -291,7 +291,7 @@ function App(): ReactElement {
      * topo. Por isso quem tem de continuar escuro ou painel escreve o seu
      * próprio âmbito (o Visualizador, o rodapé).
      */
-    <div className="superficie-creme min-h-dvh">
+    <div className="superficie-creme flex min-h-dvh flex-col">
       {/*
        * O mesmo cabeçalho nas duas páginas. A ligação de salto vai para o
        * `<main id="conteudo">` na inicial e, na ementa, para a lista: aí
@@ -319,8 +319,18 @@ function App(): ReactElement {
         />
       )}
       {montadas.ementa && <PaginaDaEmenta escondida={rota.pagina !== "ementa"} aoVoltar={voltar} />}
-      {/* Fora do `<main>`, dentro do invólucro: é o `contentinfo` da página (R-02, 3.9). */}
-      <Rodape />
+      {/*
+       * Fora do `<main>`, dentro do invólucro: é o `contentinfo` da página
+       * (R-02, 3.9). O `mt-auto` (o invólucro é uma coluna flex) empurra-o
+       * para o fundo da janela quando a página é curta: a `/ementa` com uma
+       * pesquisa de poucos resultados, vazia ou com erro. Sem ele o rodapé
+       * ficava a meio do ecrã, com creme por baixo. O `hidden` dos `<main>`
+       * continua a esconder: nem o `flex` nem o `mt-auto` mexem no `display`
+       * deles. Numa página comprida a margem automática é zero: a folga de
+       * 32 px entre o conteúdo e o rodapé é o `pb-8` de cada `<main>` (numa
+       * coluna flex as margens não colapsam, e o `mt-8` do rodapé perdia-se).
+       */}
+      <Rodape margem="mt-auto" />
     </div>
   );
 }
