@@ -37,6 +37,34 @@ async function semViolacoesGraves(pagina: Page, ecra: string): Promise<void> {
   ).toEqual([]);
 }
 
+/**
+ * Os quatro cantos computados da `<nav>` e o `--raio-barra` resolvido numa sonda
+ * (R-03, 3.1). Mede-se o CSS que chegou ao browser e não a string da classe: uma
+ * classe fora da escala do tema (`lg:rounded-none`, que o `borderRadius`
+ * substituído não gera) passava no teste de unidade e deixava os cantos redondos.
+ */
+async function cantosDaBarra(pagina: Page): Promise<{ cantos: string[]; raioDaBarra: string }> {
+  return pagina.evaluate(() => {
+    const nav = document.querySelector("nav");
+    if (nav === null) throw new Error("não há <nav> para medir");
+    const estilo = getComputedStyle(nav);
+    const sonda = document.createElement("div");
+    sonda.style.borderTopLeftRadius = "var(--raio-barra)";
+    document.body.appendChild(sonda);
+    const raioDaBarra = getComputedStyle(sonda).borderTopLeftRadius;
+    sonda.remove();
+    return {
+      cantos: [
+        estilo.borderTopLeftRadius,
+        estilo.borderTopRightRadius,
+        estilo.borderBottomRightRadius,
+        estilo.borderBottomLeftRadius,
+      ],
+      raioDaBarra,
+    };
+  });
+}
+
 async function entrarNaGestao(pagina: Page): Promise<void> {
   await pagina.goto("/gestao/entrar");
   await pagina.getByLabel(T.etiquetaUtilizador).fill("dono");
@@ -225,6 +253,11 @@ test.describe("a moldura, a 390 × 844", () => {
     // A cápsula do ativo distingue-se da barra pelo preenchimento.
     expect(medidas.fundoDoAtivo).not.toBe(medidas.fundoDaBarra);
 
+    // R-03, 3.1: a barra flutuante tem os quatro cantos do `--raio-barra`.
+    const { cantos, raioDaBarra } = await cantosDaBarra(page);
+    expect(raioDaBarra, "a sonda não resolveu o --raio-barra").not.toBe("0px");
+    expect(cantos).toEqual([raioDaBarra, raioDaBarra, raioDaBarra, raioDaBarra]);
+
     // R-03, Tarefa 9: o anel de foco do separador ativo saiu daqui. Comparava o
     // `outline-color` com o `--cor-foco` do próprio nó e passava com qualquer cor.
     // O contraste a sério (≥ 3:1 contra o fundo efetivo, em todas as paragens do
@@ -356,6 +389,19 @@ test.describe("a 1024 × 768", () => {
       "page",
     );
     await semViolacoesGraves(page, "coluna lateral");
+  });
+
+  // R-03, 3.1 (C1 da vaga final): a coluna lateral não tem cantos. Medido no CSS
+  // computado: o teste de unidade só via a classe, e `lg:rounded-none` não gerava CSS.
+  test("a coluna lateral tem os quatro cantos a 0 px", async ({ page }) => {
+    await fingirApiDeSessao(page, { sessaoAberta: true });
+    await page.goto("/gestao");
+    await expect(navegacao(page)).toBeVisible();
+
+    const { cantos, raioDaBarra } = await cantosDaBarra(page);
+    // Controlo: a mesma sonda lê o raio da barra a 1024, para "0px" não ser um "não li".
+    expect(raioDaBarra).not.toBe("0px");
+    expect(cantos).toEqual(["0px", "0px", "0px", "0px"]);
   });
 });
 

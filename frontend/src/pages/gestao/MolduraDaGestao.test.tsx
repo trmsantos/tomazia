@@ -300,7 +300,7 @@ describe("a barra flutuante (R-03, 3.1)", () => {
   it("a partir de 1024 a <nav> é a coluna lateral: sticky, sem cantos e sem largura máxima", () => {
     moldura("/gestao");
 
-    for (const classe of ["lg:sticky", "lg:h-screen", "lg:rounded-none", "lg:max-w-none"]) {
+    for (const classe of ["lg:sticky", "lg:h-screen", "lg:rounded-nenhum", "lg:max-w-none"]) {
       expect(barra().classList.contains(classe), `a <nav> devia ter «${classe}»`).toBe(true);
     }
   });

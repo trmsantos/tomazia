@@ -26,13 +26,19 @@ const TEXTOS = {
 
 /**
  * As classes da barra e do conteúdo da gestão vivem aqui e a `MolduraDaGestao`
- * importa-as (R-03, 3.2): a gestão pode importar do público, o contrário não, e
- * assim o esqueleto e a moldura nunca divergem em medidas. A barra flutuante
- * (<1024) e a coluna lateral (≥1024) estão em 3.1.
+ * importa-as (R-03, 3.2), e assim o esqueleto e a moldura nunca divergem em
+ * medidas. A barra flutuante (<1024) e a coluna lateral (≥1024) estão em 3.1.
+ *
+ * Isto não contradiz a `PreVisualizacao` dos eventos, que copia o cartão de
+ * `pages/publico/Eventos.tsx` em vez de o importar: este ficheiro não é uma
+ * página do público, é o carregador partilhado da gestão, que só vive no pacote
+ * principal porque o `main.tsx` precisa dele antes de a gestão chegar (Q-02).
+ * O que a gestão importa daqui é dela; o que a `PreVisualizacao` evita é ficar a
+ * depender do desenho de `pages/publico/`.
  */
 export const CLASSES_DA_BARRA_DA_GESTAO =
   "superficie-escura barra-flutuante-da-gestao fixed inset-x-3 z-20 mx-auto h-barra-gestao max-w-coluna rounded-barra p-2 " +
-  "lg:sticky lg:inset-x-auto lg:top-0 lg:z-auto lg:mx-0 lg:h-screen lg:max-w-none lg:rounded-none lg:p-4";
+  "lg:sticky lg:inset-x-auto lg:top-0 lg:z-auto lg:mx-0 lg:h-screen lg:max-w-none lg:rounded-nenhum lg:p-4";
 
 export const CLASSES_DO_CONTEUDO_DA_GESTAO =
   "folga-da-barra-da-gestao mx-auto w-full max-w-coluna px-4 lg:px-8 lg:pb-8";
