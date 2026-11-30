@@ -40,6 +40,9 @@ import type { EstadoDaSeccao } from "./pages/publico/VisitaNos";
  * pedir nada outra vez nem mostrar esqueletos.
  */
 
+/** Quanto espera o "Voltar" por um `popstate` antes de navegar à mão. */
+const TEMPO_DO_RECURSO_MS = 500;
+
 /**
  * O `/info` pede-se **aqui, uma vez, ao montar** (F3-03, secção 2).
  *
@@ -153,6 +156,8 @@ function App(): ReactElement {
   const paginaAnterior = useRef<Pagina | null>(null);
   // Um «Voltar» já pediu `history.back()` e o `popstate` ainda não chegou.
   const aVoltar = useRef(false);
+  // O recurso do "Voltar" se o `history.back()` não gerar `popstate`.
+  const recurso = useRef<number | null>(null);
   const montadaAntes = useRef({ inicial: false, ementa: false });
 
   /*
@@ -176,8 +181,11 @@ function App(): ReactElement {
      * Um modal aberto na página que fica escondida (o Visualizador, a Folha de
      * envio) não pode ficar aberto: o «recuar» do browser muda de página com
      * ele aberto, e ficava o diálogo e o `overflow: hidden` no `<body>`, sem
-     * a ementa deslizar. O `close()` dispara o evento e os componentes
-     * limpam o estado e o travão.
+     * a ementa deslizar. O `close()` dispara o evento `close` e os
+     * componentes limpam o estado e o travão: o Visualizador pelo `onClose`,
+     * que pede ao dono do estado para fechar; a Folha reabre-se a si própria
+     * (`showModal`) e fecha-se de seguida por `aoFechar`, num ciclo de
+     * reabrir e fechar que acaba com o diálogo fechado.
      */
     document.querySelectorAll<HTMLDialogElement>("main[hidden] dialog[open]").forEach((dialogo) => {
       dialogo.close();
@@ -202,6 +210,8 @@ function App(): ReactElement {
   useEffect(() => {
     function aoRecuar(): void {
       aVoltar.current = false;
+      if (recurso.current !== null) window.clearTimeout(recurso.current);
+      recurso.current = null;
       if (rotaDe(location.pathname).pagina !== paginaAnterior.current) return;
       if (location.hash === "") {
         // A entrada sem fragmento (depois de recuar por cima dos chips): a
@@ -215,6 +225,7 @@ function App(): ReactElement {
     window.addEventListener("popstate", aoRecuar);
     return () => {
       window.removeEventListener("popstate", aoRecuar);
+      if (recurso.current !== null) window.clearTimeout(recurso.current);
     };
   }, []);
 
@@ -231,6 +242,18 @@ function App(): ReactElement {
       aVoltar.current = true;
       guardarPosicaoAqui();
       history.back();
+      /*
+       * Se a entrada anterior não existir (o `de` sobreviveu a um reload e a
+       * inicial já não está no histórico), o `back()` não gera `popstate` e a
+       * guarda ficava presa. Passado um tempo sem `popstate`, solta-se e
+       * navega-se à mão.
+       */
+      recurso.current = window.setTimeout(() => {
+        recurso.current = null;
+        if (!aVoltar.current) return;
+        aVoltar.current = false;
+        navegar("/", { estado: { scrollY: posicaoAoSair("inicial") ?? 0 } });
+      }, TEMPO_DO_RECURSO_MS);
     } else {
       navegar("/", { estado: { scrollY: posicaoAoSair("inicial") ?? 0 } });
     }

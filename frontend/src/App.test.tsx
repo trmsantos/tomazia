@@ -22,7 +22,7 @@
  * não há `<h2> Ementa` na inicial; o teste «de 1 a 3 sem saltar» exige que
  * cada página comece no `h1`.
  */
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -31,7 +31,7 @@ import { INFO_SEM_REDE } from "./testes/cabecalho";
 import { EMENTA_DE_TESTE, ID_DA_SECCAO, NOME_DO_BAR, TEXTOS_DA_EMENTA } from "./testes/ementa";
 import { esquecerPosicoesParaTestes } from "./lib/rota";
 import { TEXTOS_DA_ROTA, irPara } from "./testes/rota";
-import { SEM_FOTOS, TEXTOS_DA_GALERIA } from "./testes/galeria";
+import { SEM_FOTOS, TEXTOS_DA_GALERIA, UMA_FOTO } from "./testes/galeria";
 import { instalarDeslocamento, instalarMatchMedia } from "./testes/jsdom-da-ementa";
 import { obterEmenta, obterEventos, obterGaleria, obterInfo } from "./lib/api/publico";
 
@@ -69,7 +69,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function desenhar(caminho = "/") {
+async function desenhar(caminho = "/", galeria: typeof SEM_FOTOS = SEM_FOTOS) {
   irPara(caminho);
   const deslocamento = instalarDeslocamento();
   const media = instalarMatchMedia();
@@ -83,11 +83,15 @@ async function desenhar(caminho = "/") {
    */
   vi.mocked(obterEventos).mockResolvedValue({ eventos: [] });
   // Sem fotos aprovadas: o estado de lançamento da galeria (F3-05, 4.3).
-  vi.mocked(obterGaleria).mockResolvedValue(SEM_FOTOS);
+  vi.mocked(obterGaleria).mockResolvedValue(galeria);
 
   const resultado = render(<App />);
   if (caminho === "/ementa") {
     await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
+  } else if (galeria !== SEM_FOTOS) {
+    await waitFor(() => {
+      expect(document.querySelector("#galeria ul button")).not.toBeNull();
+    });
   } else {
     // Espera a galeria assentar no estado vazio — sem isto, o teste da
     // hierarquia de títulos podia medir a árvore a meio da corrida.
@@ -272,6 +276,61 @@ describe("a página pública", () => {
       expect(document.body).not.toHaveClass("sem-deslizar");
     });
     expect(container.querySelector("main#conteudo")).toHaveAttribute("hidden");
+
+    limpar();
+  });
+
+  it("uma foto aberta fecha ao mudar de página, o travão sai e ao voltar a foto abre outra vez", async () => {
+    const { container, limpar } = await desenhar("/", UMA_FOTO);
+    const abrirFoto = (): void => {
+      fireEvent.click(document.querySelector("#galeria ul button") as HTMLElement);
+    };
+    abrirFoto();
+    expect(container.querySelectorAll("main#conteudo dialog[open]")).toHaveLength(1);
+    expect(document.body).toHaveClass("sem-deslizar");
+
+    history.pushState({ tomazia: 1 }, "", "/ementa");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+
+    await waitFor(() => {
+      expect(container.querySelectorAll("dialog[open]")).toHaveLength(0);
+    });
+    await waitFor(() => {
+      expect(document.body).not.toHaveClass("sem-deslizar");
+    });
+
+    history.pushState({ tomazia: 1 }, "", "/");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await waitFor(() => {
+      expect(container.querySelector("main#conteudo")).not.toHaveAttribute("hidden");
+    });
+    abrirFoto();
+    expect(container.querySelectorAll("main#conteudo dialog[open]")).toHaveLength(1);
+    expect(document.body).toHaveClass("sem-deslizar");
+
+    limpar();
+  });
+
+  it('se o `history.back()` não gera `popstate`, o "Voltar" segue para `/` ao fim de um tempo', async () => {
+    const { container, limpar } = await desenhar();
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    vi.spyOn(history, "back").mockImplementation(() => undefined);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const voltar = screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar });
+      fireEvent.click(voltar, { button: 0 });
+      expect(location.pathname).toBe("/ementa");
+
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(location.pathname).toBe("/");
+      expect(container.querySelector("main#conteudo")).not.toHaveAttribute("hidden");
+    } finally {
+      vi.useRealTimers();
+    }
 
     limpar();
   });
