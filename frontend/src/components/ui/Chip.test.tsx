@@ -20,7 +20,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { Chip } from "./Chip";
+import { Chip, classesDeChip } from "./Chip";
 
 describe("Chip de categoria", () => {
   it("é uma ligação com href, não um botão", () => {
@@ -114,5 +114,30 @@ describe("Chip de categoria", () => {
     render(<Chip href="#cafes">Cafés</Chip>);
 
     expect(screen.getByRole("link")).not.toHaveAttribute("style");
+  });
+
+  // R-03, D5: as classes do Chip (R-01.md 6.3) exportadas para o
+  // `ChipDaGestao`, que é uma ligação com `aria-disabled` e não pode ser o
+  // `Chip`. Exatamente estas, e o `Chip` continua a dar o mesmo resultado.
+  const BASE =
+    "inline-flex items-center justify-center whitespace-nowrap " +
+    "min-h-toque min-w-toque px-4 rounded-cheio border " +
+    "text-nota font-medio";
+
+  it("R-03, D5: classesDeChip devolve as classes do R-01.md 6.3, ativo e inativo", () => {
+    expect(classesDeChip(true)).toBe(`${BASE} border-acao bg-acao text-sobre-acao`);
+    expect(classesDeChip(false)).toBe(`${BASE} border-contorno bg-controlo text-texto`);
+  });
+
+  it("R-03, D5: o Chip escreve exatamente classesDeChip", () => {
+    const { rerender } = render(
+      <Chip href="#cafes" ativo>
+        Cafés
+      </Chip>,
+    );
+    expect(screen.getByRole("link").getAttribute("class")).toBe(classesDeChip(true));
+
+    rerender(<Chip href="#cafes">Cafés</Chip>);
+    expect(screen.getByRole("link").getAttribute("class")).toBe(classesDeChip(false));
   });
 });
