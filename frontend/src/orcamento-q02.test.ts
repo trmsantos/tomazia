@@ -73,6 +73,8 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { RAIZ_FRONTEND, lerTexto } from "./testes/percorrer-arvore";
 import { URL_PUBLICA_DE_TESTE } from "./testes/marca";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * Pasta própria, **fora do repositório**, e não `dist/`.
  *
@@ -133,7 +135,7 @@ const TEMPO_DO_BUILD = 240_000;
  *
  * **89 000 bytes (P-01, ADR 0025).** A página inicial e a da ementa passam a
  * ser duas páginas: entram `lib/rota.ts` (a rota, o `navegar` e o estado do
- * histórico), as duas páginas, o «Ver a ementa» e o «Voltar». Medido com a
+ * histórico), as duas páginas, o «Ver o menu» e o «Voltar». Medido com a
  * mesma conta deste ficheiro: cerca de 86 500 bytes no fim do R-02, **88 080
  * bytes** no fim da P-01 (mais 1 580), o que ultrapassa o tecto de 88 000.
  * Decisão do Tomás de 2026-11-30: o tecto sobe quando um PR o ultrapassa. 89 000
@@ -149,7 +151,7 @@ const TECTO_DO_PACOTE_PUBLICO = 89_000;
  * número pequeno e um teste verde — "não consegui medir o que interessa" a
  * passar por "cabe no orçamento".
  */
-const MARCA_DA_EMENTA = "Não consegui carregar a ementa.";
+const MARCA_DA_EMENTA = "Não consegui carregar o menu.";
 
 /**
  * Só o build de produção do React traz as mensagens de erro encurtadas; o

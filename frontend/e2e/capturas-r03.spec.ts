@@ -8,6 +8,8 @@ import { TEXTOS_DA_EMENTA_GESTAO as TM } from "../src/testes/gestao";
 import { guardar } from "./apoio/capturas";
 import { ECRAS, FOLHAS, ecraChamado, esperarAnimacoes } from "./apoio/gestao-ecras";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * R-03, Tarefa 11 — as capturas da gestão no estilo B (390 × 844 e 1024 × 768).
  *
@@ -84,7 +86,7 @@ test.describe("390 × 844", () => {
   });
 
   test("Ementa, a ordenar e a Folha do produto", async ({ page }) => {
-    await ecra(page, "Ementa");
+    await ecra(page, "Menu");
     await tirar(page, "390-ementa");
     await page.getByRole("button", { name: TM.ordenar }).tap();
     await expect(page.getByText("A ordenar ")).toBeVisible();
@@ -156,7 +158,7 @@ test.describe("1024 × 768", () => {
 
   for (const [nome, ecraDoCatalogo] of [
     ["inicio", "Início com fotos"],
-    ["ementa", "Ementa"],
+    ["ementa", "Menu"],
     ["galeria", "Galeria com fila"],
     ["eventos", "Eventos"],
   ] as const) {

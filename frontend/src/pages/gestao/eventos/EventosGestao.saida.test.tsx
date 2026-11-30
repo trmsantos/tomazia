@@ -34,6 +34,8 @@ import { definirGuardaDeSaida, navegar, navegarComGuarda } from "../navegacao";
 import { EventosGestao } from "./EventosGestao";
 import { TEXTOS } from "./textos";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 vi.mock("../../../lib/api/gestao-eventos", () => ({
   obterEventosGestao: vi.fn(),
   criarEvento: vi.fn(),
@@ -75,7 +77,7 @@ function cancelarEvento(alvo: HTMLElement): void {
   fireEvent(alvo, new Event("cancel", { cancelable: true }));
 }
 async function tocarNaEmenta(): Promise<void> {
-  await tocar(screen.getByRole("link", { name: "Ementa" }));
+  await tocar(screen.getByRole("link", { name: "Menu" }));
 }
 
 describe("fechar a folha com alterações pergunta", () => {

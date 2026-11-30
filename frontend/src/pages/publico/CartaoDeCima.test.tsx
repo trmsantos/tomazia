@@ -26,6 +26,8 @@ import { NOME_DO_BAR as NOME } from "../../testes/marca";
 import { TEXTOS_DA_ROTA, irPara } from "../../testes/rota";
 import { LINHAS_DO_MOMENTO, horarioPadrao, infoCom, infoVazia } from "../../testes/visita-nos";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 const FRASE = "Estarreja · café e bar";
 
 /** Quinta 18:00 e quinta 03:00 em Lisboa (julho: UTC+1). */
@@ -124,7 +126,7 @@ describe("o cartão de cima", () => {
 });
 
 // P-01 (ADR 0025): a ementa tem página própria; o cartão de cima leva lá com um toque.
-describe('o "Ver a ementa"', () => {
+describe('o "Ver o menu"', () => {
   const ESTADOS: [string, EstadoDoInfo][] = [
     ["a-carregar", { estado: "a-carregar" }],
     ["falhou", { estado: "falhou" }],
@@ -136,7 +138,7 @@ describe('o "Ver a ementa"', () => {
     const { container } = desenhar(info);
 
     const ligacao = screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta });
-    expect(ligacao).toHaveAttribute("href", "/ementa");
+    expect(ligacao).toHaveAttribute("href", "/menu");
     expect(ligacao.id).toBe("ver-a-ementa");
     expect(ligacao).toHaveAttribute("data-variante", "dourado");
     for (const classe of [...classesDeBotao("dourado").split(/\s+/), "mt-4", "w-full"]) {
@@ -156,9 +158,9 @@ describe('o "Ver a ementa"', () => {
     expect(screen.getAllByRole("link")).toHaveLength(1);
   });
 
-  it("um clique simples leva a /ementa", () => {
+  it("um clique simples leva a /menu", () => {
     desenhar({ estado: "a-carregar" });
     fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
-    expect(location.pathname).toBe("/ementa");
+    expect(location.pathname).toBe("/menu");
   });
 });

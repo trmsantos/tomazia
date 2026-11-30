@@ -11,6 +11,8 @@ import { fingirApiDeEmenta, pedidosDe, type ServidorDeEmenta } from "./apoio/ges
 import { fingirApiDeSessao } from "./apoio/gestao";
 import { medirDourados, medirNaFolha, provaDoMedidor } from "./apoio/dourados";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F4-02 — a ementa na gestão no browser, a 390 × 844 com toque (e a 1024 × 768
  * para o rato). API fingida em memória (`apoio/gestao-ementa.ts`).
@@ -58,7 +60,7 @@ async function abrir(
   const sessao = await fingirApiDeSessao(page, { sessaoAberta: true });
   const servidor = await fingirApiDeEmenta(page, { sessao, ...opcoes });
   await page.goto(caminho);
-  await expect(page.getByRole("heading", { level: 1, name: "Ementa" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
   if (opcoes.esperarLista !== false) {
     await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
   }
@@ -485,7 +487,7 @@ test.describe("pesquisa e estados", () => {
     await expect(page.getByText(T.vazioTitulo)).toHaveCount(0);
   });
 
-  test("lista vazia: «Ainda não há ementa.», sem botões", async ({ page }) => {
+  test("lista vazia: «Ainda não há menu.», sem botões", async ({ page }) => {
     await abrir(page, "/gestao/ementa", { categorias: [], esperarLista: false });
     await expect(page.getByText(T.vazioTitulo)).toBeVisible();
     await expect(page.getByText(T.erroDeCarregarTitulo)).toHaveCount(0);

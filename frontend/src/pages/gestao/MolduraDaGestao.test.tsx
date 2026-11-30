@@ -26,6 +26,8 @@ import { limparGuardaDeSaida } from "../../testes/guarda";
 import { MolduraDaGestao } from "./MolduraDaGestao";
 import { definirGuardaDeSaida } from "./navegacao";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 function moldura(caminho: string) {
   abrirEm(caminho);
   return render(
@@ -180,7 +182,7 @@ describe("tocar numa ligação", () => {
     moldura("/gestao/ementa");
     substituir.mockClear();
 
-    const seguiuOPadrao = fireEvent.click(screen.getByRole("link", { name: "Ementa" }));
+    const seguiuOPadrao = fireEvent.click(screen.getByRole("link", { name: "Menu" }));
 
     expect(seguiuOPadrao).toBe(false);
     expect(empurrar).not.toHaveBeenCalled();
@@ -199,7 +201,7 @@ describe("a subrota /gestao/mais/definicoes", () => {
     expect(screen.getByRole("link", { name: "Mais" }).getAttribute("aria-current")).toMatch(
       /^(page|true)$/,
     );
-    for (const rotulo of ["Início", "Ementa", "Eventos", "Galeria"]) {
+    for (const rotulo of ["Início", "Menu", "Eventos", "Galeria"]) {
       expect(screen.getByRole("link", { name: rotulo })).not.toHaveAttribute("aria-current");
     }
   });
@@ -230,7 +232,7 @@ describe("a guarda de saída na barra (D3)", () => {
     moldura("/gestao/mais/definicoes");
     definirGuardaDeSaida(guarda);
 
-    const seguiuOPadrao = fireEvent.click(screen.getByRole("link", { name: "Ementa" }));
+    const seguiuOPadrao = fireEvent.click(screen.getByRole("link", { name: "Menu" }));
 
     expect(seguiuOPadrao, "o clique não deixa o browser recarregar").toBe(false);
     expect(guarda).toHaveBeenCalledTimes(1);
@@ -244,7 +246,7 @@ describe("a guarda de saída na barra (D3)", () => {
       seguir = s;
       return true;
     });
-    fireEvent.click(screen.getByRole("link", { name: "Ementa" }));
+    fireEvent.click(screen.getByRole("link", { name: "Menu" }));
     definirGuardaDeSaida(null);
     seguir();
     expect(window.location.pathname).toBe("/gestao/ementa");
@@ -262,7 +264,7 @@ describe("a guarda de saída na barra (D3)", () => {
   it("com a guarda a devolver false, navega", () => {
     moldura("/gestao/mais/definicoes");
     definirGuardaDeSaida(() => false);
-    fireEvent.click(screen.getByRole("link", { name: "Ementa" }));
+    fireEvent.click(screen.getByRole("link", { name: "Menu" }));
     expect(window.location.pathname).toBe("/gestao/ementa");
   });
 });
@@ -308,7 +310,7 @@ describe("a barra flutuante (R-03, 3.1)", () => {
   it("o ativo é a cápsula bg-texto text-fundo, com aria-current; os outros são text-texto-suave", () => {
     moldura("/gestao/ementa");
 
-    const ativa = screen.getByRole("link", { name: "Ementa" });
+    const ativa = screen.getByRole("link", { name: "Menu" });
     expect(ativa).toHaveAttribute("aria-current", "page");
     for (const classe of ["bg-texto", "text-fundo", "font-forte", "rounded-botao"]) {
       expect(ativa.classList.contains(classe), `a ativa devia ter «${classe}»`).toBe(true);

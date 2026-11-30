@@ -11,6 +11,8 @@ import { campoDePesquisa, cartoes, fingirEmentaFixa, lupa } from "./apoio/ementa
 import { fingirEventosFixos, fingirOCartaz } from "./apoio/eventos";
 import { fingirAGaleria, fingirOMedia } from "./apoio/galeria";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * P-01, Task 14 — as capturas da inicial e da ementa à parte.
  *
@@ -26,7 +28,7 @@ test.use({ locale: "pt-PT", channel: "chromium", launchOptions: { args: ["--lang
 
 async function abrir(
   pagina: Page,
-  caminho: "/" | "/ementa",
+  caminho: "/" | "/menu",
   relogio: Date = TERCA_23H00,
   horario?: ReturnType<typeof semanaDeTeste>,
 ): Promise<void> {
@@ -47,7 +49,7 @@ async function abrir(
     await expect(pagina.locator("#ver-a-ementa")).toBeVisible();
     await expect(pagina.locator(".min-h-capsula > p")).toHaveCount(1);
   } else {
-    await expect(pagina.getByRole("heading", { name: "Ementa", level: 1 })).toBeVisible();
+    await expect(pagina.getByRole("heading", { name: "Menu", level: 1 })).toBeVisible();
     await expect(cartoes(pagina).first()).toBeVisible();
   }
   await pagina.waitForLoadState("networkidle");
@@ -76,7 +78,7 @@ test.describe("390 × 844", () => {
   });
 
   test("ementa: topo, «Voltar» com foco e pesquisa", async ({ page }) => {
-    await abrir(page, "/ementa");
+    await abrir(page, "/menu");
     await guardar("P-01-390-ementa-topo", (c) => page.screenshot({ path: c }));
     await capturarComAnel(
       page,
@@ -91,7 +93,7 @@ test.describe("390 × 844", () => {
   });
 
   test("ementa: pesquisa sem resultados, com o rodapé no fundo", async ({ page }) => {
-    await abrir(page, "/ementa");
+    await abrir(page, "/menu");
     await lupa(page).click();
     await campoDePesquisa(page).fill("xkcd");
     await expect(cartoes(page)).toHaveCount(0);
@@ -110,7 +112,7 @@ test.describe("1024 × 768", () => {
   });
 
   test("ementa", async ({ page }) => {
-    await abrir(page, "/ementa");
+    await abrir(page, "/menu");
     await guardar("P-01-1024-ementa-topo", (c) => page.screenshot({ path: c }));
   });
 });

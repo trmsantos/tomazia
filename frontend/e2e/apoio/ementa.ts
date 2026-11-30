@@ -14,6 +14,8 @@ import { SEM_EVENTOS } from "../../src/testes/eventos";
 import { SEM_FOTOS } from "../../src/testes/galeria";
 import { ROTA_DA_GALERIA } from "./galeria";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * Conduzir a página da ementa a partir de um Playwright.
  *
@@ -130,9 +132,9 @@ export function fingirEmentaFixa(pagina: Page, corpo: Ementa = EMENTA_DE_TESTE) 
  */
 export async function abrirAEmenta(
   pagina: Page,
-  // P-01 (ADR 0025): a ementa vive em `/ementa`; a inicial só se abre por aqui
+  // P-01 (ADR 0025): a ementa vive em `/menu`; a inicial só se abre por aqui
   // quando o teste é sobre o cartão de cima, os eventos ou a galeria.
-  caminho: "/" | "/ementa" = "/ementa",
+  caminho: "/" | "/menu" = "/menu",
 ): Promise<void> {
   /*
    * **`GET /api/eventos` responde «não há», e responde-o sempre.**
@@ -189,10 +191,10 @@ export async function abrirAEmenta(
     `Não consegui abrir «${caminho}». Sem a página, estes testes não verificam nada.`,
   ).toBe(200);
 
-  // P-01 (ADR 0025): em `/ementa` o título é o `<h1> Ementa`; em `/` o `<h1>`
+  // P-01 (ADR 0025): em `/menu` o título é o `<h1> Ementa`; em `/` o `<h1>`
   // é o nome do bar.
   await expect(
-    caminho === "/ementa"
+    caminho === "/menu"
       ? pagina.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 1 })
       : pagina.getByRole("heading", { name: "Bar da Tomazia", level: 1 }),
   ).toBeVisible();

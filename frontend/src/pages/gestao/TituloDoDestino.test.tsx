@@ -12,11 +12,13 @@ import { describe, expect, it } from "vitest";
 
 import { TituloDoDestino } from "./TituloDoDestino";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 describe("TituloDoDestino", () => {
   it("é um heading de nível 1 com o texto que recebe", () => {
     render(<TituloDoDestino>Ementa</TituloDoDestino>);
 
-    const titulo = screen.getByRole("heading", { level: 1, name: "Ementa" });
+    const titulo = screen.getByRole("heading", { level: 1, name: "Menu" });
     expect(titulo.tagName).toBe("H1");
   });
 

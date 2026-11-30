@@ -14,6 +14,8 @@ import {
 } from "../../src/testes/cabecalho";
 import { TEXTOS_DA_EMENTA, abrirAEmenta, fingirEmentaFixa } from "./ementa";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * Conduzir o cabeçalho e a Folha do WiFi a partir de um Playwright.
  *
@@ -97,9 +99,9 @@ export function fingirInfoFixo(pagina: Page, corpo: Info = INFO_COM_WIFI) {
 export async function abrirAPaginaPublica(
   pagina: Page,
   info: Info = INFO_COM_WIFI,
-  // P-01 (ADR 0025): por omissão `/ementa`, onde estava a ementa; os testes do
+  // P-01 (ADR 0025): por omissão `/menu`, onde estava a ementa; os testes do
   // cartão de cima passam `"/"`.
-  caminho: "/" | "/ementa" = "/ementa",
+  caminho: "/" | "/menu" = "/menu",
 ): Promise<void> {
   await fingirEmentaFixa(pagina);
   await fingirInfoFixo(pagina, info);
@@ -205,7 +207,7 @@ export function medirToken(pagina: Page, nome: string): Promise<{ bruto: string;
 
 /**
  * P-01 (ADR 0025): o cartão de cima da inicial, o único `.superficie-destaque`
- * que contém o «Ver a ementa» (os cartões dos eventos usam a mesma classe).
+ * que contém o «Ver o menu» (os cartões dos eventos usam a mesma classe).
  */
 export function cartaoDeCimaDaInicial(pagina: Page): Locator {
   return pagina.locator(".superficie-destaque", { has: pagina.locator("#ver-a-ementa") });

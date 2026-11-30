@@ -35,6 +35,8 @@ import { TEXTOS as TD } from "./definicoes/textos";
 import { TEXTOS as TF } from "./galeria/textos";
 import AppGestao from "./AppGestao";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 vi.mock("../../lib/api/auth", () => ({ entrar: vi.fn(), quemSouEu: vi.fn(), sair: vi.fn() }));
 vi.mock("../../lib/api/gestao-ementa", () => ({
   obterEmentaGestao: vi.fn(),
@@ -134,9 +136,9 @@ describe("o Início (F4-05b: já não é o vazio da F4-01)", () => {
     await screen.findByRole("region", { name: TI.fotosTitulo });
     expect(resumoFalso).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(within(navegacao()).getByRole("link", { name: "Ementa" }));
+    fireEvent.click(within(navegacao()).getByRole("link", { name: "Menu" }));
     await waitFor(() => {
-      expect(h1()).toHaveTextContent("Ementa");
+      expect(h1()).toHaveTextContent("Menu");
     });
     fireEvent.click(within(navegacao()).getByRole("link", { name: "Início" }));
     await screen.findByRole("region", { name: TI.fotosTitulo });
@@ -233,7 +235,7 @@ describe("a rota /gestao/mais/clientes (3)", () => {
     expect(
       within(navegacao()).getByRole("link", { name: "Mais" }).getAttribute("aria-current"),
     ).toMatch(/^(page|true)$/);
-    for (const outro of ["Início", "Ementa", "Eventos", "Galeria"]) {
+    for (const outro of ["Início", "Menu", "Eventos", "Galeria"]) {
       expect(within(navegacao()).getByRole("link", { name: outro })).not.toHaveAttribute(
         "aria-current",
       );

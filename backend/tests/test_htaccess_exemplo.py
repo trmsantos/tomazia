@@ -126,7 +126,10 @@ _CONDICAO_DE_URI = re.compile(r"RewriteCond\s+%\{REQUEST_URI\}\s+!(\S+)")
 
 
 @pytest.mark.parametrize(
-    "caminho", ["/ementa", "/ementa/", "/novidades/cancelar", "/privacidade"]
+    "caminho",
+    # P-01, Menu (Tomás 2026-11-30): o menu vive em `/menu`; o `/ementa` antigo
+    # continua a precisar do index.html, que é quem o troca por `/menu`.
+    ["/menu", "/menu/", "/ementa", "/ementa/", "/novidades/cancelar", "/privacidade"],
 )
 def test_fallback_do_spa_serve_as_paginas_publicas(caminho: str) -> None:
     """P-01 (ADR 0025): nenhum RewriteCond de REQUEST_URI do fallback exclui as páginas da app."""

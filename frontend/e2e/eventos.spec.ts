@@ -44,6 +44,8 @@ import {
   tituloDosEventos,
 } from "./apoio/eventos";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F3-04, 12.3 — o que só o browser prova.
  *
@@ -362,7 +364,7 @@ test.describe("onde a secção vive (2.1)", () => {
 
   test("a chegada dos eventos não mexe no cartão de cima (13)", async ({ page }) => {
     // P-01 (ADR 0025): o que está por cima dos eventos na inicial é o cartão de
-    // cima, com o «Ver a ementa»; a ementa só existe em `/ementa`.
+    // cima, com o «Ver o menu»; a ementa só existe em `/menu`.
     //
     // Os eventos chegam **depois** do cartão, e a secção nasce abaixo dele.
     // Se nascesse acima, ou se empurrasse seja o que for, a página saltava
@@ -376,7 +378,7 @@ test.describe("onde a secção vive (2.1)", () => {
     await page.goto("/");
 
     const botao = page.locator("#ver-a-ementa");
-    await expect(botao, "guarda: não encontrei o «Ver a ementa»").toBeVisible();
+    await expect(botao, "guarda: não encontrei o «Ver o menu»").toBeVisible();
     await page.mouse.wheel(0, 100);
     await page.waitForTimeout(300);
 
@@ -394,12 +396,12 @@ test.describe("onde a secção vive (2.1)", () => {
 
     expect(
       antes,
-      "guarda: não consegui medir o «Ver a ementa» antes de os eventos chegarem",
+      "guarda: não consegui medir o «Ver o menu» antes de os eventos chegarem",
     ).not.toBeNull();
     expect(depois).not.toBeNull();
     if (antes === null || depois === null) return;
 
-    expect(Math.abs(depois.y - antes.y), "o «Ver a ementa» mexeu-se").toBeLessThanOrEqual(PIXEL);
+    expect(Math.abs(depois.y - antes.y), "o «Ver o menu» mexeu-se").toBeLessThanOrEqual(PIXEL);
     expect(posicaoDepois).toBe(posicaoAntes);
   });
 });
@@ -756,7 +758,7 @@ test.describe("calma (13)", () => {
     // o fim da ementa e a barra, `sticky` dentro da secção dela, já não estava
     // no ecrã. A ementa e os eventos já nunca estão na mesma página; o facto
     // que o substitui é mais forte: na inicial **não há** barra de chips
-    // (a ementa só existe em `/ementa`). Guarda (regra 10): os eventos
+    // (a ementa só existe em `/menu`). Guarda (regra 10): os eventos
     // desenharam-se, por isso «zero chips» é «a ementa não está aqui» e não
     // «a página não carregou».
     await abrirComFixtura(page, QUATRO_EVENTOS);

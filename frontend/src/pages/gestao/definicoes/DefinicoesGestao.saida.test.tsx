@@ -33,6 +33,8 @@ import { definirGuardaDeSaida, navegar, navegarComGuarda } from "../navegacao";
 import { DefinicoesGestao } from "./DefinicoesGestao";
 import { TEXTOS, nomeDoDia } from "./textos";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 vi.mock("../../../lib/api/gestao-definicoes", () => ({
   obterDefinicoes: vi.fn(),
   guardarDefinicoes: vi.fn(),
@@ -63,7 +65,7 @@ function folha(): HTMLElement | null {
 }
 
 function ligacaoEmenta(): HTMLElement {
-  return screen.getByRole("link", { name: "Ementa" });
+  return screen.getByRole("link", { name: "Menu" });
 }
 
 async function tocarNaEmenta(): Promise<void> {

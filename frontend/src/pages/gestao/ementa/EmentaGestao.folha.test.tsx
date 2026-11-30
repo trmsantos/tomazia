@@ -47,6 +47,8 @@ import {
   tocar,
 } from "../../../testes/ementa-gestao";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 vi.mock("../../../lib/api/gestao-ementa", () => ({
   obterEmentaGestao: vi.fn(),
   criarProduto: vi.fn(),
@@ -627,7 +629,7 @@ describe("«Editar produto»: erros", () => {
     expect(obterFalso).toHaveBeenCalledTimes(2);
   });
 
-  it("404: a folha fecha, aviso de erro «Este produto já não existe. Atualizei a ementa.» e recarrega", async () => {
+  it("404: a folha fecha, aviso de erro «Este produto já não existe. Atualizei o menu.» e recarrega", async () => {
     alterarFalso.mockRejectedValue(erro404("produto_inexistente"));
     await tentar();
 

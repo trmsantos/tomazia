@@ -8,7 +8,7 @@
  * a API fingida; a sessão por contexto).
  *
  * **Regra 10, o que mais importa aqui:** falha de rede, timeout e 5xx **nunca**
- * se desenham como «Ainda não há ementa.». O vazio só vem de um `200` com
+ * se desenham como «Ainda não há menu.». O vazio só vem de um `200` com
  * `categorias: []`. E um `TypeError` do nosso código dá o ecrã de erro, não o
  * esqueleto para sempre.
  *
@@ -42,6 +42,8 @@ import {
 import { ContextoDaSessao } from "../SessaoDaGestao";
 import { EmentaGestao } from "./EmentaGestao";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 vi.mock("../../../lib/api/gestao-ementa", () => ({
   obterEmentaGestao: vi.fn(),
   criarProduto: vi.fn(),
@@ -74,7 +76,7 @@ describe("carregar a ementa", () => {
 
     expect(obterFalso).toHaveBeenCalledTimes(1);
     expect(obterFalso).toHaveBeenCalledWith(comSinal);
-    expect(h1()).toHaveTextContent("Ementa");
+    expect(h1()).toHaveTextContent("Menu");
     expect(h1()).toHaveAttribute("tabindex", "-1");
   });
 
@@ -143,7 +145,7 @@ describe("carregar a ementa", () => {
     expect(secao("Cafetaria")).toBeInTheDocument();
   });
 
-  it("o produto indisponível aparece na lista e diz «Não aparece na ementa.»", async () => {
+  it("o produto indisponível aparece na lista e diz «Não aparece no menu.»", async () => {
     await abrirEmenta();
     const linha = screen.getByRole("button", { name: "Cappuccino" }).closest("li");
     expect(linha).not.toBeNull();
@@ -163,7 +165,7 @@ describe("a carregar (8.1)", () => {
     obterFalso.mockReturnValue(new Promise(() => undefined));
     await abrirEmenta();
 
-    expect(h1()).toHaveTextContent("Ementa");
+    expect(h1()).toHaveTextContent("Menu");
     expect(pesquisa()).toBeInTheDocument();
     expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.queryByText(T.vazioTitulo)).toBeNull();
@@ -180,7 +182,7 @@ describe("a carregar (8.1)", () => {
 });
 
 describe("ementa vazia (8.2): só um 200 com a lista vazia", () => {
-  it("«Ainda não há ementa.» e a linha, sem nenhum botão, sem chips e sem «Adicionar produto»", async () => {
+  it("«Ainda não há menu.» e a linha, sem nenhum botão, sem chips e sem «Adicionar produto»", async () => {
     obterFalso.mockResolvedValue({ categorias: [] });
     await abrirEmenta();
 
@@ -318,7 +320,7 @@ describe("as linhas da categoria (3.2) — a regra de publico.py, uma a uma, sem
     expect(screen.queryByText(T.categoriaTodaIndisponivel)).toBeNull();
   });
 
-  it("escondida: SÓ «Esta categoria não aparece na ementa.»", async () => {
+  it("escondida: SÓ «Esta categoria não aparece no menu.»", async () => {
     await abrirEmenta("/gestao/ementa?categoria=sobremesas");
 
     expect(screen.getByText(T.categoriaEscondida)).toBeInTheDocument();

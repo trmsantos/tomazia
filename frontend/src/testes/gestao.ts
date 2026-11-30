@@ -13,6 +13,8 @@
 import { ErroDaApi } from "../lib/api/cliente";
 import type { components } from "../lib/api/gerado/esquema";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 export const TEXTOS_DA_GESTAO = {
   // R-03, Tarefa 12, ronda 1: já não está no Entrar; fica para os testes provarem que não volta.
   nomeDoBar: "Bar da Tomazia",
@@ -57,7 +59,7 @@ export const FRASE_429 = "A conta está bloqueada por causa de várias tentativa
 /** Os cinco destinos, por ordem, com a rota (secção 5.1). */
 export const DESTINOS_ESPERADOS = [
   { rotulo: "Início", caminho: "/gestao" },
-  { rotulo: "Ementa", caminho: "/gestao/ementa" },
+  { rotulo: "Menu", caminho: "/gestao/ementa" },
   { rotulo: "Eventos", caminho: "/gestao/eventos" },
   { rotulo: "Galeria", caminho: "/gestao/galeria" },
   { rotulo: "Mais", caminho: "/gestao/mais" },
@@ -212,18 +214,18 @@ export function ementaDeGestaoDeTeste(): RespostaEmentaGestao {
  * comparam com `rx()`, que aceita o espaço inquebrável de `formatarPreco`.
  */
 export const TEXTOS_DA_EMENTA_GESTAO = {
-  titulo: "Ementa",
+  titulo: "Menu",
   pesquisa: "Pesquisar produto",
   navegacaoDeCategorias: "Categorias",
   semResultados: "Não encontrei nada com esse nome.",
   limparPesquisa: "Limpar pesquisa",
-  categoriaEscondida: "Esta categoria não aparece na ementa.",
+  categoriaEscondida: "Esta categoria não aparece no menu.",
   categoriaSemProdutos:
-    "Ainda não há produtos nesta categoria. Enquanto estiver vazia, não aparece na ementa.",
+    "Ainda não há produtos nesta categoria. Enquanto estiver vazia, não aparece no menu.",
   categoriaTodaIndisponivel:
-    "Todos os produtos desta categoria estão indisponíveis. Enquanto for assim, não aparece na ementa.",
+    "Todos os produtos desta categoria estão indisponíveis. Enquanto for assim, não aparece no menu.",
   adicionarProduto: "Adicionar produto",
-  produtoIndisponivel: "Não aparece na ementa.",
+  produtoIndisponivel: "Não aparece no menu.",
   etiquetaDoPreco: "Preço, em euros",
   guardar: "Guardar",
   aGuardar: "A guardar…",
@@ -233,7 +235,7 @@ export const TEXTOS_DA_EMENTA_GESTAO = {
   erroPrecoDecimais: "Usa no máximo dois algarismos depois da vírgula, como 6,50.",
   erroPrecoAlto: "O preço é demasiado alto.",
   erroPreco422: "O preço não é válido.",
-  avisoOferta: "Este produto fica como oferta na ementa.",
+  avisoOferta: "Este produto fica como oferta no menu.",
   desfazer: "Desfazer",
   ordenar: "Ordenar",
   guardarOrdem: "Guardar ordem",
@@ -250,13 +252,13 @@ export const TEXTOS_DA_EMENTA_GESTAO = {
   erro409:
     "A ordem não ficou guardada porque a lista mudou entretanto. Atualizei-a: confirma a ordem e tenta outra vez.",
   erroDesfazerOrdem409:
-    "Não consegui repor a ordem anterior: a ementa mudou entretanto. Já mostro a lista atual.",
-  erro404Produto: "Este produto já não existe. Atualizei a ementa.",
-  erro404Categoria: "Esta categoria já não existe. Atualizei a ementa.",
+    "Não consegui repor a ordem anterior: o menu mudou entretanto. Já mostro a lista atual.",
+  erro404Produto: "Este produto já não existe. Atualizei o menu.",
+  erro404Categoria: "Esta categoria já não existe. Atualizei o menu.",
   erro422SemCampo: "Não consegui guardar. Confirma os campos e tenta outra vez.",
-  vazioTitulo: "Ainda não há ementa.",
+  vazioTitulo: "Ainda não há menu.",
   vazioLinha: "Ainda não há categorias para mostrar.",
-  erroDeCarregarTitulo: "Não consegui carregar a ementa.",
+  erroDeCarregarTitulo: "Não consegui carregar o menu.",
   erroDeCarregarSemResposta: "Verifica a ligação e tenta outra vez.",
   erroDeCarregarServidor: "O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
   tentarOutraVez: "Tentar outra vez",

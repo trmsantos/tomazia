@@ -54,6 +54,8 @@ import { irPara } from "../../testes/rota";
 import type { DeslocamentoFalso, MediaFalsa } from "../../testes/jsdom-da-ementa";
 import { Ementa } from "./Ementa";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 vi.mock("../../lib/api/publico", () => ({ obterEmenta: vi.fn() }));
 
 /**
@@ -458,7 +460,7 @@ describe("erro: duas frases diferentes, porque são duas coisas diferentes", () 
   });
 
   it("a mensagem crua do servidor nunca aparece", async () => {
-    const { container } = await desenharComErro(500, "FastAPI: ValidationError em /ementa");
+    const { container } = await desenharComErro(500, "FastAPI: ValidationError em /menu");
 
     expect(
       container.textContent,
@@ -1226,7 +1228,7 @@ describe("salto ao fragmento quando a ementa chega", () => {
   });
 
   it("#ementa-cafes: uma vez, `block: start`, na secção das categorias", async () => {
-    irPara("/ementa#ementa-cafes");
+    irPara("/menu#ementa-cafes");
     await desenharComEmenta();
 
     expect(salto).toHaveBeenCalledTimes(1);
@@ -1237,7 +1239,7 @@ describe("salto ao fragmento quando a ementa chega", () => {
   });
 
   it.each(["#ementa-nao-existe", "#eventos", ""])("%j: não salta", async (hash) => {
-    irPara("/ementa" + hash);
+    irPara("/menu" + hash);
     await desenharComEmenta();
 
     expect(salto).not.toHaveBeenCalled();

@@ -14,6 +14,8 @@ import {
 } from "./apoio/ementa";
 import { capturarComAnel, guardar } from "./apoio/capturas";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F3-02, 12.12 — as capturas que a revisão ui-ux abre.
  *
@@ -55,8 +57,8 @@ test.describe("390 × 844", () => {
 
   test("o esqueleto", async ({ page }) => {
     await fingirAEmenta(page, () => ({ tipo: "ementa", corpo: EMENTA_DE_TESTE, atrasoMs: 6000 }));
-    // P-01 (ADR 0025): a ementa vive em `/ementa`.
-    await page.goto("/ementa");
+    // P-01 (ADR 0025): a ementa vive em `/menu`.
+    await page.goto("/menu");
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(1);
 
     await guardar("390-ementa-a-carregar", (caminho) => page.screenshot({ path: caminho }));

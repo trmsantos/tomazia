@@ -45,6 +45,8 @@ import { MolduraDaGestao } from "../MolduraDaGestao";
 import { definirGuardaDeSaida, navegar, navegarComGuarda } from "../navegacao";
 import { GaleriaGestao } from "./GaleriaGestao";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 vi.mock("../../../lib/api/gestao-fotos", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../lib/api/gestao-fotos")>()),
   obterFilaDeModeracao: vi.fn(),
@@ -95,7 +97,7 @@ function cancelarEvento(alvo: HTMLElement): void {
   fireEvent(alvo, new Event("cancel", { cancelable: true }));
 }
 async function tocarNaEmenta(): Promise<void> {
-  await tocar(screen.getByRole("link", { name: "Ementa" }));
+  await tocar(screen.getByRole("link", { name: "Menu" }));
 }
 
 describe("fechar a folha com alterações pergunta", () => {

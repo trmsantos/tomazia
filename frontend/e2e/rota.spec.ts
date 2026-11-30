@@ -12,6 +12,8 @@ import { focarPorTeclado } from "./apoio/foco";
 import { dialogoAberto, fingirAGaleria, fotosDaGrelha, seccaoDaGaleria } from "./apoio/galeria";
 import { instalarPintura } from "./apoio/pintura";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * P-01 (ADR 0025), Task 11: a navegação entre a inicial e a ementa, num
  * browser a sério, a 390 × 844 (o viewport do projeto).
@@ -76,13 +78,13 @@ async function abrirAInicial(pagina: Page): Promise<void> {
   expect(resposta?.status(), "não consegui abrir «/»").toBe(200);
   await expect(tituloDosEventos(pagina)).toBeVisible();
   await expect(seccaoDaGaleria(pagina)).toBeVisible();
-  await expect(verAEmenta(pagina), "guarda: não encontrei o «Ver a ementa»").toBeVisible();
+  await expect(verAEmenta(pagina), "guarda: não encontrei o «Ver o menu»").toBeVisible();
 }
 
 async function abrirAEmentaDireto(pagina: Page): Promise<void> {
-  const resposta = await pagina.goto("/ementa");
+  const resposta = await pagina.goto("/menu");
   expect(resposta?.status(), "não consegui abrir «/ementa»").toBe(200);
-  await expect(h1(pagina, "Ementa")).toBeVisible();
+  await expect(h1(pagina, "Menu")).toBeVisible();
   await expect(chips(pagina).first(), "guarda: a ementa tem de ter chegado").toBeVisible();
 }
 
@@ -123,10 +125,10 @@ test.describe("a ementa só se pede ao toque", () => {
 
     await verAEmenta(page).click();
 
-    await expect(page).toHaveURL(/\/ementa$/);
-    await expect(h1(page, "Ementa")).toBeVisible();
-    expect(await page.title()).toBe("Ementa · Bar da Tomazia");
-    await expect(h1(page, "Ementa"), "ao chegar, o foco vai para o <h1>").toBeFocused();
+    await expect(page).toHaveURL(/\/menu$/);
+    await expect(h1(page, "Menu")).toBeVisible();
+    expect(await page.title()).toBe("Menu · Bar da Tomazia");
+    await expect(h1(page, "Menu"), "ao chegar, o foco vai para o <h1>").toBeFocused();
     await expect.poll(() => pedidos().ementa, "agora a ementa pede-se").toBeGreaterThan(0);
   });
 });
@@ -144,8 +146,8 @@ test.describe("recuar devolve a mesma posição", () => {
     await verAEmenta(page).evaluate((el) => {
       if (el instanceof HTMLElement) el.click();
     });
-    await expect(page).toHaveURL(/\/ementa$/);
-    await expect(h1(page, "Ementa")).toBeVisible();
+    await expect(page).toHaveURL(/\/menu$/);
+    await expect(h1(page, "Menu")).toBeVisible();
     await expect(chips(page).first(), "guarda: a ementa tem de ter chegado").toBeVisible();
     await deslizarPara(page, 500);
     expect(await scrollY(page), "guarda: a ementa deslizou").toBeGreaterThan(300);
@@ -153,7 +155,7 @@ test.describe("recuar devolve a mesma posição", () => {
     await page.goBack();
 
     await expect(page).toHaveURL(/\/$/);
-    await expect(verAEmenta(page), "o foco volta ao «Ver a ementa»").toBeFocused();
+    await expect(verAEmenta(page), "o foco volta ao «Ver o menu»").toBeFocused();
     expect(await page.title()).toBe("Bar da Tomazia");
     await esperarQueAPaginaPare(page);
     expect(Math.abs((await scrollY(page)) - y), "a posição devolvida").toBeLessThanOrEqual(PIXEL);
@@ -178,7 +180,7 @@ test.describe("recuar devolve a mesma posição", () => {
     await verAEmenta(page).evaluate((el) => {
       if (el instanceof HTMLElement) el.click();
     });
-    await expect(page).toHaveURL(/\/ementa$/);
+    await expect(page).toHaveURL(/\/menu$/);
     await expect(chips(page).first(), "guarda: a ementa tem de ter chegado").toBeVisible();
     await deslizarPara(page, 500);
 
@@ -194,11 +196,11 @@ test.describe("recuar devolve a mesma posição", () => {
     expect(pedidos().galeria).toBe(antes.galeria);
     await expect(page.locator('main:not([hidden]) [aria-busy="true"]')).toHaveCount(0);
 
-    // Uma só entrada: o `goForward()` vai para `/ementa` e não para uma cópia
-    // de `/`, e daí o recuar volta a `/` (não a um `/ementa` duplicado).
+    // Uma só entrada: o `goForward()` vai para `/menu` e não para uma cópia
+    // de `/`, e daí o recuar volta a `/` (não a um `/menu` duplicado).
     await page.goForward();
-    await expect(page).toHaveURL(/\/ementa$/);
-    await expect(h1(page, "Ementa")).toBeVisible();
+    await expect(page).toHaveURL(/\/menu$/);
+    await expect(h1(page, "Menu")).toBeVisible();
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
   });
@@ -208,7 +210,7 @@ test.describe("recuar devolve a mesma posição", () => {
     await verAEmenta(page).evaluate((el) => {
       if (el instanceof HTMLElement) el.click();
     });
-    await expect(page).toHaveURL(/\/ementa$/);
+    await expect(page).toHaveURL(/\/menu$/);
     await expect(chips(page).first(), "guarda: a ementa tem de ter chegado").toBeVisible();
     const origem = new URL(page.url()).origin;
 
@@ -229,10 +231,10 @@ test.describe("recuar devolve a mesma posição", () => {
     await expect(h1(page, "Bar da Tomazia")).toBeVisible();
   });
 
-  test("entrar direto em `/ementa` e tocar em «Voltar»", async ({ page }) => {
+  test("entrar direto em `/menu` e tocar em «Voltar»", async ({ page }) => {
     const pedidos = contarPedidos(page);
     await abrirAEmentaDireto(page);
-    expect(pedidos().eventos, "entrar em /ementa não pede os eventos").toBe(0);
+    expect(pedidos().eventos, "entrar em /menu não pede os eventos").toBe(0);
 
     await expect(voltar(page), "guarda: o «Voltar» existe uma vez").toHaveCount(1);
     await voltar(page).click();
@@ -263,8 +265,8 @@ test.describe("fechar o que ficou aberto", () => {
 
     await page.goBack();
 
-    await expect(page).toHaveURL(/\/ementa$/);
-    await expect(h1(page, "Ementa")).toBeVisible();
+    await expect(page).toHaveURL(/\/menu$/);
+    await expect(h1(page, "Menu")).toBeVisible();
     await expect(dialogoAberto(page), "o diálogo da inicial fechou").toHaveCount(0);
     await expect(page.locator("body")).not.toHaveClass(/sem-deslizar/);
     await expect(page.locator("body")).toHaveCSS("overflow", "visible");
@@ -298,7 +300,7 @@ test.describe("recuar entre chips e âncoras antigas", () => {
 
     await page.goBack();
 
-    await expect(page).toHaveURL(/\/ementa$/);
+    await expect(page).toHaveURL(/\/menu$/);
     await esperarQueAPaginaPare(page);
     expect(Math.abs((await scrollY(page)) - y), "a posição de antes do chip").toBeLessThanOrEqual(
       PIXEL,
@@ -329,17 +331,17 @@ test.describe("recuar entre chips e âncoras antigas", () => {
     await page.goBack();
     await esperarQueAPaginaPare(page);
 
-    expect(page.url()).toMatch(new RegExp(`/ementa#ementa-${slug2 ?? ""}$`));
+    expect(page.url()).toMatch(new RegExp(`/menu#ementa-${slug2 ?? ""}$`));
     expect(Math.abs((await topoDe(seccao2)) - ancora.altura)).toBeLessThanOrEqual(2);
   });
 
-  test("as âncoras antigas vão para `/ementa`", async ({ page }) => {
+  test("as âncoras antigas vão para `/menu`", async ({ page }) => {
     const slug2 = EMENTA_DE_TESTE.categorias[1]?.slug;
     expect(slug2, "guarda: a fixtura tem uma 2.ª categoria").toBeDefined();
 
     await page.goto(`/#ementa-${slug2 ?? ""}`);
-    await expect(page).toHaveURL(new RegExp(`/ementa#ementa-${slug2 ?? ""}$`));
-    await expect(h1(page, "Ementa")).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/menu#ementa-${slug2 ?? ""}$`));
+    await expect(h1(page, "Menu")).toBeVisible();
     const seccao = page.locator(`section[id="ementa-${slug2 ?? ""}"]`);
     await expect(seccao, "quando a ementa chega").toBeVisible();
     await esperarQueAPaginaPare(page);
@@ -352,8 +354,24 @@ test.describe("recuar entre chips e âncoras antigas", () => {
     expect(Math.abs((await topoDe(seccao)) - ancora.altura)).toBeLessThanOrEqual(2);
 
     await page.goto("/#ementa");
-    await expect(page).toHaveURL(/\/ementa$/);
-    await expect(h1(page, "Ementa")).toBeVisible();
+    await expect(page).toHaveURL(/\/menu$/);
+    await expect(h1(page, "Menu")).toBeVisible();
+  });
+
+  // P-01, Menu (Tomás 2026-11-30): o endereço `/ementa` passou a `/menu`, sem
+  // deixar entrada no histórico (o recuar não volta a `/ementa`).
+  test("o `/ementa` antigo vai para `/menu` com replaceState", async ({ page }) => {
+    await page.goto("/");
+    await expect(h1(page, "Bar da Tomazia")).toBeVisible();
+    const resposta = await page.goto("/ementa");
+    expect(resposta?.status(), "o fallback do SPA tem de servir /ementa").toBe(200);
+    await expect(page).toHaveURL(/\/menu$/);
+    await expect(h1(page, "Menu")).toBeVisible();
+    expect(await page.title()).toBe("Menu · Bar da Tomazia");
+    const entradas = await page.evaluate(() => history.length);
+    await page.goBack();
+    await expect(page, "o recuar volta à inicial, não a `/ementa`").toHaveURL(/\/$/);
+    expect(entradas, "guarda: havia uma entrada antes").toBeGreaterThan(1);
   });
 
   test("um caminho desconhecido abre a inicial", async ({ page }) => {
@@ -397,7 +415,7 @@ test.describe("Q-03 e Q-04", () => {
     await semViolacoesGraves(page, "inicial depois de ir e voltar");
   });
 
-  test("Q-04: «Ver a ementa» e «Voltar» têm 44 px, anel e contraste", async ({ page }) => {
+  test("Q-04: «Ver o menu» e «Voltar» têm 44 px, anel e contraste", async ({ page }) => {
     async function medirOControlo(alvo: Locator, nome: string): Promise<void> {
       await expect(alvo, `guarda: não encontrei ${nome}`).toHaveCount(1);
       await alvo.scrollIntoViewIfNeeded();
@@ -429,7 +447,7 @@ test.describe("Q-03 e Q-04", () => {
     }
 
     await abrirAInicial(page);
-    await medirOControlo(verAEmenta(page), "«Ver a ementa»");
+    await medirOControlo(verAEmenta(page), "«Ver o menu»");
 
     await abrirAEmentaDireto(page);
     await medirOControlo(voltar(page), "«Voltar»");

@@ -1,6 +1,6 @@
 /**
  * P-01 (ADR 0025): o encaminhamento público, sem biblioteca. A ementa passa a
- * ter endereço próprio (`/ementa`) e o site precisa de saber ir e voltar sem
+ * ter endereço próprio (`/menu`) e o site precisa de saber ir e voltar sem
  * recarregar e sem apanhar cliques que não são seus.
  */
 import { act, fireEvent, render, screen } from "@testing-library/react";
@@ -20,6 +20,8 @@ import {
   useRota,
 } from "./rota";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 afterEach(() => {
   irPara("/");
   esquecerPosicoesParaTestes();
@@ -32,10 +34,17 @@ function definirScrollY(valor: number): void {
 
 describe("rotaDe", () => {
   it.each([
+    ["/menu", "ementa"],
+    ["/menu/", "ementa"],
+    ["/", "inicial"],
+    // P-01, Menu (Tomás 2026-11-30): o `/ementa` antigo ainda mostra o menu (um
+    // `popstate` para uma entrada de antes da mudança não passa pelo
+    // `corrigirAncoraAntiga`); o arranque troca-o por `/menu` com `replaceState`.
     ["/ementa", "ementa"],
     ["/ementa/", "ementa"],
-    ["/", "inicial"],
     ["/Ementa", "inicial"],
+    ["/Menu", "inicial"],
+    ["/menu/x", "inicial"],
     ["/ementa/x", "inicial"],
     ["/qualquer", "inicial"],
     ["", "inicial"],
@@ -71,10 +80,10 @@ describe("lerEstado", () => {
 
 describe("ancoraAntigaPara", () => {
   it.each([
-    ["/", "", "#ementa", "/ementa"],
-    ["/", "?x=1", "#lista-da-ementa", "/ementa?x=1"],
-    ["/", "", "#ementa-cafes", "/ementa#ementa-cafes"],
-    ["/", "", "#ementa-categoria-7", "/ementa#ementa-categoria-7"],
+    ["/", "", "#ementa", "/menu"],
+    ["/", "?x=1", "#lista-da-ementa", "/menu?x=1"],
+    ["/", "", "#ementa-cafes", "/menu#ementa-cafes"],
+    ["/", "", "#ementa-categoria-7", "/menu#ementa-categoria-7"],
     ["/", "", "#eventos", null],
     ["/", "", "#galeria", null],
     ["/", "", "#visita-nos", null],
@@ -83,6 +92,15 @@ describe("ancoraAntigaPara", () => {
     ["/", "", "#Ementa-x", null],
     ["/gestao", "", "#ementa", null],
     ["/", "", "#ementa-Café", null],
+    // P-01, Menu (Tomás 2026-11-30): o endereço `/ementa` passou a `/menu`.
+    ["/ementa", "", "", "/menu"],
+    ["/ementa/", "", "", "/menu"],
+    ["/ementa", "?x=1", "#ementa-cafes", "/menu?x=1#ementa-cafes"],
+    ["/ementa", "", "#lista-da-ementa", "/menu#lista-da-ementa"],
+    ["/menu", "", "", null],
+    ["/menu", "", "#ementa-cafes", null],
+    ["/Ementa", "", "", null],
+    ["/ementa/x", "", "", null],
   ])("(%s, %j, %j) -> %j", (pathname, search, hash, esperado) => {
     expect(ancoraAntigaPara({ pathname, search, hash })).toBe(esperado);
   });
@@ -96,23 +114,23 @@ describe("navegar", () => {
     const aoRecuar = vi.fn();
     window.addEventListener("popstate", aoRecuar);
 
-    navegar("/ementa");
+    navegar("/menu");
 
     window.removeEventListener("popstate", aoRecuar);
     expect(substituir).toHaveBeenCalledTimes(1);
     expect(substituir).toHaveBeenCalledWith({ tomazia: 1, scrollY: 640 }, "");
     expect(empurrar).toHaveBeenCalledTimes(1);
-    expect(empurrar).toHaveBeenCalledWith({ tomazia: 1, de: "inicial" }, "", "/ementa");
+    expect(empurrar).toHaveBeenCalledWith({ tomazia: 1, de: "inicial" }, "", "/menu");
     expect(substituir.mock.invocationCallOrder[0]).toBeLessThan(
       empurrar.mock.invocationCallOrder[0] ?? 0,
     );
     expect(aoRecuar).toHaveBeenCalledTimes(1);
     expect(posicaoAoSair("inicial")).toBe(640);
-    expect(location.pathname).toBe("/ementa");
+    expect(location.pathname).toBe("/menu");
   });
 
   it("com `substituir` não empurra uma entrada", () => {
-    irPara("/ementa");
+    irPara("/menu");
     const empurrar = vi.spyOn(history, "pushState");
     const substituir = vi.spyOn(history, "replaceState");
 
@@ -130,32 +148,32 @@ describe("aoClicarLigacaoInterna", () => {
     return createElement("a", { href, onClick: aoClicarLigacaoInterna, ...atributos }, "ligação");
   }
 
-  it("num clique simples em /ementa navega e impede o browser", () => {
-    render(ligacao("/ementa"));
+  it("num clique simples em /menu navega e impede o browser", () => {
+    render(ligacao("/menu"));
     const ligacaoEl = screen.getByRole("link");
     const evento = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
     ligacaoEl.dispatchEvent(evento);
     expect(evento.defaultPrevented).toBe(true);
-    expect(location.pathname).toBe("/ementa");
+    expect(location.pathname).toBe("/menu");
   });
 
   it("guarda: o clique simples chega mesmo a ser intercetado (distingue «não intercetou» de «não correu»)", () => {
     const empurrar = vi.spyOn(history, "pushState");
-    render(ligacao("/ementa"));
+    render(ligacao("/menu"));
     fireEvent.click(screen.getByRole("link"));
     expect(empurrar).toHaveBeenCalledTimes(1);
   });
 
   it.each<[string, string, Record<string, string | boolean>, MouseEventInit]>([
-    ["ctrlKey", "/ementa", {}, { ctrlKey: true }],
-    ["metaKey", "/ementa", {}, { metaKey: true }],
-    ["shiftKey", "/ementa", {}, { shiftKey: true }],
-    ["altKey", "/ementa", {}, { altKey: true }],
-    ["botão do meio", "/ementa", {}, { button: 1 }],
-    ["target=_blank", "/ementa", { target: "_blank" }, {}],
-    ["download", "/ementa", { download: "" }, {}],
+    ["ctrlKey", "/menu", {}, { ctrlKey: true }],
+    ["metaKey", "/menu", {}, { metaKey: true }],
+    ["shiftKey", "/menu", {}, { shiftKey: true }],
+    ["altKey", "/menu", {}, { altKey: true }],
+    ["botão do meio", "/menu", {}, { button: 1 }],
+    ["target=_blank", "/menu", { target: "_blank" }, {}],
+    ["download", "/menu", { download: "" }, {}],
     ["/gestao", "/gestao", {}, {}],
-    ["outra origem", "https://exemplo.pt/ementa", {}, {}],
+    ["outra origem", "https://exemplo.pt/menu", {}, {}],
     ["fragmento", "#lista-da-ementa", {}, {}],
   ])("não interceta: %s", (_nome, href, atributos, init) => {
     const empurrar = vi.spyOn(history, "pushState");
@@ -181,7 +199,7 @@ describe("aoClicarLigacaoInterna", () => {
 
   it.each([
     ["/", "/"],
-    ["/ementa", "/ementa"],
+    ["/menu", "/menu"],
   ])("P-01: clicar na página em que já se está (%s) não escreve no histórico", (aqui, href) => {
     irPara(aqui);
     const empurrar = vi.spyOn(history, "pushState");
@@ -198,7 +216,7 @@ describe("aoClicarLigacaoInterna", () => {
 
 describe("guardarPosicaoAqui", () => {
   it("guarda o scroll no mapa e na entrada atual, sem perder o resto do estado", () => {
-    irPara("/ementa");
+    irPara("/menu");
     history.replaceState({ tomazia: 1, de: "inicial" }, "");
     definirScrollY(320);
     guardarPosicaoAqui();
@@ -216,7 +234,7 @@ describe("guardarPosicaoAqui", () => {
 
 describe("navegar com `substituir`", () => {
   it("não guarda a posição e funde `opcoes.estado`", () => {
-    irPara("/ementa");
+    irPara("/menu");
     definirScrollY(999);
     navegar("/", { substituir: true, estado: { scrollY: 50 } });
     expect(posicaoAoSair("ementa")).toBeUndefined();
@@ -234,7 +252,7 @@ describe("useRota", () => {
     const { unmount } = render(createElement(Sonda));
     expect(screen.getByText("inicial")).toBeInTheDocument();
 
-    act(() => navegar("/ementa"));
+    act(() => navegar("/menu"));
     expect(screen.getByText("ementa")).toBeInTheDocument();
 
     act(() => {

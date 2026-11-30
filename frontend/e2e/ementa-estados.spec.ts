@@ -13,6 +13,8 @@ import {
   type Resposta,
 } from "./apoio/ementa";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F3-02, 12.7 — os três estados são três ecrãs.
  *
@@ -49,8 +51,8 @@ test.describe("a carregar", () => {
       corpo: EMENTA_DE_TESTE,
       atrasoMs: ATRASO_DO_ESQUELETO,
     }));
-    // P-01 (ADR 0025): a ementa vive em `/ementa`.
-    await page.goto("/ementa");
+    // P-01 (ADR 0025): a ementa vive em `/menu`.
+    await page.goto("/menu");
 
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(1);
     await expect(chips(page)).toHaveCount(0);
@@ -69,8 +71,8 @@ test.describe("a carregar", () => {
       corpo: EMENTA_DE_TESTE,
       atrasoMs: ATRASO_DO_ESQUELETO,
     }));
-    // P-01 (ADR 0025): a ementa vive em `/ementa`.
-    await page.goto("/ementa");
+    // P-01 (ADR 0025): a ementa vive em `/menu`.
+    await page.goto("/menu");
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(1);
 
     const dentroDaBarra = barra(page).locator("a, [tabindex]");

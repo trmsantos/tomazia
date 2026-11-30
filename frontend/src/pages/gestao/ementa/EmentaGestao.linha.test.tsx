@@ -54,6 +54,8 @@ import {
   assentar,
 } from "../../../testes/ementa-gestao";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 vi.mock("../../../lib/api/gestao-ementa", () => ({
   obterEmentaGestao: vi.fn(),
   criarProduto: vi.fn(),
@@ -321,7 +323,7 @@ describe("guardar: sucesso (4.4) — dois toques e o valor da RESPOSTA", () => {
 });
 
 describe("os avisos do preço que pode ser engano (D3, 4.5)", () => {
-  it("→ 0: «Este produto fica como oferta na ementa.» COM «Desfazer», linha «Oferta», sem diálogo", async () => {
+  it("→ 0: «Este produto fica como oferta no menu.» COM «Desfazer», linha «Oferta», sem diálogo", async () => {
     alterarFalso.mockResolvedValue(vinho(0));
     await abrirEmenta(GARRAFEIRA);
     await mudarPrecoPara("0");
@@ -475,7 +477,7 @@ describe("guardar: erros (4.4) — a edição não fecha e o valor não se perde
     expect(campoDoPreco()).toHaveAttribute("aria-invalid", "true");
   });
 
-  it("404: «Este produto já não existe. Atualizei a ementa.» e recarrega", async () => {
+  it("404: «Este produto já não existe. Atualizei o menu.» e recarrega", async () => {
     alterarFalso.mockRejectedValue(erro404("produto_inexistente"));
     await abrirEmenta(GARRAFEIRA);
     await mudarPrecoPara("7,5");
@@ -543,7 +545,7 @@ describe("o interruptor «Disponível» (5)", () => {
     expect(alterarFalso, "dois toques não se cruzam").toHaveBeenCalledTimes(1);
   });
 
-  it("sucesso: «Café deixou de estar disponível.» com «Desfazer»; a linha diz «Não aparece na ementa.»", async () => {
+  it("sucesso: «Café deixou de estar disponível.» com «Desfazer»; a linha diz «Não aparece no menu.»", async () => {
     alterarFalso.mockResolvedValue(cafe(false));
     await abrirEmenta();
     await tocar(interruptorDoCafe());
@@ -606,7 +608,7 @@ describe("o interruptor «Disponível» (5)", () => {
     expect(obterFalso).toHaveBeenCalledTimes(2);
   });
 
-  it("404: o interruptor volta, recarrega, «Este produto já não existe. Atualizei a ementa.»", async () => {
+  it("404: o interruptor volta, recarrega, «Este produto já não existe. Atualizei o menu.»", async () => {
     alterarFalso.mockRejectedValue(erro404("produto_inexistente"));
     await abrirEmenta();
     await tocar(interruptorDoCafe());

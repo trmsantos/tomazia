@@ -12,6 +12,8 @@ import { instalarDeslocamento, instalarMatchMedia } from "../../testes/jsdom-da-
 import { TEXTOS_DA_ROTA } from "../../testes/rota";
 import { PaginaDaEmenta } from "./PaginaDaEmenta";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 vi.mock("../../lib/api/publico", () => ({ obterEmenta: vi.fn() }));
 
 let restaurar: Array<() => void> = [];
@@ -26,12 +28,12 @@ afterEach(() => {
 });
 
 describe("a página da ementa", () => {
-  it('o "Voltar" é uma ligação para `/` e vem antes do <h1> "Ementa"', async () => {
+  it('o "Voltar" é uma ligação para `/` e vem antes do <h1> "Menu"', async () => {
     render(<PaginaDaEmenta escondida={false} aoVoltar={vi.fn()} />);
 
     const voltar = screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar });
     expect(voltar).toHaveAttribute("href", "/");
-    const titulo = await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    const titulo = await screen.findByRole("heading", { level: 1, name: "Menu" });
     expect(voltar.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

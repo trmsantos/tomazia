@@ -13,6 +13,8 @@ import {
 } from "./apoio/cabecalho";
 import { chips, esperarQueAPaginaPare } from "./apoio/ementa";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F3-08, secção 8 ("Testes de componente e e2e"): o logótipo no cabeçalho,
  * medido no browser a 360, 390 e 1024 px.
@@ -142,7 +144,7 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
   test("a ordem de tabulação continua: Saltar para o conteúdo, WiFi, Voltar, chips (Q-04)", async ({
     page,
   }) => {
-    // P-01 (ADR 0025): em `/ementa` são 4 paragens: o salto, o «WiFi», o
+    // P-01 (ADR 0025): em `/menu` são 4 paragens: o salto, o «WiFi», o
     // «Voltar» (novo, no topo do `<main>`, não no cabeçalho) e o primeiro chip; o texto do salto passou
     // a «Saltar para o conteúdo». O logótipo continua a não ser uma paragem.
     await abrirAPaginaPublica(page);

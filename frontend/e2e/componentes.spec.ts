@@ -16,6 +16,8 @@ import {
   TITULO_DA_DEMONSTRACAO,
 } from "./apoio/pagina";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F3-01 — Q-03 (axe) e Q-04 (44 px e foco visível) nos componentes, num
  * Chromium a sério, a 390 × 844.
@@ -691,7 +693,7 @@ test.describe("1.4.11: as linhas de 1 px dentro do creme", () => {
     // browser calculou o diz.
     const seccao = page.locator(`#${SECCOES.estadoVazio}`);
     const vazio = seccao.getByRole("heading", { name: "Ainda não há fotos." });
-    const erro = seccao.getByRole("heading", { name: "Não consegui carregar a ementa." });
+    const erro = seccao.getByRole("heading", { name: "Não consegui carregar o menu." });
     await expect(vazio).toBeVisible();
     await expect(erro).toBeVisible();
 

@@ -8,8 +8,10 @@ import { fingirEventosFixos, fingirOCartaz } from "./apoio/eventos";
 import { SETE_FOTOS } from "../src/testes/galeria";
 import { fingirAGaleria } from "./apoio/galeria";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
- * P-01, vaga final A1: o rodapé fica no fundo da janela quando a `/ementa` é
+ * P-01, vaga final A1: o rodapé fica no fundo da janela quando a `/menu` é
  * curta (uma pesquisa com poucos resultados, ou nenhum). Antes ficava a meio
  * do ecrã, com o creme do invólucro por baixo.
  *
@@ -33,7 +35,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function pesquisar(pagina: Page, texto: string): Promise<void> {
-  const resposta = await pagina.goto("/ementa");
+  const resposta = await pagina.goto("/menu");
   expect(resposta?.status(), "não consegui abrir «/ementa»").toBe(200);
   await expect(cartoes(pagina).first()).toBeVisible();
   await lupa(pagina).click();

@@ -35,6 +35,8 @@ import { SEM_FOTOS, TEXTOS_DA_GALERIA, UMA_FOTO } from "./testes/galeria";
 import { instalarDeslocamento, instalarMatchMedia } from "./testes/jsdom-da-ementa";
 import { obterEmenta, obterEventos, obterGaleria, obterInfo } from "./lib/api/publico";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /*
  * Desde a F3-03 o `App` pede duas coisas ao montar: a ementa e o `/info`, que
  * desce por propriedade até ao cabeçalho. O `obterInfo` tem de estar aqui —
@@ -86,7 +88,7 @@ async function desenhar(caminho = "/", galeria: typeof SEM_FOTOS = SEM_FOTOS) {
   vi.mocked(obterGaleria).mockResolvedValue(galeria);
 
   const resultado = render(<App />);
-  if (caminho === "/ementa") {
+  if (caminho === "/menu") {
     await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
   } else if (galeria !== SEM_FOTOS) {
     await waitFor(() => {
@@ -122,7 +124,7 @@ describe("a página pública", () => {
     expect(titulo.textContent).toBe(NOME_DO_BAR);
     expect(titulo.closest("main")).not.toBeNull();
     expect(titulo.closest("header")).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Ementa" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Menu" })).toBeNull();
 
     limpar();
   });
@@ -144,22 +146,22 @@ describe("a página pública", () => {
     limpar();
   });
 
-  it("em `/ementa`, só a ementa monta", async () => {
-    const { container, limpar } = await desenhar("/ementa");
+  it("em `/menu`, só a ementa monta", async () => {
+    const { container, limpar } = await desenhar("/menu");
 
     expect(container.querySelectorAll("main")).toHaveLength(1);
     expect(obterEmenta).toHaveBeenCalledTimes(1);
     expect(obterEventos).not.toHaveBeenCalled();
     expect(obterGaleria).not.toHaveBeenCalled();
     expect(document.title).toBe(TEXTOS_DA_ROTA.tituloDaEmenta);
-    const h1 = screen.getByRole("heading", { level: 1, name: "Ementa" });
+    const h1 = screen.getByRole("heading", { level: 1, name: "Menu" });
     expect(document.activeElement, "na primeira pintura não se mexe no foco").not.toBe(h1);
     expect(screen.getByText("Galão")).toBeInTheDocument();
 
     limpar();
   });
 
-  it('"Ver a ementa" abre a ementa e "Voltar" devolve a inicial sem pedir outra vez', async () => {
+  it('"Ver o menu" abre a ementa e "Voltar" devolve a inicial sem pedir outra vez', async () => {
     const { container, deslocamento, limpar } = await desenhar();
     const eventos = vi.mocked(obterEventos).mock.calls.length;
     const galeria = vi.mocked(obterGaleria).mock.calls.length;
@@ -167,8 +169,8 @@ describe("a página pública", () => {
 
     fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
 
-    const h1 = await screen.findByRole("heading", { level: 1, name: "Ementa" });
-    expect(location.pathname).toBe("/ementa");
+    const h1 = await screen.findByRole("heading", { level: 1, name: "Menu" });
+    expect(location.pathname).toBe("/menu");
     expect(document.title).toBe(TEXTOS_DA_ROTA.tituloDaEmenta);
     expect(document.activeElement).toBe(h1);
     const inicial = container.querySelector("main#conteudo");
@@ -192,14 +194,14 @@ describe("a página pública", () => {
     expect(obterInfo).toHaveBeenCalledTimes(info);
 
     fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
-    await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
     expect(obterEmenta).toHaveBeenCalledTimes(1);
 
     limpar();
   });
 
-  it("entrar direto em /ementa e carregar em Voltar empurra `/` e vai ao topo", async () => {
-    const { container, deslocamento, limpar } = await desenhar("/ementa");
+  it("entrar direto em /menu e carregar em Voltar empurra `/` e vai ao topo", async () => {
+    const { container, deslocamento, limpar } = await desenhar("/menu");
     const empurrar = vi.spyOn(history, "pushState");
     const recuar = vi.spyOn(history, "back");
 
@@ -216,8 +218,8 @@ describe("a página pública", () => {
     limpar();
   });
 
-  it("os títulos vão de 1 a 3 sem saltar um nível, em `/` e em `/ementa`", async () => {
-    for (const caminho of ["/", "/ementa"]) {
+  it("os títulos vão de 1 a 3 sem saltar um nível, em `/` e em `/menu`", async () => {
+    for (const caminho of ["/", "/menu"]) {
       const { container, limpar, unmount } = await desenhar(caminho);
 
       /*
@@ -238,7 +240,7 @@ describe("a página pública", () => {
 
       expect(niveis.length, `${caminho}: o filtro viu títulos`).toBeGreaterThan(0);
       expect(niveis[0], `${caminho}: a página começa no h1`).toBe(1);
-      if (caminho === "/ementa") {
+      if (caminho === "/menu") {
         expect(niveis.slice(0, 2), "h1 Ementa seguido de h2 de categoria").toEqual([1, 2]);
       }
 
@@ -265,8 +267,8 @@ describe("a página pública", () => {
     expect(container.querySelectorAll("main#conteudo dialog[open]")).toHaveLength(1);
     expect(document.body).toHaveClass("sem-deslizar");
 
-    // O «recuar» do browser, de `/` para `/ementa`, sem passar pelo `navegar`.
-    history.pushState({ tomazia: 1 }, "", "/ementa");
+    // O «recuar» do browser, de `/` para `/menu`, sem passar pelo `navegar`.
+    history.pushState({ tomazia: 1 }, "", "/menu");
     window.dispatchEvent(new PopStateEvent("popstate"));
 
     await waitFor(() => {
@@ -289,7 +291,7 @@ describe("a página pública", () => {
     expect(container.querySelectorAll("main#conteudo dialog[open]")).toHaveLength(1);
     expect(document.body).toHaveClass("sem-deslizar");
 
-    history.pushState({ tomazia: 1 }, "", "/ementa");
+    history.pushState({ tomazia: 1 }, "", "/menu");
     window.dispatchEvent(new PopStateEvent("popstate"));
 
     await waitFor(() => {
@@ -314,13 +316,13 @@ describe("a página pública", () => {
   it('se o `history.back()` não gera `popstate`, o "Voltar" segue para `/` ao fim de um tempo', async () => {
     const { container, limpar } = await desenhar();
     fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
-    await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
     vi.spyOn(history, "back").mockImplementation(() => undefined);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const voltar = screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar });
       fireEvent.click(voltar, { button: 0 });
-      expect(location.pathname).toBe("/ementa");
+      expect(location.pathname).toBe("/menu");
 
       act(() => {
         vi.advanceTimersByTime(600);
@@ -345,7 +347,7 @@ describe("a página pública", () => {
   ])('%s antes do tempo cancela o recurso do "Voltar"', async (_nome, despachar) => {
     const { limpar } = await desenhar();
     fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
-    await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
     expect(history.state, "a entrada da ementa não diz que veio da inicial").toEqual(
       expect.objectContaining({ de: "inicial" }),
     );
@@ -366,7 +368,7 @@ describe("a página pública", () => {
 
       expect(empurrar).not.toHaveBeenCalled();
       expect(history.length).toBe(entradas);
-      expect(location.pathname).toBe("/ementa");
+      expect(location.pathname).toBe("/menu");
     } finally {
       vi.useRealTimers();
     }
@@ -382,7 +384,7 @@ describe("a página pública", () => {
      */
     const { limpar } = await desenhar();
     fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
-    await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
     vi.spyOn(history, "back").mockImplementation(() => undefined);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
@@ -406,7 +408,7 @@ describe("a página pública", () => {
 
       expect(empurrar).not.toHaveBeenCalled();
       expect(history.length).toBe(entradas);
-      expect(location.pathname).toBe("/ementa");
+      expect(location.pathname).toBe("/menu");
     } finally {
       vi.useRealTimers();
     }
@@ -423,7 +425,7 @@ describe("a página pública", () => {
       () => document.querySelector<HTMLElement>(`a[href="#lista-da-ementa"]`),
     ],
   ])("clicar em %s guarda a posição na entrada de onde se sai", async (_nome, ligacao) => {
-    const { deslocamento, limpar } = await desenhar("/ementa");
+    const { deslocamento, limpar } = await desenhar("/menu");
     deslocamento.posicionarJanela(120);
     const alvo = ligacao();
     expect(alvo, "não encontrei a ligação — não verifiquei nada").not.toBeNull();
@@ -453,12 +455,12 @@ describe("a página pública", () => {
   });
 
   it("recuar para a entrada sem fragmento (vindo de um chip) volta à posição dela", async () => {
-    const { deslocamento, limpar } = await desenhar("/ementa");
-    history.replaceState({ tomazia: 1, de: "inicial", scrollY: 75 }, "", "/ementa");
-    history.pushState(null, "", "/ementa#ementa-cafes");
+    const { deslocamento, limpar } = await desenhar("/menu");
+    history.replaceState({ tomazia: 1, de: "inicial", scrollY: 75 }, "", "/menu");
+    history.pushState(null, "", "/menu#ementa-cafes");
     deslocamento.pedidos.length = 0;
 
-    history.replaceState({ tomazia: 1, de: "inicial", scrollY: 75 }, "", "/ementa");
+    history.replaceState({ tomazia: 1, de: "inicial", scrollY: 75 }, "", "/menu");
     window.dispatchEvent(new PopStateEvent("popstate"));
 
     expect(deslocamento.daJanela().at(-1)?.opcoes).toEqual({ top: 75, behavior: "instant" });
@@ -467,12 +469,12 @@ describe("a página pública", () => {
   });
 
   it("recuar para um fragmento (chip) sobe até ele", async () => {
-    const { limpar } = await desenhar("/ementa");
+    const { limpar } = await desenhar("/menu");
     const salto = vi.fn();
     const original = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = salto as unknown as typeof Element.prototype.scrollIntoView;
     try {
-      history.pushState(null, "", "/ementa#ementa-cafes");
+      history.pushState(null, "", "/menu#ementa-cafes");
       window.dispatchEvent(new PopStateEvent("popstate"));
 
       expect(salto).toHaveBeenCalledWith({ block: "start" });
@@ -495,7 +497,7 @@ describe("a página pública", () => {
     limpar();
   });
 
-  it.each(["/", "/ementa"])(
+  it.each(["/", "/menu"])(
     "a primeira pintura em %s, em StrictMode, não move o foco",
     async (caminho) => {
       irPara(caminho);
@@ -524,7 +526,7 @@ describe("a página pública", () => {
   it('dois toques seguidos no "Voltar" fazem um só `history.back()`', async () => {
     const { limpar } = await desenhar();
     fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
-    await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
     const recuar = vi.spyOn(history, "back");
     const voltar = screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar });
 

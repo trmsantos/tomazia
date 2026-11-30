@@ -19,6 +19,10 @@
  * para o singular e para o plural em `src/pages/publico/Ementa.test.tsx`.
  *
  * O que cada regra apanha, e porquê:
+ *  - **«ementa» no texto visível**: o Tomás mudou «ementa» para «menu» em
+ *    2026-11-30 (P-01, regra 6). Os nomes internos (ficheiros, componentes,
+ *    `/api/ementa`, ids como `lista-da-ementa`) ficam como estão; o que se
+ *    recusa é a palavra no texto que chega ao ecrã. Ver `ementaVisivel`.
  *  - **palavras de pt-BR**: a lista da regra 6. Uma delas é "arquivo": em
  *    PT-PT um ficheiro é um ficheiro. (Se um dia a gestão precisar de
  *    "Arquivo" como nome da secção dos eventos passados — F4-03 —, é outra
@@ -34,6 +38,7 @@
  *    normal, "6,50 €" parte-se em duas linhas no fim de uma linha de
  *    ementa, e o preço aparece sozinho na linha seguinte.
  */
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -195,6 +200,41 @@ const SENTINELAS = [
   ...FICHEIROS_DA_F4_05B,
 ];
 
+/**
+ * P-01, Menu (Tomás 2026-11-30): onde a palavra «ementa» chega ao ecrã.
+ *
+ * Mais larga do que o `textoVisivel`, porque «Ementa» sozinha (o `<h1>`, o
+ * separador da gestão) não tem espaço e o `textoVisivel` não a via:
+ *  - nós de texto do JSX com «ementa»;
+ *  - cadeias (`"`, `'` ou `` ` ``) com um espaço e «ementa» lá dentro;
+ *  - cadeias sem espaço com «Ementa» em maiúscula (um rótulo, nunca um
+ *    caminho como `/gestao/ementa` nem um id como `lista-da-ementa`).
+ * Ficam de fora os comentários e os `import`, que só falam de nomes internos.
+ */
+export function ementaVisivel(fonte: string): { linha: number; texto: string }[] {
+  const encontrados: { linha: number; texto: string }[] = [];
+  fonte.split("\n").forEach((linhaCrua, indice) => {
+    const aparada = linhaCrua.trim();
+    if (/^(?:\/\/|\*|\/\*|\{\/\*)/.test(aparada)) return;
+    if (/^import\b/.test(aparada) || /\bfrom\s+["']/.test(aparada)) return;
+    const linha = linhaCrua.replace(/\s\/\/\s.*$/, "");
+    for (const no of linha.matchAll(/>([^<>{}]+)</g)) {
+      const texto = (no[1] ?? "").trim();
+      if (/\bementas?\b/i.test(texto)) encontrados.push({ linha: indice + 1, texto });
+    }
+    for (const cadeia of linha.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`/g)) {
+      const texto = cadeia[1] ?? cadeia[2] ?? cadeia[3] ?? "";
+      const comEspaco = /\s/.test(texto) && /\bementas?\b/i.test(texto);
+      const rotulo = /\bEmentas?\b/.test(texto);
+      if (comEspaco || rotulo) encontrados.push({ linha: indice + 1, texto });
+    }
+  });
+  return encontrados;
+}
+
+/** O título do separador vive no encaminhamento, fora das pastas dos ecrãs. */
+const FICHEIROS_DE_TEXTO_FORA_DOS_ECRAS = ["src/lib/rota.ts", "index.html"];
+
 describe("texto visível em português de Portugal", () => {
   it("nenhuma palavra de outro português, nem gerúndio brasileiro", () => {
     const ficheiros = ficheirosDaInterface();
@@ -224,6 +264,27 @@ describe("texto visível em português de Portugal", () => {
         if (/\b(?:guardando|carregando|enviando|salvando|aguardando)\b/i.test(texto)) {
           violacoes.push(`${relativo}:${linha} usa gerúndio brasileiro em «${texto}»`);
         }
+      }
+    }
+
+    expect(violacoes).toEqual([]);
+  });
+
+  it("nenhum «ementa» no texto visível: é «menu» (P-01, Menu (Tomás 2026-11-30))", () => {
+    const ficheiros = ficheirosDaInterface();
+    exigirSentinelas(ficheiros, SENTINELAS, "textos em PT-PT");
+    const extra = FICHEIROS_DE_TEXTO_FORA_DOS_ECRAS.map((relativo) => {
+      const absoluto = join(RAIZ_FRONTEND, relativo);
+      // Regra 10: um ficheiro que desapareceu não pode passar por «sem ementa».
+      expect(existsSync(absoluto), `guarda: ${relativo} não existe`).toBe(true);
+      return absoluto;
+    });
+
+    const violacoes: string[] = [];
+    for (const ficheiro of [...ficheiros, ...extra]) {
+      const relativo = caminhoRelativo(ficheiro);
+      for (const { linha, texto } of ementaVisivel(lerTexto(ficheiro, relativo))) {
+        violacoes.push(`${relativo}:${linha} diz «ementa» em «${texto}» (agora é «menu»)`);
       }
     }
 
@@ -280,6 +341,29 @@ describe("texto visível em português de Portugal", () => {
 });
 
 describe("autoteste do leitor de texto visível", () => {
+  it("o leitor de «ementa» apanha o rótulo e o texto, e deixa os nomes internos", () => {
+    const fonte = [
+      'const T = { titulo: "Ementa", vazio: "Ainda não há ementa." };',
+      "<h1>Ver a ementa</h1>",
+      "const x = `Pesquisar na ementa`;",
+      'const caminho = "/gestao/ementa";',
+      'const id = "lista-da-ementa";',
+      'import { Ementa } from "./Ementa";',
+      "// a ementa toda, num comentário",
+      "export function EmentaGestao() {}",
+      "<Ementa aoVoltar={voltar} />",
+    ].join("\n");
+
+    const achados = ementaVisivel(fonte).map((achado) => achado.texto);
+
+    expect(achados).toEqual([
+      "Ementa",
+      "Ainda não há ementa.",
+      "Ver a ementa",
+      "Pesquisar na ementa",
+    ]);
+  });
+
   it("vê o texto do JSX e as cadeias de atributos, e ignora identificadores", () => {
     const fonte = [
       "const DURACAO_PADRAO_MS = 5000;",
