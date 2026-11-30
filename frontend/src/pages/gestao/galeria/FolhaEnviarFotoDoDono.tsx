@@ -411,7 +411,7 @@ function Formulario({
       </div>
 
       {previa !== null && (
-        <div className="aspect-foto w-full overflow-hidden rounded-cartao border border-fio-interno bg-fundo">
+        <div className="aspect-foto w-full overflow-hidden rounded-pequeno border border-fio-interno bg-fundo">
           <img src={previa} alt="" className="h-full w-full object-contain" />
         </div>
       )}

@@ -249,6 +249,14 @@ describe("a carregar (3.1)", () => {
     aprovadasFalso.mockReturnValue(new Promise(() => undefined));
   });
 
+  it("R-03: a secção é um cartão papel e o <h2> é `font-seccao`", async () => {
+    await abrirGaleria();
+    expect(aprovadas().className).toMatch(/superficie-papel/);
+    expect(aprovadas().className).not.toMatch(/border-t|mt-4/);
+    expect(h2DasAprovadas().className).toMatch(/font-seccao/);
+    expect(h2DasAprovadas().className).not.toMatch(/font-forte/);
+  });
+
   it("o <h2> sem número, um esqueleto sem texto (aria-busy), nenhum botão, nenhuma foto, nem «vazio» nem erro", async () => {
     await abrirGaleria();
 
@@ -267,9 +275,11 @@ describe("a carregar (3.1)", () => {
   it("o esqueleto tem três linhas de miniatura (decorativas, sem `img`)", async () => {
     await abrirGaleria();
     expect(aprovadas().querySelectorAll("img")).toHaveLength(0);
-    expect(aprovadas().querySelector('[aria-busy="true"]')?.children.length).toBeGreaterThanOrEqual(
-      3,
-    );
+    // R-03, D3.4: o `aria-busy` passa à `RegiaoEmCarga`, que embrulha as três linhas; contam-se
+    // as miniaturas (`bg-esqueleto`, aspect-foto) e não os filhos diretos.
+    const regiao = aprovadas().querySelector('[aria-busy="true"]');
+    expect(regiao?.querySelectorAll(".aspect-foto.bg-esqueleto")).toHaveLength(3);
+    expect(regiao?.innerHTML).not.toMatch(/bg-fio-interno/);
   });
 
   it("desmontar aborta o pedido (e um cancelamento não é um erro)", async () => {

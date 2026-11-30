@@ -138,11 +138,15 @@ describe("a folha «Enviar foto» (spec 7.2)", () => {
     expect(f.querySelectorAll('input[type="hidden"]')).toHaveLength(0);
   });
 
-  it("dois botões: «Enviar foto» (o dourado) e «Cancelar»; o botão da página fica por baixo da folha, não duplicado nela", async () => {
+  it("dois botões: «Enviar foto» (o principal bordo-noite) e «Cancelar»; o botão da página fica por baixo da folha, não duplicado nela", async () => {
     await abrirGaleria();
     await abrirFolhaDeEnviar();
-    expect(botaoEnviarDaFolha().className).toMatch(/bg-acao/);
-    expect(botaoCancelarDaFolha().className).not.toMatch(/bg-acao/);
+    // R-03, D1: nenhuma Folha tem dourado. O «Enviar foto» da Folha era o dourado; passa a
+    // principal bordo-noite (a Folha é sempre papel) e o dourado fica só no ecrã por baixo.
+    expect(botaoEnviarDaFolha()).toHaveAttribute("data-variante", "principal");
+    expect(botaoEnviarDaFolha()).not.toHaveAttribute("data-variante", "dourado");
+    expect(botaoEnviarDaFolha().className).not.toMatch(/bg-dourada/);
+    expect(botaoCancelarDaFolha()).not.toHaveAttribute("data-variante", "dourado");
   });
 
   it("sem foto escolhida, tocar em «Enviar foto» diz «Escolhe uma foto para enviar.», leva o foco ao campo e não envia nada", async () => {
