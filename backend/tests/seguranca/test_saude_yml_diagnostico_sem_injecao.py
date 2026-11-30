@@ -95,6 +95,8 @@ def test_troca_acontece_antes_do_corte_aos_200_bytes(tmp_path: Path) -> None:
     saida = resultado.stdout + resultado.stderr
 
     assert ANFITRIAO_FALSO[:6] not in saida.replace("<anfitriao>", "")
+    # Prova positiva de que a troca veio ANTES do corte.
+    assert (enchimento + "<anfitriao>") in saida
     _verificar_log(saida)
 
 
@@ -161,5 +163,8 @@ def test_esperar_versao_troca_acontece_antes_do_corte_aos_200_bytes() -> None:
     """O anfitrião a cavalo no byte 200 não pode ficar meio escrito no log."""
     saida = _correr_esperar_versao_com_corpo(b"x" * 195 + b"@HOST@ fim")
 
-    assert "127.0.0" not in saida
-    assert "x" * 100 in saida, "o excerto tinha de lá estar, só sem o anfitrião"
+    # Com o corte antes da troca ficava `127.` (ou mais) no log.
+    assert "127." not in saida
+    # Prova positiva de que a troca veio ANTES do corte: o marcador entra
+    # (cortado só pelo limite dos 200 bytes) logo a seguir ao enchimento.
+    assert ("x" * 195 + "<anfi") in saida
