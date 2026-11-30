@@ -15,7 +15,8 @@ import type { components } from "../lib/api/gerado/esquema";
 
 export const TEXTOS_DA_GESTAO = {
   nomeDoBar: "Bar da Tomazia",
-  tituloDoLogin: "Entrar na gestão",
+  // R-03, Tarefa 12 (decisão 1 do Tomás, 2026-11-30): era «Entrar na gestão».
+  tituloDoLogin: "Gestão do Bar da Tomazia",
   etiquetaUtilizador: "Utilizador (obrigatório)",
   etiquetaPassword: "Password (obrigatória)",
   erroUtilizadorVazio: "Escreve o utilizador.",

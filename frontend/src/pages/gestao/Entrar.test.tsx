@@ -139,6 +139,18 @@ describe("o que se vê ao chegar", () => {
     expect(botao()).toHaveTextContent(T.botaoEntrar);
   });
 
+  // R-03, Tarefa 12 (decisão 1 do Tomás): o título passa a «Gestão do Bar da Tomazia», no lugar
+  // de «Entrar na gestão»; a frase da maqueta («Entra para gerir…») não entra.
+  it("o <h1> é «Gestão do Bar da Tomazia», sem «Entrar na gestão» nem a frase da maqueta", () => {
+    render(<Entrar />);
+
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      /^Gestão do Bar da Tomazia$/,
+    );
+    expect(screen.queryByText(/Entrar na gestão/)).toBeNull();
+    expect(screen.queryByText(/Entra para gerir/)).toBeNull();
+  });
+
   it("os campos: type, name, autocomplete, teclado e required", () => {
     render(<Entrar />);
 
