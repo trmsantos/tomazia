@@ -10,7 +10,7 @@ import {
 } from "../src/testes/clientes-dados";
 import { TEXTOS_CLIENTES as T } from "../src/testes/clientes-gestao-textos";
 import { TEXTOS_DA_GESTAO as TG } from "../src/testes/gestao";
-import { medirDourados, provaDoMedidor } from "./apoio/dourados";
+import { medirDourados, medirNaFolha, provaDoMedidor } from "./apoio/dourados";
 import {
   abrirClientes,
   aviso,
@@ -554,6 +554,8 @@ test.describe("alvos (Q-04) e foco visível, a 390 × 844", () => {
     await expect(botoesEliminar(page).nth(1)).toBeFocused();
   });
 
+  // R-03: revisto. Compara o botão com ele próprio, antes e depois do `:hover`, e não depende do
+  // âmbito (papel ou creme): fica como estava.
   test("sem hover que mude alguma coisa: o `:hover` do «Eliminar» não altera o fundo nem a cor", async ({
     page,
   }) => {
@@ -660,8 +662,6 @@ test.describe("o ecrã nunca guarda a lista fora da memória (secção 2)", () =
  * a Folha de eliminar aberta; a lista é um cartão papel (fundo diferente do creme da página) e a
  * última linha não tem fio.
  * **Deixa passar:** o contraste do perigo na Folha (está em `contraste.test.ts`).
- * A comparação do `:hover` do «Eliminar» (acima) compara o botão com ele próprio e não depende do
- * âmbito: revista no R-03, fica como está.
  */
 for (const [largura, altura] of [
   [390, 844],
@@ -683,22 +683,21 @@ for (const [largura, altura] of [
       await clique(botoesEliminar(page).first());
       const folha = folhaDeEliminar(page);
       await expect(folha).toBeVisible();
-      // O principal desta Folha é `perigo`, e não bordo-noite: por isso não se usa o `medirNaFolha`
-      // (que exige o bordo-noite). Espera-se pela animação e mede-se a Folha parada.
-      await page.evaluate(() =>
-        Promise.all(
-          document
-            .getAnimations()
-            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-            .map((a) => a.finished.catch(() => undefined)),
-        ),
+      await medirNaFolha(
+        page,
+        "Folha de eliminar",
+        folha.getByRole("button", { name: T.eliminar, exact: true }),
+        async (ecra) => {
+          await provaDoMedidor(page);
+          const naFolha = await medirDourados(page);
+          expect(naFolha.vistos, `[${ecra}] o medidor leu a Folha`).toBeGreaterThan(20);
+          expect(
+            naFolha.dourados.filter((d) => d.alcancavel).map((d) => d.descricao),
+            `[${ecra}] nenhum dourado com a Folha aberta (R-03, D1)`,
+          ).toEqual([]);
+        },
+        "var(--cor-perigo)",
       );
-      const naFolha = await medirDourados(page);
-      expect(naFolha.vistos, "o medidor leu a Folha").toBeGreaterThan(20);
-      expect(
-        naFolha.dourados.filter((d) => d.alcancavel).map((d) => d.descricao),
-        "nenhum dourado com a Folha aberta (R-03, D1)",
-      ).toEqual([]);
     });
 
     test("a lista é um cartão papel sobre o creme e a última linha não tem fio", async ({

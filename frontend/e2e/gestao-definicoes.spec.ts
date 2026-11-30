@@ -849,6 +849,7 @@ test.describe("estilo B (R-03), a 1024 × 768", () => {
     await expect(page.locator('[data-variante="dourado"]')).toHaveCount(0);
     await provaDoMedidor(page);
     const medicao = await medirDourados(page);
+    expect(medicao.vistos, "o medidor leu o ecrã").toBeGreaterThan(20);
     expect(medicao.dourados.filter((d) => d.alcancavel)).toEqual([]);
   });
 });

@@ -184,6 +184,11 @@ export async function medirNaFolha(
   ecra: string,
   principal: Locator,
   medirAqui: (ecra: string) => Promise<void>,
+  /**
+   * O token do fundo que o principal deve ter, lido no âmbito da Folha. Por omissão o
+   * bordo-noite; a Folha de eliminar passa `var(--cor-perigo)`.
+   */
+  principalEsperado = "var(--cor-bordo-noite)",
 ): Promise<void> {
   const pendentes = await page.evaluate(async () => {
     const finitas = document
@@ -201,18 +206,19 @@ export async function medirNaFolha(
 
   await medirAqui(ecra);
 
-  const cores = await principal.evaluate((botao) => {
+  const cores = await principal.evaluate((botao, esperado) => {
     const ambito = botao.closest("dialog[open] > div");
     if (ambito === null) return null;
     const prova = document.createElement("span");
-    prova.style.color = "var(--cor-bordo-noite)";
+    prova.style.color = esperado;
     ambito.append(prova);
     const bordoNoite = getComputedStyle(prova).color;
     prova.remove();
     return { fundo: getComputedStyle(botao).backgroundColor, bordoNoite };
-  });
+  }, principalEsperado);
   expect(cores, `[${ecra}] guarda: o principal não está dentro do painel da Folha`).not.toBeNull();
-  expect(cores?.fundo, `[${ecra}] o principal devia ser bordo-noite cheio no papel (D2)`).toBe(
-    cores?.bordoNoite,
-  );
+  expect(
+    cores?.fundo,
+    `[${ecra}] o principal devia ser ${principalEsperado} cheio no papel (D2)`,
+  ).toBe(cores?.bordoNoite);
 }
