@@ -434,3 +434,28 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 **Ordem:** 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 → 14. A 2 vem antes das 7, 8 e 9 (textos). A 3 não depende de nada e pode correr em paralelo com qualquer outra. A 4 vem antes das 5, 7 e 9. As 6, 7 e 8 não dependem umas das outras. A 9 depende das 4 a 8. A 10 e a 11 dependem da 9. Não há contrato de backend novo (o único teste de backend é a Task 3).
 
 **Não tocar:** o `frontend/index.html` (o `<title>` fica `Bar da Tomazia` e os `og:` não mudam: quem gera pré-visualizações não corre JavaScript); o cartão das novidades (P-04); o mapa e o Visita-nos (P-05); o rodapé (P-03); `src/pages/gestao/**`; o comportamento de cada secção; `--altura-cabecalho`, `--altura-barra-chips`, `--ancora-ementa`; tokens e `components/ui/`; `deploy/`, `.github/`, `backend/app/`, `CLAUDE.md`, `frontend/CLAUDE.md`, `docs/ecras/F*.md`, `docs/ecras/R-0*.md`. A `docs/ESPECIFICACAO.md` já foi acertada no commit da aprovação (2026-11-30); se a implementação a contradisser, para-se e pergunta-se, não se muda a especificação para bater com o código.
+
+### Task 15: juntar o R-03, "Menu" em vez de "ementa" e o "Voltar" alinhado (frontend; dominio-bar e ui-ux revêm)
+
+**Decidido pelo Tomás em 2026-11-30:**
+1. O PR #99 (R-03) entrou na `main`. Junta-se ao branch e resolvem-se os conflitos. A revisão final da P-01 descreveu a resolução:
+   - `e2e/apoio/cabecalho.ts`: fica a remoção do medidor (passou para `apoio/dourados.ts`). Mantêm-se o `cartaoDeCimaDaInicial`, o `import type { Locator }`, o `caminho` do `abrirAPaginaPublica`, o `tituloDaEmenta` de nível 1 e o `ID_DO_DESTINO_DO_SALTO_NA_INICIAL`.
+   - `e2e/cabecalho.spec.ts`: usa-se o `medirNaFolha(page, ecra, principal, medirAqui)` de `apoio/dourados.ts`. Ficam o `medirAqui(ecra, esperados = 0)` e o `medirAqui("inicial", 1)`, e a medição em `/ementa` com o guarda dos `cartoes`.
+   - `apoio/dourados.ts`: o comentário "a página pública não tem dourado nenhum" passa a dizer "um, o «Ver o menu», na inicial (P-01)".
+   - Corre-se o Q-02 depois da junção. Se passar os 89 000 bytes, o tecto sobe com um comentário a dizer quanto e porquê.
+2. **"Ementa" passa a "Menu" em todo o texto visível**, no público e na gestão:
+   - botão "Ver o menu";
+   - `<h1>` "Menu";
+   - `<title>` "Menu · Bar da Tomazia";
+   - na gestão, o separador da barra, o `<h1>` e os textos que dizem "ementa";
+   - os nomes acessíveis.
+   O endereço público passa a `/menu`. O `/ementa` e as âncoras antigas `#ementa*` vão para `/menu` com `replaceState`. O fallback do SPA (htaccess) serve o `/menu`, com teste. Os nomes internos (ficheiros, componentes, `/api/ementa`, tabelas, ids como `lista-da-ementa`) **não mudam**. A regra 6 do `CLAUDE.md` passa a: "menu" (nunca "ementa", "cardápio"), "ficheiro", "eliminar", "Tem a certeza?". O guarda `textos-pt-pt.test.ts` acompanha a regra: "ementa" passa a palavra proibida no texto visível. Os ADR, a ESPECIFICACAO, o TAREFAS e o P-01.md levam uma nota: "o Tomás mudou «ementa» para «menu» em 2026-11-30".
+3. **"Voltar" alinhado com o título:** `-ml-3` (ui-ux, sugestão 1). A 360 px o anel continua a caber.
+4. Corrigir o comentário de `Eventos.tsx` ~411-421, que ainda fala de "`<h2> Ementa`", do "`pb-8` da ementa" e de "quem está a ler a ementa".
+
+- [ ] Fazer o merge e resolver os conflitos. Correr o lint, o typecheck e o vitest.
+- [ ] Testes a falhar primeiro para o `/menu`, para o redirecionamento do `/ementa` e para os textos novos.
+- [ ] Implementar e atualizar os testes e e2e que procuram "Ementa", "Ver a ementa" ou `/ementa`, cada um com o comentário "P-01, Menu (Tomás 2026-11-30)".
+- [ ] O dominio-bar valida "Ver o menu", "Menu" e "Menu · Bar da Tomazia" e os textos da gestão.
+- [ ] Refazer as capturas da P-01 (e do R-03 onde aparecer "Ementa").
+- [ ] `/verificar` completo: vitest, Playwright inteiro, backend, build, size e Q-02.
