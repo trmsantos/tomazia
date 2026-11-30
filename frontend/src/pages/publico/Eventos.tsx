@@ -135,8 +135,13 @@ function prepararCartoes(eventos: EventoPublico[], agora: Date): CartaoDeEvento[
   }
 }
 
-/** Um cartão, e nada nele recebe `Tab` (2.2). */
-function CartaoDoEvento({ evento, data, bloco }: CartaoDeEvento): ReactElement {
+/**
+ * Um cartão, e nada nele recebe `Tab` (2.2).
+ *
+ * Exportado só para o `PreVisualizacao.test.tsx` da gestão (R-03, 3.8), que o desenha ao lado
+ * da pré-visualização e compara os dois: a gestão copia o markup e não o importa.
+ */
+export function CartaoDoEvento({ evento, data, bloco }: CartaoDeEvento): ReactElement {
   /*
    * O cartaz desaparece do cartão quando a imagem não chega (6.3). Um 404 em
    * `/media/` é um caso normal e não uma avaria: a F2-08 importou nomes de

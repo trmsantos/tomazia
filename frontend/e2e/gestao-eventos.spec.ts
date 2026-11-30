@@ -13,6 +13,7 @@ import {
   type RespostaEventosGestao,
 } from "../src/testes/gestao";
 import { fingirInfoFixo } from "./apoio/cabecalho";
+import { medirDourados, medirNaFolha, provaDoMedidor } from "./apoio/dourados";
 import { fingirEmentaFixa } from "./apoio/ementa";
 import { focarPorTeclado } from "./apoio/foco";
 import { fingirApiDeSessao } from "./apoio/gestao";
@@ -774,3 +775,114 @@ test.describe("alvos de 44 × 44 (Q-04) e foco visível, a 390 × 844", () => {
     expect(await semEstilo(page)).toBe(0);
   });
 });
+
+/**
+ * R-03, 3.8 — os eventos no estilo B, medidos pelo que está pintado. Os controlos da F4-03 (D4)
+ * não mudam e têm os testes acima.
+ *
+ * **Prova:** que o «Novo evento» é o único dourado do ecrã, pela cor computada **e** pelo
+ * `data-variante` (R-03, 6); que a Folha do evento não tem dourado nenhum e que os
+ * `<input type="date">` e `type="time"` verdadeiros dela têm `color-scheme: light` computado (o
+ * ícone do calendário e do relógio desenha-se escuro sobre o papel, Foco 2); que o bloco da data
+ * do arquivo fica esbatido sem o fundo do destaque e o cartão continua opaco (D4).
+ *
+ * **Deixa passar:** a cor do ícone nativo em si (o browser não a expõe): lê-se o
+ * `color-scheme`, que é o que a decide, e a captura mostra-a.
+ */
+for (const [largura, altura] of [
+  [390, 844],
+  [1024, 768],
+] as const) {
+  test.describe(`estilo B (R-03), a ${String(largura)} × ${String(altura)}`, () => {
+    test.use({ viewport: { width: largura, height: altura } });
+    const tocar = (l: Locator) => (largura === 390 ? l.tap() : l.click());
+
+    test("«Novo evento» é o único dourado, pela cor e pelo data-variante", async ({ page }) => {
+      await abrir(page);
+      const novo = botao(page, T.novoEvento);
+      await expect(novo).toHaveAttribute("data-variante", "dourado");
+      await expect(page.locator('[data-variante="dourado"]')).toHaveCount(1);
+
+      await provaDoMedidor(page);
+      const medicao = await medirDourados(page);
+      expect(medicao.vistos, "o medidor leu o ecrã").toBeGreaterThan(20);
+      const alcancaveis = medicao.dourados.filter((d) => d.alcancavel);
+      expect(alcancaveis, "um só dourado alcançável").toHaveLength(1);
+      expect(alcancaveis[0]?.dourado, "o dourado pintado é a variante declarada").toBe(true);
+
+      // E é o «Novo evento» que está pintado de dourado, e não outro com o mesmo atributo.
+      const cores = await novo.evaluate((el) => {
+        const prova = document.createElement("span");
+        prova.style.color = "var(--cor-dourado-latao)";
+        document.body.append(prova);
+        const dourado = getComputedStyle(prova).color;
+        prova.remove();
+        return { fundo: getComputedStyle(el).backgroundColor, dourado };
+      });
+      expect(cores.dourado, "guarda: li o token do dourado").not.toBe("");
+      expect(cores.fundo).toBe(cores.dourado);
+    });
+
+    test("a Folha do evento: date e time em color-scheme light e nenhum dourado", async ({
+      page,
+    }) => {
+      await abrir(page);
+      await tocar(botao(page, T.novoEvento));
+      const f = folha(page, T.tituloCriar);
+      await expect(f).toBeVisible();
+      await preencher(page, { titulo: "Fado novo", data: "2026-11-20", hora: "22:00" });
+      await expect(f.getByText(T.assimApareceTitulo)).toBeVisible();
+
+      const esquemas = await f.evaluate((dialogo) => {
+        const ler = (tipo: string): string[] =>
+          [...dialogo.querySelectorAll(`input[type="${tipo}"]`)].map(
+            (campo) => getComputedStyle(campo).colorScheme,
+          );
+        return { data: ler("date"), hora: ler("time") };
+      });
+      // Regra 10: sem os campos, um `[]` passava por «todos claros».
+      expect(esquemas.data, "o campo de data da Folha").toEqual(["light"]);
+      expect(esquemas.hora, "o campo de hora da Folha").toEqual(["light"]);
+
+      await medirNaFolha(
+        page,
+        "Folha do evento",
+        f.getByRole("button", { name: T.publicar }),
+        async (ecra) => {
+          await provaDoMedidor(page);
+          const medicao = await medirDourados(page);
+          expect(medicao.vistos, `[${ecra}] o medidor leu a Folha`).toBeGreaterThan(20);
+          expect(
+            medicao.dourados.filter((d) => d.alcancavel).map((d) => d.descricao),
+            `[${ecra}] nenhum dourado com a Folha aberta (R-03, D1)`,
+          ).toEqual([]);
+        },
+      );
+    });
+
+    test("o arquivo esbate o bloco da data, não o cartão (D4)", async ({ page }) => {
+      await abrir(page);
+      await tocar(botao(page, T.verOArquivo(2)));
+      const ler = (nome: string) =>
+        linha(page, nome).evaluate((li) => {
+          const bloco = [...li.querySelectorAll('span[aria-hidden="true"]')].find(
+            (s) => (s.textContent ?? "") !== "",
+          );
+          if (bloco === undefined) return null;
+          return {
+            fundo: getComputedStyle(bloco).backgroundColor,
+            borda: getComputedStyle(bloco).borderTopWidth,
+            opacidade: getComputedStyle(li).opacity,
+          };
+        });
+      const proximo = await ler("Fado ao vivo");
+      const passado = await ler("Noite de samba");
+      expect(proximo, "guarda: o próximo tem bloco").not.toBeNull();
+      expect(passado, "guarda: o passado tem bloco").not.toBeNull();
+      expect(proximo?.fundo, "o próximo tem o fundo do destaque").not.toBe("rgba(0, 0, 0, 0)");
+      expect(passado?.fundo, "o passado não tem fundo").toBe("rgba(0, 0, 0, 0)");
+      expect(parseFloat(passado?.borda ?? "0"), "o passado tem borda").toBeGreaterThan(0);
+      expect(passado?.opacidade, "o cartão do passado não é esbatido").toBe("1");
+    });
+  });
+}

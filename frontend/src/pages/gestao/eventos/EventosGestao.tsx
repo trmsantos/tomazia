@@ -2,7 +2,9 @@ import type { ReactElement } from "react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { AvisoTemporario } from "../../../components/ui/AvisoTemporario";
-import { Botao } from "../../../components/ui/Botao";
+import { Botao, classesDeBotao } from "../../../components/ui/Botao";
+import { Cartao } from "../../../components/ui/Cartao";
+import { Esqueleto as Barra, RegiaoEmCarga } from "../../../components/ui/Esqueleto";
 import { EstadoVazio } from "../../../components/ui/EstadoVazio";
 import { juntar } from "../../../components/ui/juntar";
 import { ErroDaApi } from "../../../lib/api/cliente";
@@ -22,6 +24,7 @@ import { executar, type Falha } from "../ementa/pedidos";
 import type { Registar } from "../ementa/tipos";
 import { armarPrazo } from "../prazo";
 import { useSessaoDaGestao } from "../SessaoDaGestao";
+import { TituloDoDestino } from "../TituloDoDestino";
 import { formatarDataNaGestao } from "./data-na-gestao";
 import {
   FolhaDoEvento,
@@ -83,8 +86,13 @@ const QUANTOS_O_SITE_MOSTRA = 3;
 const LINHAS_DO_ARQUIVO = 20;
 
 const LISTA_VAZIA: ListaDeEventos = { proximos: [], rascunhos: [], arquivo: [] };
-const CAMADA =
-  "superficie-painel flex flex-col gap-4 rounded-cartao border border-contorno-superficie p-4";
+/**
+ * Cada parte (próximos, rascunhos, arquivo) é uma secção sem cartão: os cartões são os eventos
+ * (R-03, 3.8; saiu o painel).
+ */
+const PARTE = "flex flex-col gap-3";
+const TITULO_DA_PARTE = "font-seccao text-seccao text-texto";
+const LISTA = "flex flex-col gap-2";
 
 function ondeEsta(lista: ListaDeEventos, id: number): Onde {
   const indice = lista.proximos.findIndex((e) => e.id === id);
@@ -117,26 +125,42 @@ function avisoDePublicado(titulo: string, onde: Onde): string {
   return TEXTOS.publicadoNoSite(titulo);
 }
 
+/**
+ * A espera (ADR 0024; R-03, D3.4): por parte, a barra do `<h2>` e dois cartões com o desenho do
+ * esqueleto público dos eventos (o lugar do bloco da data e duas barras). Sem `<li>` e sem
+ * regiões: nada aqui se lê como uma lista de eventos.
+ */
 function Esqueleto(): ReactElement {
   return (
-    <div className="flex flex-col gap-4">
-      {[3, 2].map((barras) => (
-        <div key={barras} aria-busy="true" className={CAMADA}>
-          {Array.from({ length: barras }, (_, n) => (
-            <div
-              key={n}
-              className={`h-4 rounded-pequeno bg-fio-interno ${n % 2 === 0 ? "w-3/4" : "w-1/2"}`}
-            />
-          ))}
+    <RegiaoEmCarga ocupada className="flex flex-col gap-6">
+      {[0, 1].map((parte) => (
+        <div key={parte} className={PARTE}>
+          <Barra largura="1/3" altura="seccao" />
+          <div className={LISTA}>
+            {[0, 1].map((n) => (
+              <Cartao key={n} escondido>
+                <div className="flex items-start gap-3">
+                  <div className="w-bloco-data flex-none">
+                    <Barra largura="full" altura="toque" forma="bloco" />
+                  </div>
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                    <Barra largura="3/4" altura="corpo" />
+                    <Barra largura="1/2" altura="nota" />
+                  </div>
+                </div>
+              </Cartao>
+            ))}
+          </div>
         </div>
       ))}
-    </div>
+    </RegiaoEmCarga>
   );
 }
 
 /**
  * «Ver o arquivo (n)»: um botão secundário com `aria-expanded` e `aria-controls`, que o `Botao`
- * não aceita. As mesmas classes do `Botao` secundário (a gestão não mexe em `components/ui/`).
+ * não aceita. As classes são as do `Botao` secundário, pelo `classesDeBotao` (R-03, D5), e não
+ * uma cópia.
  */
 function BotaoDoArquivo({
   aberto,
@@ -158,13 +182,8 @@ function BotaoDoArquivo({
       aria-expanded={aberto}
       aria-controls={idDaLista}
       onClick={aoTocar}
-      className={juntar(
-        "inline-flex items-center justify-center gap-2 self-start",
-        "min-h-toque min-w-toque rounded-pequeno px-6",
-        "font-corpo text-corpo font-forte text-center",
-        "border border-contorno text-texto",
-        "transition-transform duration-curta ease-curva active:translate-y-premido",
-      )}
+      data-variante="secundario"
+      className={juntar(classesDeBotao("secundario"), "self-start")}
     >
       {aberto ? TEXTOS.esconderOArquivo : TEXTOS.verOArquivo(total)}
     </button>
@@ -766,8 +785,8 @@ export function EventosGestao(): ReactElement {
   } else {
     corpo = (
       <>
-        <section aria-labelledby={idDosProximos} className={CAMADA}>
-          <h2 id={idDosProximos} className="text-seccao font-forte text-texto">
+        <section aria-labelledby={idDosProximos} className={PARTE}>
+          <h2 id={idDosProximos} className={TITULO_DA_PARTE}>
             {TEXTOS.proximos}
           </h2>
           {lista.proximos.length === 0 ? (
@@ -782,7 +801,7 @@ export function EventosGestao(): ReactElement {
           ) : (
             <>
               <p className="text-nota text-texto-suave">{TEXTOS.linhaDosProximos}</p>
-              <ul>
+              <ul className={LISTA}>
                 {lista.proximos.flatMap((evento, indice) => {
                   const itens = [linha(evento, false)];
                   // Entre a terceira e a quarta: onde o site corta.
@@ -791,7 +810,7 @@ export function EventosGestao(): ReactElement {
                       <li
                         key="divisoria"
                         aria-label={TEXTOS.divisoria}
-                        className="border-t border-fio-interno py-3 text-nota text-texto"
+                        className="py-2 text-nota text-texto"
                       >
                         {TEXTOS.divisoria}
                       </li>,
@@ -805,18 +824,18 @@ export function EventosGestao(): ReactElement {
         </section>
 
         {lista.rascunhos.length > 0 && (
-          <section aria-labelledby={idDosRascunhos} className={CAMADA}>
-            <h2 id={idDosRascunhos} className="text-seccao font-forte text-texto">
+          <section aria-labelledby={idDosRascunhos} className={PARTE}>
+            <h2 id={idDosRascunhos} className={TITULO_DA_PARTE}>
               {TEXTOS.rascunhos}
             </h2>
             <p className="text-nota text-texto-suave">{TEXTOS.linhaDosRascunhos}</p>
-            <ul>{lista.rascunhos.map((evento) => linha(evento, false))}</ul>
+            <ul className={LISTA}>{lista.rascunhos.map((evento) => linha(evento, false))}</ul>
           </section>
         )}
 
         {lista.arquivo.length > 0 && (
-          <section aria-labelledby={idDoTituloDoArquivo} className={CAMADA}>
-            <h2 id={idDoTituloDoArquivo} className="text-seccao font-forte text-texto">
+          <section aria-labelledby={idDoTituloDoArquivo} className={PARTE}>
+            <h2 id={idDoTituloDoArquivo} className={TITULO_DA_PARTE}>
               {TEXTOS.arquivo}
             </h2>
             <BotaoDoArquivo
@@ -832,7 +851,9 @@ export function EventosGestao(): ReactElement {
             />
             {passadosAbertos && (
               <>
-                <ul id={idDoArquivo}>{passadosAMostrar.map((evento) => linha(evento, true))}</ul>
+                <ul id={idDoArquivo} className={LISTA}>
+                  {passadosAMostrar.map((evento) => linha(evento, true))}
+                </ul>
                 {emFalta > 0 && (
                   <Botao larguraTotal onClick={mostrarMais}>
                     {TEXTOS.mostrarMais(Math.min(LINHAS_DO_ARQUIVO, emFalta))}
@@ -848,9 +869,7 @@ export function EventosGestao(): ReactElement {
 
   return (
     <>
-      <h1 tabIndex={-1} className="pb-3 pt-8 font-titulo text-titulo text-texto">
-        {TEXTOS.titulo}
-      </h1>
+      <TituloDoDestino>{TEXTOS.titulo}</TituloDoDestino>
 
       <div className="flex flex-col gap-4">
         <div>
@@ -858,6 +877,8 @@ export function EventosGestao(): ReactElement {
             ref={(no) => {
               registar("novo")(no);
             }}
+            // O único dourado do ecrã (R-03, 3.8); era secundário.
+            variante="dourado"
             // Sem a hora de Lisboa a folha não escreve datas: o ecrã diz-o e não abre.
             desativado={semLisboa}
             onClick={() => {
