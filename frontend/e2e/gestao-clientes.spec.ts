@@ -10,6 +10,7 @@ import {
 } from "../src/testes/clientes-dados";
 import { TEXTOS_CLIENTES as T } from "../src/testes/clientes-gestao-textos";
 import { TEXTOS_DA_GESTAO as TG } from "../src/testes/gestao";
+import { medirDourados, provaDoMedidor } from "./apoio/dourados";
 import {
   abrirClientes,
   aviso,
@@ -651,3 +652,76 @@ test.describe("o ecrã nunca guarda a lista fora da memória (secção 2)", () =
     await expect(itens(page)).toHaveCount(3);
   });
 });
+
+/**
+ * R-03, 3.10 — os Clientes no estilo B, a 390 e a 1024.
+ *
+ * **Prova:** nenhum dourado pela cor computada (e nenhum `data-variante="dourado"`), na lista e com
+ * a Folha de eliminar aberta; a lista é um cartão papel (fundo diferente do creme da página) e a
+ * última linha não tem fio.
+ * **Deixa passar:** o contraste do perigo na Folha (está em `contraste.test.ts`).
+ * A comparação do `:hover` do «Eliminar» (acima) compara o botão com ele próprio e não depende do
+ * âmbito: revista no R-03, fica como está.
+ */
+for (const [largura, altura] of [
+  [390, 844],
+  [1024, 768],
+] as const) {
+  test.describe(`estilo B (R-03), a ${String(largura)} × ${String(altura)}`, () => {
+    test.use({ viewport: { width: largura, height: altura }, hasTouch: largura === 390 });
+
+    test("nenhum dourado, na lista e na Folha de eliminar", async ({ page }) => {
+      await abrirClientes(page);
+      await expect(page.locator('[data-variante="dourado"]')).toHaveCount(0);
+      await provaDoMedidor(page);
+      const medicao = await medirDourados(page);
+      expect(medicao.vistos, "o medidor leu o ecrã").toBeGreaterThan(20);
+      expect(medicao.dourados.filter((d) => d.alcancavel).map((d) => d.descricao)).toEqual([]);
+
+      const clique = (alvo: Locator): Promise<void> =>
+        largura === 390 ? alvo.tap() : alvo.click();
+      await clique(botoesEliminar(page).first());
+      const folha = folhaDeEliminar(page);
+      await expect(folha).toBeVisible();
+      // O principal desta Folha é `perigo`, e não bordo-noite: por isso não se usa o `medirNaFolha`
+      // (que exige o bordo-noite). Espera-se pela animação e mede-se a Folha parada.
+      await page.evaluate(() =>
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => undefined)),
+        ),
+      );
+      const naFolha = await medirDourados(page);
+      expect(naFolha.vistos, "o medidor leu a Folha").toBeGreaterThan(20);
+      expect(
+        naFolha.dourados.filter((d) => d.alcancavel).map((d) => d.descricao),
+        "nenhum dourado com a Folha aberta (R-03, D1)",
+      ).toEqual([]);
+    });
+
+    test("a lista é um cartão papel sobre o creme e a última linha não tem fio", async ({
+      page,
+    }) => {
+      await abrirClientes(page);
+      const dados = await page.evaluate(() => {
+        const lista = document.querySelector("main ul");
+        if (lista === null) return null;
+        const linhas = [...lista.children];
+        const ultima = linhas[linhas.length - 1];
+        return {
+          fundoDaLista: getComputedStyle(lista).backgroundColor,
+          fundoDaPagina: getComputedStyle(document.body).backgroundColor,
+          fioDaPrimeira: getComputedStyle(linhas[0] as Element).borderBottomWidth,
+          fioDaUltima: ultima === undefined ? null : getComputedStyle(ultima).borderBottomWidth,
+        };
+      });
+      expect(dados, "guarda: achei a lista").not.toBeNull();
+      expect(dados?.fundoDaLista).not.toBe("rgba(0, 0, 0, 0)");
+      expect(dados?.fundoDaLista, "o papel não é o creme da página").not.toBe(dados?.fundoDaPagina);
+      expect(parseFloat(dados?.fioDaPrimeira ?? "0")).toBeGreaterThan(0);
+      expect(parseFloat(dados?.fioDaUltima ?? "1")).toBe(0);
+    });
+  });
+}

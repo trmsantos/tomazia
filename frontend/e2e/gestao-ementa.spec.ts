@@ -394,6 +394,18 @@ test.describe("adicionar e editar produto", () => {
     expect(pedidosDe(servidor, "PATCH").map((p) => p.corpo)).toEqual([{ nome: "Tinto da casa" }]);
   });
 
+  // R-03, Tarefa 8: a seta do <select> da Folha do produto desenha-se escura sobre o papel; o
+  // `color-scheme` é o que a decide (o browser não expõe a cor da seta).
+  test("o <select> da Folha do produto tem color-scheme light", async ({ page }) => {
+    await abrir(page);
+    await page.getByRole("button", { name: VINHO, exact: true }).tap();
+    const folha = page.getByRole("dialog", { name: T.tituloEditar });
+    const esquema = await folha
+      .getByLabel(T.etiquetaCategoria)
+      .evaluate((el) => ({ tag: el.tagName, esquema: getComputedStyle(el).colorScheme }));
+    expect(esquema).toEqual({ tag: "SELECT", esquema: "light" });
+  });
+
   test("editar a categoria: aparece no fim da outra", async ({ page }) => {
     const servidor = await abrir(page);
     await page.getByRole("button", { name: VINHO, exact: true }).tap();

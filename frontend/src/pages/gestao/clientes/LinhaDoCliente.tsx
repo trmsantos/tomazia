@@ -32,7 +32,7 @@ export function LinhaDoCliente({
 }): ReactElement {
   const idDoNome = `cliente-nome-${String(indice)}`;
   return (
-    <li className="flex gap-3 border-b border-fio-interno py-3">
+    <li className="flex gap-3 border-b border-fio-interno py-3 last:border-b-0">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <p id={idDoNome} className="break-words text-corpo font-forte text-texto">
           {cliente.nome}

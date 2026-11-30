@@ -3,7 +3,9 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { AvisoTemporario } from "../../../components/ui/AvisoTemporario";
 import { Botao } from "../../../components/ui/Botao";
+import { Cartao, classesDeCartao } from "../../../components/ui/Cartao";
 import { EstadoVazio } from "../../../components/ui/EstadoVazio";
+import { Esqueleto, RegiaoEmCarga } from "../../../components/ui/Esqueleto";
 import { ErroDaApi } from "../../../lib/api/cliente";
 import {
   descarregarClientesCsv,
@@ -13,6 +15,7 @@ import {
 } from "../../../lib/api/gestao-clientes";
 import { eCliqueSimples, navegar } from "../navegacao";
 import { PRAZO_DO_FICHEIRO_MS, armarPrazo } from "../prazo";
+import { TituloDoDestino } from "../TituloDoDestino";
 import { useSessaoDaGestao } from "../SessaoDaGestao";
 import { FolhaEliminarCliente } from "./FolhaEliminarCliente";
 import { LinhaDoCliente } from "./LinhaDoCliente";
@@ -65,14 +68,6 @@ type Modo = "inicial" | "silencioso";
 type Verificacao = { cliente: ClienteGestao; fase: "a-verificar" | "sem-confirmar" };
 
 type PedidoDeFoco = { alvo: "titulo" | "estado" } | { alvo: "eliminar"; id: number };
-
-function Titulo(): ReactElement {
-  return (
-    <h1 tabIndex={-1} className="pb-3 pt-8 font-titulo text-titulo text-texto">
-      {T.titulo}
-    </h1>
-  );
-}
 
 /** Descarrega o ficheiro com um `<a download>` no DOM só o tempo do clique (o Safari exige-o). */
 function descarregar(href: string, nome: string): void {
@@ -438,17 +433,21 @@ export function ClientesGestao(): ReactElement {
   if (estado.estado === "a-carregar") {
     // O esqueleto não tem texto: quatro blocos com duas barras e o lugar do «Eliminar» (spec 5.5).
     corpo = (
-      <div aria-busy="true" className="flex flex-col">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="flex gap-3 border-b border-fio-interno py-3">
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
-              <div className="h-4 w-1/2 rounded-pequeno bg-fio-interno" />
-              <div className="h-4 w-3/4 rounded-pequeno bg-fio-interno" />
+      <RegiaoEmCarga ocupada>
+        <Cartao escondido>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex gap-3 py-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <Esqueleto largura="1/2" altura="corpo" />
+                <Esqueleto largura="3/4" altura="nota" />
+              </div>
+              <div className="w-miniatura flex-none">
+                <Esqueleto largura="full" altura="toque" forma="bloco" />
+              </div>
             </div>
-            <div className="min-h-toque w-miniatura shrink-0 rounded-pequeno bg-fio-interno" />
-          </div>
-        ))}
-      </div>
+          ))}
+        </Cartao>
+      </RegiaoEmCarga>
     );
   } else if (estado.estado === "erro") {
     corpo = (
@@ -475,7 +474,7 @@ export function ClientesGestao(): ReactElement {
     const visiveis = clientes.slice(0, limite);
     corpo = (
       <>
-        <ul>
+        <ul className={`${classesDeCartao("papel")} px-4`}>
           {visiveis.map((cliente, indice) => (
             <LinhaDoCliente
               key={cliente.id}
@@ -515,7 +514,7 @@ export function ClientesGestao(): ReactElement {
 
   return (
     <>
-      <Titulo />
+      <TituloDoDestino>{T.titulo}</TituloDoDestino>
       <a
         href="/gestao/mais"
         onClick={(evento) => {
@@ -533,7 +532,7 @@ export function ClientesGestao(): ReactElement {
           id={idDoTitulo}
           ref={titulo}
           tabIndex={-1}
-          className="text-seccao font-forte text-texto"
+          className="font-seccao text-seccao text-texto"
         >
           {tituloDaSeccao}
         </h2>

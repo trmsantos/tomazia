@@ -28,6 +28,7 @@ import {
 import { abrirAFolha, folhaDoWifi } from "./apoio/cabecalho";
 import { ID_DA_PASSWORD, TEXTOS_DO_WIFI } from "../src/testes/cabecalho";
 import { abrirAEmenta, fingirEmentaFixa } from "./apoio/ementa";
+import { medirDourados, provaDoMedidor } from "./apoio/dourados";
 import { focarPorTeclado } from "./apoio/foco";
 import { fingirApiDeSessao } from "./apoio/gestao";
 import {
@@ -756,5 +757,98 @@ test.describe("rato, 1024 × 768", () => {
     const botao = await guardarBotao(page).boundingBox();
     expect((botao?.y ?? 0) + (botao?.height ?? 0)).toBeLessThanOrEqual(768);
     await expect(navegacao(page)).toBeVisible();
+  });
+});
+
+/**
+ * R-03, 3.9 — as Definições no estilo B.
+ *
+ * **Prova:** a barra de guardar assenta INTEIRA por cima da barra flutuante a 360 e a 390
+ * (`getBoundingClientRect`: o fundo da barra de guardar não passa do topo da barra flutuante) e em
+ * baixo a 1024 (a barra flutuante é a coluna lateral); o `type="time"` tem `color-scheme: light`;
+ * nenhum dourado pela cor computada.
+ *
+ * **Deixa passar:** a cor do ícone do relógio (o browser não a expõe; a captura mostra-a).
+ */
+for (const largura of [360, 390] as const) {
+  test.describe(`estilo B (R-03), a ${String(largura)} px`, () => {
+    test.use({ viewport: { width: largura, height: 844 } });
+
+    test("a barra de guardar fica inteira acima da barra flutuante", async ({ page }) => {
+      await abrir(page);
+      const medidas = await page.evaluate(() => {
+        const barraDeGuardar = [...document.querySelectorAll("form > div")].find(
+          (no) => no.querySelector('button[type="submit"]') !== null,
+        );
+        const flutuante = document.querySelector("nav[aria-label]");
+        if (barraDeGuardar === undefined || flutuante === null) return null;
+        const a = barraDeGuardar.getBoundingClientRect();
+        const f = flutuante.getBoundingClientRect();
+        return {
+          guardarTopo: a.top,
+          guardarFundo: a.bottom,
+          flutuanteTopo: f.top,
+          janela: window.innerHeight,
+        };
+      });
+      expect(medidas, "guarda: achei a barra de guardar e a flutuante").not.toBeNull();
+      expect(
+        medidas?.guardarTopo ?? -1,
+        "a barra de guardar está na janela",
+      ).toBeGreaterThanOrEqual(0);
+      expect(
+        medidas?.guardarFundo ?? Infinity,
+        "o fundo da barra de guardar não entra na barra flutuante",
+      ).toBeLessThanOrEqual((medidas?.flutuanteTopo ?? 0) + 0.5);
+    });
+
+    test("o type=time tem color-scheme light e o ecrã não tem dourado", async ({ page }) => {
+      await abrir(page);
+      await grupo(page, "segunda").scrollIntoViewIfNeeded();
+      const esquemas = await page.evaluate(() =>
+        [...document.querySelectorAll('input[type="time"]')].map(
+          (el) => getComputedStyle(el).colorScheme,
+        ),
+      );
+      expect(esquemas.length, "guarda: há campos de hora").toBeGreaterThan(0);
+      expect(new Set(esquemas)).toEqual(new Set(["light"]));
+
+      await expect(page.locator('[data-variante="dourado"]')).toHaveCount(0);
+      await provaDoMedidor(page);
+      const medicao = await medirDourados(page);
+      expect(medicao.vistos, "o medidor leu o ecrã").toBeGreaterThan(20);
+      expect(medicao.dourados.filter((d) => d.alcancavel).map((d) => d.descricao)).toEqual([]);
+    });
+  });
+}
+
+test.describe("estilo B (R-03), a 1024 × 768", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, isMobile: false, hasTouch: false });
+
+  test("a barra de guardar assenta no fundo da janela, sem o espaço da barra flutuante", async ({
+    page,
+  }) => {
+    await abrir(page);
+    const fundo = await page.evaluate(() => {
+      const barra = [...document.querySelectorAll("form > div")].find(
+        (no) => no.querySelector('button[type="submit"]') !== null,
+      );
+      return barra === undefined
+        ? null
+        : { b: barra.getBoundingClientRect().bottom, j: window.innerHeight };
+    });
+    expect(fundo, "guarda: achei a barra de guardar").not.toBeNull();
+    expect(fundo?.b ?? 0, "a barra de guardar encosta ao fundo").toBeGreaterThanOrEqual(
+      (fundo?.j ?? 0) - 1,
+    );
+    expect(fundo?.b ?? Infinity).toBeLessThanOrEqual((fundo?.j ?? 0) + 0.5);
+  });
+
+  test("nenhum dourado", async ({ page }) => {
+    await abrir(page);
+    await expect(page.locator('[data-variante="dourado"]')).toHaveCount(0);
+    await provaDoMedidor(page);
+    const medicao = await medirDourados(page);
+    expect(medicao.dourados.filter((d) => d.alcancavel)).toEqual([]);
   });
 });
