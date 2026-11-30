@@ -14,8 +14,11 @@
  * `src/pages/publico/Ementa.test.tsx` trata disso. E a ordem visual, que em
  * jsdom não existe.
  *
- * Desde a F3-03 o `<h1>` vive dentro do cabeçalho fixo, e é de lá que ele
- * chega a esta árvore. Continua a ser um só e continua a ser o nome do bar.
+ * Desde o R-02 (D4) o `<h1>` é o texto «Bar da Tomazia» do cartão de cima,
+ * primeiro filho do `<main>`; o logótipo do cabeçalho passou a decorativo.
+ * Continua a ser um só, continua a ser o nome do bar, e vem antes do
+ * `<h2> Ementa` (o teste «de 1 a 3 sem saltar» exige que a página comece no
+ * `h1`).
  */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -86,6 +89,18 @@ describe("a página pública", () => {
     expect(screen.getByRole("heading", { name: NOME_DO_BAR, level: 1 })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 
+    // R-02, D4: o `<h1>` é texto, no cartão de cima, dentro do `<main>` e
+    // antes do `<h2> Ementa`; o cabeçalho já não tem `<h1>`.
+    const titulo = screen.getByRole("heading", { name: NOME_DO_BAR, level: 1 });
+    expect(titulo.textContent).toBe(NOME_DO_BAR);
+    expect(titulo.closest("main")).not.toBeNull();
+    expect(titulo.closest("header")).toBeNull();
+    const ementa = screen.getByRole("heading", { level: 2, name: "Ementa" });
+    expect(
+      titulo.compareDocumentPosition(ementa) & Node.DOCUMENT_POSITION_FOLLOWING,
+      "o <h1> vem antes do <h2> Ementa",
+    ).toBeTruthy();
+
     limpar();
   });
 
@@ -103,9 +118,18 @@ describe("a página pública", () => {
   it("os títulos vão de 1 a 3 sem saltar um nível", async () => {
     const { container, limpar } = await desenhar();
 
-    const niveis = [...container.querySelectorAll("h1, h2, h3, h4, h5, h6")].map((titulo) =>
-      Number(titulo.tagName.slice(1)),
-    );
+    /*
+     * R-02, D4: o `<h1>` passou para o cartão de cima, dentro do `<main>`, e o
+     * `<h2>` da Folha do WiFi (que vive no cabeçalho) ficou antes dele no DOM.
+     * Uma Folha fechada é um `<dialog>` sem `open`: não se desenha e não está
+     * na árvore de acessibilidade, por isso os títulos dela não contam aqui.
+     * Guarda: as Folhas estão lá, fechadas — sem elas o filtro não provava nada.
+     */
+    expect(container.querySelectorAll("dialog:not([open]) h2").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll("dialog[open]")).toHaveLength(0);
+    const niveis = [...container.querySelectorAll("h1, h2, h3, h4, h5, h6")]
+      .filter((titulo) => titulo.closest("dialog:not([open])") === null)
+      .map((titulo) => Number(titulo.tagName.slice(1)));
 
     expect(niveis[0], "a página começa no h1").toBe(1);
 
@@ -118,6 +142,46 @@ describe("a página pública", () => {
     });
 
     expect(saltos, "sem saltos: h1 → h2 → h3 (F3-02, secção 2)").toEqual([]);
+
+    limpar();
+  });
+
+  /*
+   * R-02, secção 2 e 3.1: a página inteira vive num invólucro creme. O
+   * `<body>` continua bordo-noite, porque o `index.html` é o mesmo da
+   * gestão; o creme é do `App`. O rodapé fica dentro do invólucro e fora do
+   * `<main>`, depois dele.
+   *
+   * **Deixa passar:** a cor pintada e o `min-h-dvh` a chegar ao fundo da
+   * janela, que em jsdom não existem (o `e2e/cabecalho.spec.ts` lê o fundo
+   * do invólucro).
+   */
+  it("R-02: a página vive num invólucro creme", async () => {
+    const { container, limpar } = await desenhar();
+
+    const involucro = container.firstElementChild;
+    expect(involucro, "o `App` desenha um invólucro").not.toBeNull();
+    expect(involucro).toHaveClass("superficie-creme", "min-h-dvh");
+    expect(involucro?.querySelector("header"), "o cabeçalho vive no invólucro").not.toBeNull();
+    expect(involucro?.querySelector("main"), "o `<main>` vive no invólucro").not.toBeNull();
+
+    limpar();
+  });
+
+  it("R-02: o rodapé vem depois do `<main>`, fora dele", async () => {
+    const { container, limpar } = await desenhar();
+
+    const rodape = screen.getByRole("contentinfo");
+    expect(rodape).toHaveTextContent("Bar da Tomazia · Estarreja");
+
+    const principal = container.querySelector("main");
+    if (principal === null) throw new Error("não encontrei o `<main>` — não verifiquei a ordem");
+    expect(principal.contains(rodape), "o rodapé fica fora do `<main>`").toBe(false);
+    expect(
+      principal.compareDocumentPosition(rodape) & Node.DOCUMENT_POSITION_FOLLOWING,
+      "o rodapé vem depois do `<main>`",
+    ).toBeTruthy();
+    expect(container.firstElementChild?.contains(rodape), "e dentro do invólucro creme").toBe(true);
 
     limpar();
   });

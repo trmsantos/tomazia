@@ -101,9 +101,9 @@ e a seis ecrãs da gestão.
 ### Página pública (de cima para baixo)
 
 1. Cabeçalho: logótipo à esquerda e botão "WiFi" bordô-noite à direita.
-2. Cartão bordô com "Bar da Tomazia", a frase **"Estarreja · café, cervejas
-   e petiscos"** (o Tomás pediu para ficar; o dominio-bar confirma que
-   descreve o bar antes do merge) e a cápsula do estado ("Aberto até às
+2. Cartão bordô com "Bar da Tomazia", a frase **"Estarreja · café e bar"**
+   (decidida pelo Tomás em 2026-11-27, depois de o dominio-bar recusar
+   "petiscos" na primeira proposta) e a cápsula do estado ("Aberto até às
    02:00"), que vem do mesmo cálculo da F3-06a.
 3. Chips de categoria em cápsula, fixos ao deslizar; o ativo é bordô-noite.
 4. Ementa: título de secção, título de categoria e **um cartão por

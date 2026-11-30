@@ -4,9 +4,11 @@ import type { ReactElement } from "react";
 import { ErroDaApi } from "./lib/api/cliente";
 import { obterInfo } from "./lib/api/publico";
 import { Cabecalho } from "./pages/publico/Cabecalho";
+import { CartaoDeCima } from "./pages/publico/CartaoDeCima";
 import { Ementa } from "./pages/publico/Ementa";
 import { Eventos } from "./pages/publico/Eventos";
 import { Galeria } from "./pages/publico/Galeria";
+import { Rodape } from "./pages/publico/Rodape";
 import { VisitaNos } from "./pages/publico/VisitaNos";
 import type { EstadoDaSeccao } from "./pages/publico/VisitaNos";
 
@@ -19,8 +21,8 @@ import type { EstadoDaSeccao } from "./pages/publico/VisitaNos";
  * cabeçalho.
  *
  * A hierarquia é `h1` → `h2` → `h3`, sem saltos: o `h1` é o nome do bar, que
- * desde a F3-03 vive dentro do cabeçalho fixo, o `h2` é o título da ementa e
- * os `h3` são os das categorias.
+ * desde o R-02 (D4) é o texto do cartão de cima, primeiro filho do `<main>`;
+ * o `h2` é o título da ementa e os `h3` são os das categorias.
  */
 
 /**
@@ -37,10 +39,11 @@ import type { EstadoDaSeccao } from "./pages/publico/VisitaNos";
  */
 function App(): ReactElement {
   /*
-   * O mesmo estado vai para o cabeçalho e para a secção «Visita-nos» (F3-06a,
-   * 2.3). O `falhou` traz o estado HTTP do erro — `null` quando não houve
-   * resposta — para a secção escolher a linha do erro; não é payload, e o
-   * cabeçalho, que só olha para o `estado`, não precisa de o saber.
+   * O mesmo estado vai para o cabeçalho, para o cartão de cima (R-02) e para
+   * a secção «Visita-nos» (F3-06a, 2.3). O `falhou` traz o estado HTTP do
+   * erro — `null` quando não houve resposta — para a secção escolher a linha
+   * do erro; não é payload, e o cabeçalho e o cartão de cima, que só olham
+   * para o `estado`, não precisam de o saber.
    */
   const [info, setInfo] = useState<EstadoDaSeccao>({ estado: "a-carregar" });
   const [tentativa, setTentativa] = useState(0);
@@ -112,7 +115,18 @@ function App(): ReactElement {
   );
 
   return (
-    <>
+    /*
+     * O invólucro creme (R-02, secção 2 e 3.1). O `<body>` continua a pintar
+     * o bordo-noite do `:root`, porque o `index.html` é o mesmo da gestão; a
+     * página pública passa a creme aqui dentro. O `min-h-dvh` leva o creme
+     * até ao fundo da janela quando a página é curta.
+     *
+     * Tudo o que o `App` desenha fica cá dentro, as Folhas incluídas: um
+     * `<dialog>` herda os papéis do antepassado no DOM, e não da camada de
+     * topo. Por isso quem tem de continuar escuro ou painel escreve o seu
+     * próprio âmbito (o Visualizador, o rodapé).
+     */
+    <div className="superficie-creme min-h-dvh">
       <Cabecalho info={info} />
       {/*
        * `pt-cabecalho` e não uma margem: um elemento fixo sai do fluxo e não
@@ -125,14 +139,21 @@ function App(): ReactElement {
        * Nenhuma secção nova volta a descontá-lo, ou desconta-o duas vezes.
        */}
       <main className="pt-cabecalho">
+        {/*
+         * O cartão de cima (R-02, 3.3) é o primeiro filho do `<main>` e traz o
+         * `<h1>` (D4). Fica **entre** o cabeçalho e a ementa, e é para isso
+         * que a ligação "Saltar para a ementa" existe: quem navega com
+         * teclado passa-lhe por cima e aterra na lista. Não desconta o
+         * cabeçalho: isso é do `<main>`.
+         */}
+        <CartaoDeCima info={info} />
         <Ementa />
         {/*
-         * Os eventos entram **depois** da ementa (F3-04, 2.1), e é isso que
-         * deixa a ligação "Saltar para a ementa" do cabeçalho a aterrar onde
-         * aterrava: não há nada entre o cabeçalho e a ementa. Postos antes,
-         * o salto passava por cima de três cartões de evento e a correção
-         * era uma segunda ligação de salto — mais uma paragem de `Tab` para
-         * toda a gente.
+         * Os eventos entram **depois** da ementa (F3-04, 2.1). Entre o
+         * cabeçalho e a ementa só está o cartão de cima (R-02), que não tem
+         * nada focável. Postos antes, o salto passava por cima de três
+         * cartões de evento e a correção era uma segunda ligação de salto —
+         * mais uma paragem de `Tab` para toda a gente.
          *
          * A secção não volta a descontar o cabeçalho: isso é do `<main>`.
          * E pode não existir de todo — sem eventos marcados não há título,
@@ -153,7 +174,9 @@ function App(): ReactElement {
          */}
         <VisitaNos info={info} aoTentarOutraVez={tentarOutraVez} />
       </main>
-    </>
+      {/* Fora do `<main>`, dentro do invólucro: é o `contentinfo` da página (R-02, 3.9). */}
+      <Rodape />
+    </div>
   );
 }
 

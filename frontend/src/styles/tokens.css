@@ -179,6 +179,13 @@
      passa de "6,50 €" a "Oferta". Um token e não um literal: o campo da edição
      usa-o para não ser mais estreito que o botão que substitui. */
   --largura-preco-gestao: 96px;
+  /* A largura do bloco da data no cartão de um evento (R-02, 3.6), e a do
+     seu lugar no esqueleto dos eventos. Fixa, para os blocos de vários
+     cartões ficarem alinhados uns com os outros ("1" e "31" não podem dar
+     dois blocos de largura diferente) e o esqueleto ter a largura do bloco
+     que vem ocupar o lugar. 56 px: o "31" a 21 px e o "set" a 14 px cabem
+     com o `px-3` de cada lado. Em rem, para acompanhar a letra do sistema. */
+  --largura-bloco-data: 3.5rem; /* 56 */
   --altura-folha: 85dvh; /* dvh e não vh: com a barra do Safari, 85vh corta o botão de baixo */
 
   /*
@@ -281,6 +288,23 @@
    * do polegar que ainda lá está.
    */
   --altura-contagem: calc(var(--espaco-3) + var(--texto-nota) * var(--entrelinha-nota));
+
+  /*
+   * O lugar reservado à cápsula do estado no cartão de cima (R-02, 3.3): uma
+   * linha de `--texto-nota` com a sua entrelinha e o `py-1` de cima e de
+   * baixo (≈ 27,6 px). Reservado para a cápsula não empurrar a ementa quando
+   * o `/info` chega. A conta é a da cápsula, e não um número redondo, pela
+   * mesma razão da `--altura-contagem`.
+   */
+  --altura-capsula: calc(var(--texto-nota) * var(--entrelinha-nota) + 2 * var(--espaco-1));
+
+  /*
+   * A altura da etiqueta do preço (`LinhaDeProduto`): uma linha de
+   * `--texto-corpo` com a sua entrelinha e o `py-1` de cima e de baixo
+   * (≈ 33,5 px). Só a usa o esqueleto do cartão de produto (ADR 0024), para a
+   * etiqueta chegar sem o cartão mudar de altura.
+   */
+  --altura-etiqueta: calc(var(--texto-corpo) * var(--entrelinha-corpo) + 2 * var(--espaco-1));
 
   /* A altura da barra de navegação da gestão no telemóvel (F4-01, 5.2): dois
      `--espaco-2` de folga, o ícone de 24 px, `--espaco-1` entre ele e o rótulo,
@@ -446,6 +470,23 @@
   --cor-contorno: var(--cor-bordo-tomazia);
   --cor-contorno-superficie: var(--cor-creme-sombra);
   --cor-fio-interno: color-mix(in srgb, var(--cor-bordo-tomazia) 60%, var(--cor-fundo-local));
+  /*
+   * O esqueleto (R-02 / ADR 0024): o bordo-tomazia a 35 % sobre o fundo
+   * local. Mais leve que o fio interno (3,49): a 60 %, os blocos de um
+   * esqueleto pesavam mais do que o cartão de cima, e uma página em espera
+   * não pode ser a coisa mais escura do ecrã. Dá 1,96 contra o creme e 2,00
+   * contra o papel — é decorativo e `aria-hidden`, por isso a 1.4.11 não se
+   * aplica, mas lê-se como forma.
+   *
+   * Só no creme e no papel, e **repetido em cada um**, pela armadilha do
+   * `--cor-fio-interno`: um `var(--cor-fundo-local)` congela onde é
+   * declarado. Os escuros não o declaram, e o `bg-esqueleto` do Tailwind cai
+   * para o `--cor-fio-interno` deles (`var(--cor-esqueleto,
+   * var(--cor-fio-interno))`). Atenção à herança: um painel ou um destaque
+   * dentro do creme herda daqui o valor já resolvido contra o creme; hoje
+   * não há esqueleto nenhum num desses âmbitos.
+   */
+  --cor-esqueleto: color-mix(in srgb, var(--cor-bordo-tomazia) 35%, var(--cor-fundo-local));
   --cor-foco: var(--cor-bordo-tomazia);
   /* Bordo-noite e não bordo-tomazia desde o R-01 (ADR 0023): o principal
      cheio da maqueta ("Guardar alterações") dá 13,27 contra o creme, e o
@@ -479,6 +520,8 @@
   --cor-contorno: var(--cor-bordo-tomazia);
   --cor-contorno-superficie: var(--cor-creme-sombra);
   --cor-fio-interno: color-mix(in srgb, var(--cor-bordo-tomazia) 60%, var(--cor-fundo-local));
+  /* Repetido de propósito: ver a nota de `--cor-esqueleto` no creme. */
+  --cor-esqueleto: color-mix(in srgb, var(--cor-bordo-tomazia) 35%, var(--cor-fundo-local));
   --cor-pontilhado: var(--cor-bordo-tomazia);
   --cor-foco: var(--cor-bordo-tomazia);
   --cor-acao: var(--cor-bordo-noite);

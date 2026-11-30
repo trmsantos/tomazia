@@ -26,7 +26,7 @@ import {
   resposta,
 } from "../src/testes/eventos";
 import { TEXTOS_DA_GALERIA } from "../src/testes/galeria";
-import { botaoDoWifi, fingirInfoFixo } from "./apoio/cabecalho";
+import { fingirInfoFixo } from "./apoio/cabecalho";
 import { SELETOR_DOS_CARTOES, SELETOR_DOS_CHIPS, fingirEmentaFixa } from "./apoio/ementa";
 import { fingirAGaleria } from "./apoio/galeria";
 import {
@@ -209,21 +209,41 @@ function exigirCartazRecusado(vistas: RespostaDeMedia[]): void {
   ).toEqual([]);
 }
 
-/** As três linhas do `<h3>` de um cartão, com o tamanho e a família de cada. */
+type LinhaLida = { texto: string; tamanho: number; familia: string };
+
+/**
+ * As peças do `<h3>` de um cartão, com o tamanho e a família de cada.
+ *
+ * R-02 (`docs/ecras/R-02.md` 3.6): o `<h3>` tem o bloco da data (`aria-hidden`,
+ * com o dia e o mês) e a coluna do texto (o nome e a linha `grande · pequena`).
+ * Devolve `null` quando falta alguma peça, e quem chama diz qual guarda caiu.
+ */
 function lerOCabecalhoDoCartao(
   cartao: Locator,
-): Promise<{ texto: string; tamanho: number; familia: string }[] | null> {
+): Promise<{ dia: LinhaLida; mes: LinhaLida; nome: LinhaLida; data: LinhaLida } | null> {
   return cartao.evaluate((elemento) => {
     const titulo = elemento.querySelector("h3");
-    if (titulo === null) return null;
-    return [...titulo.children].map((linha) => {
-      const estilo = getComputedStyle(linha);
+    const bloco = titulo?.children[0];
+    const coluna = titulo?.children[1];
+    const pecas = [
+      bloco?.children[0],
+      bloco?.children[1],
+      coluna?.children[0],
+      coluna?.children[1],
+    ];
+    if (bloco?.getAttribute("aria-hidden") !== "true") return null;
+    const lidas = pecas.map((peca) => {
+      if (peca === undefined) return null;
+      const estilo = getComputedStyle(peca);
       return {
-        texto: (linha.textContent ?? "").trim(),
+        texto: (peca.textContent ?? "").trim(),
         tamanho: Number.parseFloat(estilo.fontSize),
         familia: estilo.fontFamily,
       };
     });
+    const [dia, mes, nome, data] = lidas;
+    if (!dia || !mes || !nome || !data) return null;
+    return { dia, mes, nome, data };
   });
 }
 
@@ -241,12 +261,26 @@ function aMesmaCor(bruta: string, alvo: Rgb): boolean {
   return lida.vermelho === alvo.vermelho && lida.verde === alvo.verde && lida.azul === alvo.azul;
 }
 
-/** Um token de cor da raiz, já lido e com o guarda de «não existe». */
-async function corDoToken(pagina: Page, nome: string): Promise<Rgb> {
-  const bruto = await pagina.evaluate(
-    (chave) => getComputedStyle(document.documentElement).getPropertyValue(chave).trim(),
-    nome,
-  );
+/**
+ * Um token de cor, já lido e com o guarda de «não existe». Lê-se da raiz, ou
+ * da secção dos eventos com `{ naSeccao: true }`: os papéis (`--cor-erro`,
+ * `--cor-acao`…) mudam de valor com o âmbito, e desde o R-02 a secção vive
+ * no invólucro creme do `App`, não no escuro do `:root`.
+ */
+async function corDoToken(
+  pagina: Page,
+  nome: string,
+  { naSeccao = false }: { naSeccao?: boolean } = {},
+): Promise<Rgb> {
+  const bruto = naSeccao
+    ? await seccaoDosEventos(pagina).evaluate(
+        (seccao, chave) => getComputedStyle(seccao).getPropertyValue(chave).trim(),
+        nome,
+      )
+    : await pagina.evaluate(
+        (chave) => getComputedStyle(document.documentElement).getPropertyValue(chave).trim(),
+        nome,
+      );
 
   expect(
     bruto,
@@ -258,6 +292,45 @@ async function corDoToken(pagina: Page, nome: string): Promise<Rgb> {
   if (lida === null) throw new Error(`não soube ler o token «${nome}»`);
 
   return lida;
+}
+
+/**
+ * R-02: a sonda do dourado. Planta dentro da secção dos eventos um `<span>`
+ * com o fundo a `--cor-dourado-latao` e exige que a varredura `ler` o
+ * reconheça; retira-o sempre, mesmo que a leitura falhe.
+ *
+ * Substitui o guarda que era o "WiFi" dourado, que no R-02 passou a
+ * bordo-noite. Sem guarda, uma comparação de cores que deixasse de condizer
+ * devolvia zero dourados e dava a secção por limpa: "não consegui comparar"
+ * não pode valer "não encontrei" (regra 10). O `<span>` pinta-se por CSSOM,
+ * que a CSP não bloqueia.
+ */
+async function provarQueReconheceODourado(
+  pagina: Page,
+  dourado: Rgb,
+  ler: () => Promise<string[]>,
+): Promise<void> {
+  await seccaoDosEventos(pagina).evaluate((seccao) => {
+    const sonda = document.createElement("span");
+    sonda.id = "sonda-do-dourado";
+    sonda.style.display = "block";
+    sonda.style.width = "8px";
+    sonda.style.height = "8px";
+    sonda.style.background = "var(--cor-dourado-latao)";
+    seccao.append(sonda);
+  });
+  try {
+    const lidas = await ler();
+    expect(
+      lidas.some((cor) => aMesmaCor(cor, dourado)),
+      "guarda: plantei um dourado na secção e a varredura não o reconheceu. Se não " +
+        "reconheço o dourado onde ele está, não posso afirmar que não está nos eventos.",
+    ).toBe(true);
+  } finally {
+    await pagina.evaluate(() => {
+      document.getElementById("sonda-do-dourado")?.remove();
+    });
+  }
 }
 
 test.describe("onde a secção vive (2.1)", () => {
@@ -744,11 +817,12 @@ test.describe("1024 px (10)", () => {
         `${String(coluna)} px`,
     ).toBeLessThanOrEqual(PIXEL);
 
-    // E a caixa do cartaz passa a 574 × 383 (10): 640 menos os dois `px-4` da
-    // lista, os dois `p-4` do cartão e o fio de 1 px de cada lado.
+    // E a caixa do cartaz passa a 576 × 384 (10): 640 menos os dois `px-4` da
+    // lista e os dois `p-4` do cartão. R-02: o cartão papel (`Cartao`) só tem a
+    // aresta de baixo, por isso já não há o fio de 1 px de cada lado (era 574).
     const cartaz = await caixaDe(caixasDoCartaz(page).first(), "a caixa do cartaz a 1024 px");
-    expect(Math.round(cartaz.width), "a 1024 px o interior do cartão são 574 (10)").toBe(574);
-    expect(Math.round(cartaz.height), "574 a 3:2 são 383 (10)").toBe(383);
+    expect(Math.round(cartaz.width), "a 1024 px o interior do cartão são 576 (10)").toBe(576);
+    expect(Math.round(cartaz.height), "576 a 3:2 são 384 (10)").toBe(384);
   });
 });
 
@@ -873,13 +947,18 @@ test.describe("as cinco formas da data, desenhadas (5.2)", () => {
     const quantos = await cartoesDeEvento(page).count();
     expect(quantos, "guarda: sem cartões não há datas para comparar").toBe(3);
 
+    // R-02: a data grande é o início da linha `grande · pequena` da coluna do
+    // texto, e já não o primeiro filho do `<h3>` (que é o bloco da data).
     const grandes: string[] = [];
     for (let indice = 0; indice < quantos; indice += 1) {
-      const linhas = await lerOCabecalhoDoCartao(cartoesDeEvento(page).nth(indice));
-      expect(linhas, `guarda: o cartão ${String(indice)} não tem <h3> nenhum (4.3)`).not.toBeNull();
-      const primeira = linhas?.[0];
-      expect(primeira, `guarda: o <h3> do cartão ${String(indice)} está vazio`).toBeDefined();
-      grandes.push(primeira?.texto ?? "");
+      const pecas = await lerOCabecalhoDoCartao(cartoesDeEvento(page).nth(indice));
+      expect(
+        pecas,
+        `guarda: o <h3> do cartão ${String(indice)} não tem o bloco e a coluna (3.6)`,
+      ).not.toBeNull();
+      const grande = pecas?.data.texto.split(" · ")[0];
+      expect(grande, `guarda: a linha da data do cartão ${String(indice)} está vazia`).toBeTruthy();
+      grandes.push(grande ?? "");
     }
 
     expect(
@@ -890,78 +969,73 @@ test.describe("as cinco formas da data, desenhadas (5.2)", () => {
   });
 
   /**
-   * **Prova:** a escada tipográfica de 4.2, no browser e em píxeis.
+   * **Prova:** a escada tipográfica do cartão, no browser e em píxeis.
    *
-   * A data é a coisa maior do cartão, maior do que o nome do evento — é o
-   * que responde à única pergunta que se faz a uma lista de eventos num bar
-   * (1, ponto 2). E o nome **não** é Bricolage: dois títulos na mesma letra
-   * a 13 px de distância competem um com o outro (4.2). R-01 / ADR 0023: a
-   * Playfair saiu, e a letra dos títulos passou a ser a Bricolage Grotesque.
+   * R-02 (`docs/ecras/R-02.md` 3.6): a coisa grande do cartão passa a ser o
+   * dia, no bloco da data, em Bricolage (`font-preco text-seccao`); o nome é
+   * texto em DM Sans, maior do que a linha `grande · pequena`. O nome **não**
+   * é Bricolage: dois títulos na mesma letra lado a lado competem (4.2).
    *
-   * As três linhas vivem dentro do mesmo `<h3>` (4.3), e isso também se
-   * afirma aqui: com o `<h3>` a conter só o nome, quem salta de cabeçalho
-   * em cabeçalho ouvia "Noite de samba" e não ouvia a data.
+   * E o nome acessível do `<h3>` é "nome, data, hora", sem o bloco nem o
+   * separador, que são `aria-hidden`: quem salta de cabeçalho em cabeçalho
+   * ouve o nome primeiro, como na maqueta, e a data por extenso a seguir.
    *
-   * **O que deixa passar:** os números exactos da tabela de 4.2 (34, 14 e
-   * 21 px) e os contrastes. Os primeiros são a escala do Tailwind e têm o
-   * seu teste; os segundos medem-se nas capturas de 12.4.
+   * **O que deixa passar:** os números exactos da escala (21, 16 e 14 px),
+   * que têm o seu teste, e os contrastes, que se medem nas capturas.
    */
-  test("dentro do `<h3>`: a data é maior do que o nome, e o nome não é Bricolage", async ({
+  test("o dia do bloco é Bricolage, o nome é DM Sans, e o `<h3>` diz nome, data e hora", async ({
     page,
   }) => {
     await abrirComFixtura(page, TRES_EVENTOS);
 
-    const linhas = await lerOCabecalhoDoCartao(cartoesDeEvento(page).first());
-    expect(linhas, "guarda: não encontrei o <h3> do primeiro cartão").not.toBeNull();
+    const primeiro = cartoesDeEvento(page).first();
+    const pecas = await lerOCabecalhoDoCartao(primeiro);
     expect(
-      linhas?.length,
-      "o cabeçalho do cartão tem três linhas: a data, o dia e a hora, e o nome (4.3)",
-    ).toBe(3);
+      pecas,
+      "guarda: o <h3> do primeiro cartão não tem o bloco e a coluna (3.6)",
+    ).not.toBeNull();
+    if (pecas === null) return;
+    const { dia, mes, nome, data } = pecas;
 
-    const data = linhas?.[0];
-    const hora = linhas?.[1];
-    const nome = linhas?.[2];
-    expect(data, "guarda: a linha da data").toBeDefined();
-    expect(hora, "guarda: a linha da hora").toBeDefined();
-    expect(nome, "guarda: a linha do nome").toBeDefined();
-    if (data === undefined || hora === undefined || nome === undefined) return;
+    const quinta = comMaiuscula(DIAS_ESPERADOS[4]);
+    expect(dia.texto, "o samba é a 5 de novembro, sem zero à esquerda").toBe("5");
+    expect(mes.texto).toBe("nov");
+    expect(nome.texto).toBe(SAMBA_A_TRES_DIAS.titulo);
+    expect(data.texto).toBe(`${quinta} · ${aPartirDas("22:00")}`);
 
-    expect(nome.texto, "a terceira linha do cabeçalho é o nome do evento").toBe(
-      SAMBA_A_TRES_DIAS.titulo,
+    await expect(primeiro.getByRole("heading", { level: 3 })).toHaveAccessibleName(
+      `${SAMBA_A_TRES_DIAS.titulo} ${quinta} ${aPartirDas("22:00")}`,
     );
 
     expect(
-      data.tamanho,
-      `a data mediu ${String(data.tamanho)} px e o nome ${String(nome.tamanho)} px: a data ` +
-        "tem de ser a coisa maior do cartão (4.2)",
-    ).toBeGreaterThan(nome.tamanho);
-    expect(
-      nome.tamanho,
-      "o nome do evento é maior do que a linha do dia e da hora (4.2)",
-    ).toBeGreaterThan(hora.tamanho);
-
-    // R-01 / ADR 0023: a letra dos títulos passou da Playfair para a
-    // Bricolage Grotesque. A data é título (`font-titulo`); o nome é texto.
-    expect(
-      data.familia,
-      `a data saiu em «${data.familia}»: é a letra dos títulos, como o \`<h2>\` da ` +
-        "secção, e tem de ser a Bricolage Grotesque",
+      dia.familia,
+      `o dia do bloco saiu em «${dia.familia}»: é número de destaque e tem de ser a Bricolage Grotesque`,
     ).toMatch(/bricolage/i);
-    expect(
-      nome.familia,
-      `a data e o nome saíram os dois em «${nome.familia}»: duas Bricolages no mesmo ` +
-        "cartão competem (4.2)",
-    ).not.toMatch(/bricolage/i);
     expect(
       nome.familia,
       `o nome saiu em «${nome.familia}»: é texto e tem de ser a DM Sans, não uma letra de sistema`,
     ).toMatch(/DM Sans/i);
+    expect(nome.familia, "duas Bricolages no mesmo cabeçalho competem (4.2)").not.toMatch(
+      /bricolage/i,
+    );
+
+    expect(
+      dia.tamanho,
+      `o dia mediu ${String(dia.tamanho)} px e o nome ${String(nome.tamanho)} px: o dia é a ` +
+        "coisa maior do cartão",
+    ).toBeGreaterThan(nome.tamanho);
+    expect(nome.tamanho, "o nome é maior do que a linha da data e da hora").toBeGreaterThan(
+      data.tamanho,
+    );
   });
 });
 
 test.describe("o cartaz: o que se serve e o que se lê (6.2, 6.4)", () => {
   /**
-   * **Prova:** a caixa de 324 × 216, a imagem a preenchê-la, e o `alt`.
+   * **Prova:** a caixa de 326 × 217, a imagem a preenchê-la, e o `alt`.
+   *
+   * R-02: era 324 × 216. O cartão papel (`Cartao`) só tem a aresta de baixo,
+   * e os dois fios laterais de 1 px do painel antigo voltaram ao interior.
    *
    * O `alt` é o **título do evento** e não "Cartaz de …": "cartaz" nomeia o
    * objeto em vez de nomear a coisa, e quem o ouve fica a saber que há uma
@@ -980,7 +1054,7 @@ test.describe("o cartaz: o que se serve e o que se lê (6.2, 6.4)", () => {
    * isso o corte é de margem e pouco mais; quanto exactamente, mede-se numa
    * captura com um cartaz do bar à frente, e não aqui.
    */
-  test("o `alt` é o título do evento, e a caixa mede 324 × 216 a 390 px", async ({ page }) => {
+  test("o `alt` é o título do evento, e a caixa mede 326 × 217 a 390 px", async ({ page }) => {
     const servidas = observarOMedia(page);
     await abrirComFixtura(page, UM_EVENTO);
 
@@ -1000,16 +1074,17 @@ test.describe("o cartaz: o que se serve e o que se lê (6.2, 6.4)", () => {
     ).toHaveAttribute("loading", "lazy");
 
     const caixa = await caixaDe(caixasDoCartaz(page).first(), "a caixa do cartaz");
-    expect(Math.round(caixa.width), "a 390 px o interior do cartão são 324 (10)").toBe(324);
-    expect(Math.round(caixa.height), "324 px a 3:2 são 216 (6.2)").toBe(216);
+    // R-02: 390 menos os dois `px-4` da lista e os dois `p-4` do cartão papel.
+    expect(Math.round(caixa.width), "a 390 px o interior do cartão são 326 (10)").toBe(326);
+    expect(Math.round(caixa.height), "326 px a 3:2 são 217 (6.2)").toBe(217);
 
     /*
      * **A imagem mede dois píxeis menos do que a caixa, em cada eixo** — e
      * isso é a medida certa, não uma folga.
      *
-     * Os 324 × 216 são a **caixa**, que é o que a `aspect-ratio` mede
+     * Os 326 × 217 são a **caixa**, que é o que a `aspect-ratio` mede
      * (`border-box`). A caixa tem o fio de 1 px de cada lado, por isso o
-     * `<img>` lá dentro fica em 322 × 214 e a proporção dele é 1,5047 e não
+     * `<img>` lá dentro fica em 324 × 215 e a proporção dele não é exatamente
      * 1,5. Escrito com a subtração à vista para a próxima correção não ser
      * outra vez de dois píxeis: quem mudar a espessura do fio vê aqui o
      * número que tem de mudar.
@@ -1090,21 +1165,21 @@ test.describe("o tom do erro e o dourado (8.2, 13)", () => {
    *
    * São as duas metades de uma decisão só. O `EstadoVazio` em `tom="erro"`
    * distingue-se do neutro por uma coisa: o título a `--cor-erro`. E o
-   * "Tentar outra vez" é **secundário** porque o dourado da página pública
-   * está gasto no "WiFi" do cabeçalho (F3-03, 6.1) e esta não é a ação
-   * principal de ecrã nenhum — um segundo botão dourado na mesma página
-   * punha dois primeiros lugares à vista ao mesmo tempo.
+   * "Tentar outra vez" é **secundário** porque esta não é a ação principal
+   * de ecrã nenhum (F3-03, 6.1). R-02: o "WiFi" já não é dourado, mas a
+   * regra fica — um principal aqui punha dois primeiros lugares à vista.
    *
-   * O terceiro bloco é o guarda, e sem ele o segundo não prova nada: se o
-   * token tivesse deixado de ser dourado, "não há dourado nos eventos" era
-   * verdade por uma razão que não tem nada a ver com esta secção. Por isso
-   * exige-se que o dourado **exista** nesta página, e que esteja no WiFi.
+   * O guarda vem antes, e sem ele o segundo bloco não prova nada: se a
+   * comparação deixasse de reconhecer o dourado, "não há dourado nos
+   * eventos" era verdade por uma razão que não tem nada a ver com esta
+   * secção. R-02: o guarda era o "WiFi" dourado; passou a bordo-noite, e o
+   * guarda é agora uma sonda plantada na secção.
    *
    * **O que deixa passar:** o anel de foco, que é dourado e é o único que
    * aqui pode ser (13) — não entra na varredura porque esta não lê
    * `outline`, e porque nada está focado quando ela corre.
    */
-  test("o erro é `--cor-erro` e o dourado desta página fica todo no WiFi", async ({ page }) => {
+  test("o erro é `--cor-erro` e não há dourado nos eventos", async ({ page }) => {
     await prenderORelogio(page);
     await fingirInfoFixo(page);
     await fingirEmentaFixa(page);
@@ -1112,8 +1187,12 @@ test.describe("o tom do erro e o dourado (8.2, 13)", () => {
     await page.goto("/");
     await expect(botaoDeTentarOutraVez(page)).toBeVisible();
 
-    const corDeErro = await corDoToken(page, "--cor-erro");
-    const corDeAcao = await corDoToken(page, "--cor-acao");
+    // R-02: o papel lê-se no âmbito da secção, que é o creme do invólucro; o
+    // `--cor-erro` da raiz é o do escuro e já não é o que pinta aqui.
+    const corDeErro = await corDoToken(page, "--cor-erro", { naSeccao: true });
+    // R-02: o dourado lê-se do seu próprio token. O `--cor-acao` só é dourado
+    // nos âmbitos escuros; dentro do invólucro creme é bordo-noite.
+    const dourado = await corDoToken(page, "--cor-dourado-latao");
 
     const noTitulo = await seccaoDosEventos(page)
       .getByText(TEXTOS_DOS_EVENTOS.erroTitulo)
@@ -1125,24 +1204,28 @@ test.describe("o tom do erro e o dourado (8.2, 13)", () => {
         "desenhar-se igual (8.2).",
     ).toBe(true);
 
-    const cores = await seccaoDosEventos(page)
-      .locator("*")
-      .evaluateAll((elementos) =>
-        elementos.flatMap((elemento) => {
-          const estilo = getComputedStyle(elemento);
-          const lidas = [estilo.color, estilo.backgroundColor];
-          for (const lado of ["top", "right", "bottom", "left"]) {
-            const largura = Number.parseFloat(estilo.getPropertyValue(`border-${lado}-width`));
-            // Só as arestas que existem: um `border-style: none` continua a
-            // ter uma cor computada, e contá-la era acusar uma peça que
-            // ninguém vê.
-            if (Number.isFinite(largura) && largura > 0) {
-              lidas.push(estilo.getPropertyValue(`border-${lado}-color`));
+    const lerAsCores = () =>
+      seccaoDosEventos(page)
+        .locator("*")
+        .evaluateAll((elementos) =>
+          elementos.flatMap((elemento) => {
+            const estilo = getComputedStyle(elemento);
+            const lidas = [estilo.color, estilo.backgroundColor];
+            for (const lado of ["top", "right", "bottom", "left"]) {
+              const largura = Number.parseFloat(estilo.getPropertyValue(`border-${lado}-width`));
+              // Só as arestas que existem: um `border-style: none` continua a
+              // ter uma cor computada, e contá-la era acusar uma peça que
+              // ninguém vê.
+              if (Number.isFinite(largura) && largura > 0) {
+                lidas.push(estilo.getPropertyValue(`border-${lado}-color`));
+              }
             }
-          }
-          return lidas;
-        }),
-      );
+            return lidas;
+          }),
+        );
+
+    await provarQueReconheceODourado(page, dourado, lerAsCores);
+    const cores = await lerAsCores();
 
     expect(
       cores.length,
@@ -1150,20 +1233,9 @@ test.describe("o tom do erro e o dourado (8.2, 13)", () => {
         "andou, e «não encontrei dourado» não pode querer dizer «não procurei»",
     ).toBeGreaterThan(0);
     expect(
-      cores.filter((cor) => aMesmaCor(cor, corDeAcao)),
-      "o dourado da página pública está gasto no «WiFi» (F3-03, 6.1); aqui o único " +
-        "dourado que pode haver é o anel de foco (13)",
+      cores.filter((cor) => aMesmaCor(cor, dourado)),
+      "nos eventos o único dourado que pode haver é o anel de foco (13)",
     ).toEqual([]);
-
-    const noWifi = await botaoDoWifi(page).evaluate(
-      (elemento) => getComputedStyle(elemento).backgroundColor,
-    );
-    expect(
-      aMesmaCor(noWifi, corDeAcao),
-      `guarda: o botão «${TEXTOS_DO_WIFI.wifi}» ficou a «${noWifi}» e não a ` +
-        "`--cor-acao`. Sem isto, a asserção de cima passava com o token a apontar " +
-        "para outra cor qualquer e não provava nada sobre esta secção.",
-    ).toBe(true);
   });
 });
 
@@ -1235,39 +1307,38 @@ test.describe("cor: o cartão não é creme e o dourado está gasto (4.1, 13)", 
     //
     //  - "a ementa continua a ser o objeto mais forte da página": os
     //    cartões de evento não são creme, senão competem com a carta (4.1);
-    //  - "o único dourado desta secção é o anel de foco": o dourado da
-    //    página pública está gasto no WiFi do cabeçalho (F3-03, 6.1).
+    //  - "o único dourado desta secção é o anel de foco" (13).
     //
-    // **O guarda é o botão do WiFi.** Sem ele, uma comparação de cores que
-    // deixasse de condizer — um `rgb()` que virasse `color(srgb …)`, um
+    // **O guarda é uma sonda dourada plantada na secção** (R-02: era o botão
+    // do WiFi, que deixou de ser dourado). Sem ele, uma comparação de cores
+    // que deixasse de condizer — um `rgb()` que virasse `color(srgb …)`, um
     // token renomeado — devolvia zero ocorrências de dourado e passava a
     // dizer que a secção está limpa. "Não consegui comparar" não pode valer
     // "não encontrei".
     await abrirComFixtura(page, TRES_EVENTOS);
 
-    const dourado = await corDoToken(page, "--cor-acao");
+    // R-02: o dourado lê-se do seu próprio token; o `--cor-acao` dentro do
+    // invólucro creme é bordo-noite.
+    const dourado = await corDoToken(page, "--cor-dourado-latao");
     const creme = await corDoToken(page, "--cor-creme-papel");
 
-    const fundoDoWifi = await botaoDoWifi(page).evaluate(
-      (elemento) => getComputedStyle(elemento).backgroundColor,
-    );
-    expect(
-      aMesmaCor(fundoDoWifi, dourado),
-      `guarda: o botão do WiFi devia ser dourado e mediu «${fundoDoWifi}». Se não ` +
-        "reconheço o dourado onde ele está, não posso afirmar que não está nos eventos.",
-    ).toBe(true);
+    const lerAsPintadas = () =>
+      seccaoDosEventos(page).evaluate((seccao) =>
+        [seccao, ...seccao.querySelectorAll("*")].map((elemento) => {
+          const estilo = getComputedStyle(elemento);
+          return {
+            marca: `${elemento.tagName.toLowerCase()}.${elemento.getAttribute("class") ?? ""}`,
+            fundo: estilo.backgroundColor,
+            texto: estilo.color,
+            fio: estilo.borderTopColor,
+          };
+        }),
+      );
 
-    const pintados = await seccaoDosEventos(page).evaluate((seccao) =>
-      [seccao, ...seccao.querySelectorAll("*")].map((elemento) => {
-        const estilo = getComputedStyle(elemento);
-        return {
-          marca: `${elemento.tagName.toLowerCase()}.${elemento.getAttribute("class") ?? ""}`,
-          fundo: estilo.backgroundColor,
-          texto: estilo.color,
-          fio: estilo.borderTopColor,
-        };
-      }),
+    await provarQueReconheceODourado(page, dourado, async () =>
+      (await lerAsPintadas()).flatMap((pintado) => [pintado.fundo, pintado.texto, pintado.fio]),
     );
+    const pintados = await lerAsPintadas();
 
     expect(pintados.length, "guarda: a secção não tinha elementos para medir").toBeGreaterThan(3);
 

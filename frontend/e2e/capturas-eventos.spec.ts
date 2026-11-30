@@ -132,7 +132,8 @@ test.describe("telemóvel, 390 × 844", () => {
 test.describe("1024 × 768", () => {
   test.use({ viewport: { width: 1024, height: 768 }, isMobile: false, hasTouch: false });
 
-  test("a coluna de 640 centrada, com o cartaz a 574 × 383", async ({ page }) => {
+  // R-02: era 574 × 383; o cartão papel já não tem os fios laterais.
+  test("a coluna de 640 centrada, com o cartaz a 576 × 384", async ({ page }) => {
     await abrir(page, QUATRO_EVENTOS);
 
     await guardar("1024-eventos", (caminho) =>

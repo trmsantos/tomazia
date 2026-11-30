@@ -469,3 +469,27 @@ describe("o nome acessível do diálogo", () => {
     expect(dialogo).toHaveAttribute("aria-modal", "true");
   });
 });
+
+/**
+ * R-02, 3.7 — o Visualizador continua escuro dentro da página creme.
+ *
+ * Um `<dialog>` herda os papéis de cor do antepassado no DOM, e não da
+ * camada de topo. Com o invólucro creme do `App`, sem âmbito próprio, as
+ * fotos passavam a assentar em creme e os botões a bordo-noite.
+ *
+ * **Deixa passar:** a cor pintada, que em jsdom não existe.
+ */
+describe("R-02: o âmbito do Visualizador", () => {
+  it("o <dialog> escreve `superficie-escura`", () => {
+    render(
+      <VisualizadorDeFotos
+        fotos={TRES_FOTOS}
+        indiceAberto={0}
+        aoFechar={vi.fn()}
+        aoNavegar={vi.fn()}
+      />,
+    );
+
+    expect(dialogoNoDocumento()).toHaveClass("superficie-escura");
+  });
+});

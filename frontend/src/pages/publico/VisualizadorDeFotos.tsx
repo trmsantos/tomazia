@@ -129,6 +129,12 @@ export function VisualizadorDeFotos({
     inicioDoGestoRef.current = null;
   }
 
+  /*
+   * `superficie-escura` (R-02, 3.7): um `<dialog>` herda os papéis de cor do
+   * antepassado no DOM, e não da camada de topo. Dentro do invólucro creme do
+   * `App`, sem âmbito próprio, as fotos assentavam em creme e os botões
+   * passavam ao `--cor-acao` do creme. Com ele, o Visualizador fica escuro como era.
+   */
   return (
     /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */
     <dialog
@@ -138,7 +144,7 @@ export function VisualizadorDeFotos({
       onCancel={aoFechar}
       onClick={aoTocarNoFundo}
       onKeyDown={aoTeclar}
-      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none border-0 bg-fundo p-0 open:flex open:flex-col"
+      className="superficie-escura fixed inset-0 m-0 h-full max-h-none w-full max-w-none border-0 bg-fundo p-0 open:flex open:flex-col"
     >
       <div className="flex justify-end p-4">
         <Botao variante="discreto" rotulo={TEXTOS.fechar} onClick={aoFechar}>

@@ -41,7 +41,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ErroDaApi } from "../../lib/api/cliente";
 import type { OpcoesDePedido } from "../../lib/api/cliente";
-import { formatarDataDoEvento } from "../../lib/formato/data-do-evento";
+import { diaEMesDoEvento, formatarDataDoEvento } from "../../lib/formato/data-do-evento";
 import { obterEventos } from "../../lib/api/publico";
 import type { Eventos as RespostaDosEventos } from "../../lib/api/publico";
 import {
@@ -80,11 +80,17 @@ vi.mock("../../lib/api/publico", () => ({ obterEventos: vi.fn() }));
  */
 vi.mock("../../lib/formato/data-do-evento", async (importarOriginal) => {
   const original = await importarOriginal<typeof import("../../lib/formato/data-do-evento")>();
-  return { ...original, formatarDataDoEvento: vi.fn(original.formatarDataDoEvento) };
+  return {
+    ...original,
+    formatarDataDoEvento: vi.fn(original.formatarDataDoEvento),
+    // R-02: o bloco da data tem a sua função, e também tem de poder lançar.
+    diaEMesDoEvento: vi.fn(original.diaEMesDoEvento),
+  };
 });
 
 const pedir = vi.mocked(obterEventos);
 const formatar = vi.mocked(formatarDataDoEvento);
+const diaEMes = vi.mocked(diaEMesDoEvento);
 
 /** O nome do motivo de um `abort`, ou o motivo em texto quando não tem nome. */
 function nomeDaRazao(razao: unknown): string {
@@ -227,10 +233,16 @@ function paragensDeTab(dentro: HTMLElement): Element[] {
   ].filter((elemento) => elemento.getAttribute("tabindex") !== "-1");
 }
 
-/** O nome acessível que o `<h3>` de um evento tem de ter, por 4.3. */
+/**
+ * O nome acessível que o `<h3>` de um evento tem de ter, por 4.3.
+ *
+ * R-02 (docs/ecras/R-02.md 3.6): a ordem passa a ser nome, data, hora, como
+ * na maqueta. O bloco da data é `aria-hidden` e o separador ` · ` também, por
+ * isso nenhum dos dois entra aqui.
+ */
 function cabecalhoEsperado(evento: EventoPublico, agora: Date = AGORA): string {
   const data = formatarDataDoEvento(evento.inicio, agora);
-  return `${data.grande} ${data.pequena} ${evento.titulo}`;
+  return `${evento.titulo} ${data.grande} ${data.pequena}`;
 }
 
 beforeEach(() => {
@@ -251,20 +263,55 @@ afterEach(() => {
 });
 
 describe("a secção existe, ou não existe (8, 13)", () => {
-  it("enquanto o pedido está no ar não há secção nenhuma — nem esqueleto", async () => {
-    // 8.1: um esqueleto prometia uma secção que, na maior parte dos dias,
-    // acaba por desaparecer. A asserção é sobre o **título** e sobre o nó,
-    // não sobre uma classe: é a diferença entre não existir e estar
-    // invisível, e só a primeira é que não promete nada.
-    //
-    // Deixa passar: o salto de altura que a chegada dos eventos provoca no
-    // que está por baixo. É um preço aceite por escrito em 8.1 e mede-se no
-    // browser, não aqui.
+  it("enquanto o pedido está no ar, a secção é um esqueleto de um cartão, sem <h2>", async () => {
+    // R-02 / ADR 0024: substitui o «nem esqueleto» de F3-04 8.1. A secção
+    // existe enquanto carrega, com `aria-busy`, e é um só cartão papel com o
+    // lugar do bloco da data e duas barras. **Sem `<h2>`**: o título é uma
+    // promessa de eventos, e na maior parte dos dias a resposta é vazia e a
+    // secção desaparece (ADR 0015, o teste a seguir).
     clienteFalso();
-    const { container } = render(<Eventos />);
+    render(<Eventos />);
     await deixarAssentar();
 
+    const regiao = seccao();
+    expect(regiao, "a secção existe enquanto carrega").not.toBeNull();
+    expect(regiao?.getAttribute("aria-busy")).toBe("true");
+    expect(regiao?.hasAttribute("role")).toBe(false);
     expect(screen.queryByRole("heading", { name: TEXTOS_DOS_EVENTOS.titulo })).toBeNull();
+    expect(regiao?.querySelectorAll("h2, h3")).toHaveLength(0);
+    expect(regiao?.textContent, "o esqueleto não tem uma palavra").toBe("");
+    expect(regiao?.querySelector("a, button, [tabindex]")).toBeNull();
+
+    const cartoes = regiao?.querySelectorAll(".superficie-papel") ?? [];
+    expect(cartoes, "um só cartão papel").toHaveLength(1);
+    const cartao = cartoes[0];
+    expect(cartao?.getAttribute("aria-hidden")).toBe("true");
+    // R-02: o lugar do bloco da data tem a largura fixa do bloco real (3.6).
+    expect(
+      cartao?.querySelectorAll(".w-bloco-data.flex-none"),
+      "o lugar do bloco da data",
+    ).toHaveLength(1);
+    // R-02 / ADR 0024: as barras são `bg-esqueleto`.
+    expect(cartao?.querySelectorAll(".rounded-pequeno.bg-esqueleto"), "duas barras").toHaveLength(
+      2,
+    );
+    expect(regiao?.innerHTML ?? "").not.toMatch(/animate-|transition|motion-/);
+  });
+
+  it("o esqueleto sai quando a resposta chega vazia, e a secção some (ADR 0015)", async () => {
+    // R-02 / ADR 0024: o esqueleto não pode ficar para trás quando não há
+    // eventos — a secção inteira sai, esqueleto incluído.
+    const pedidos = clienteFalso();
+    const { container } = render(<Eventos />);
+    await deixarAssentar();
+    expect(seccao(), "guarda: o esqueleto tinha de estar lá antes").not.toBeNull();
+
+    await act(async () => {
+      pedidos[0]?.resolver(SEM_EVENTOS);
+      await Promise.resolve();
+    });
+
+    expect(seccao()).toBeNull();
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -458,7 +505,8 @@ describe("o corte nos três, e a linha dos excedentes (7.1, 7.2)", () => {
 });
 
 describe("o cabeçalho composto do cartão (4.3)", () => {
-  it("o nome acessível do `<h3>` traz a data, a hora e o nome, por esta ordem", async () => {
+  // R-02: a ordem passou a nome, data, hora (docs/ecras/R-02.md 3.6).
+  it("o nome acessível do `<h3>` traz o nome, a data e a hora, por esta ordem", async () => {
     // Quem salta de cabeçalho em cabeçalho ouve o cartão inteiro na ordem
     // em que ele está desenhado. Com o `<h3>` a conter só o nome, a data
     // ficava **acima** do cabeçalho e quem saltasse tinha de voltar atrás.
@@ -485,18 +533,20 @@ describe("o cabeçalho composto do cartão (4.3)", () => {
     expect(screen.queryAllByRole("heading", { level: 1 })).toHaveLength(0);
   });
 
-  it("as três linhas do cabeçalho são três, e separadas", async () => {
-    // "Hoje", "A partir das 22:00" e o nome vivem em três `<span>` com
-    // tamanhos diferentes (4.2). Uma só linha de texto corrido dava o mesmo
-    // nome acessível do primeiro teste deste bloco e um cartão sem escada
-    // tipográfica nenhuma — por isso o nome acessível sozinho não chega.
+  it("o nome e a linha da data são duas linhas, separadas, na coluna do texto", async () => {
+    // R-02 (docs/ecras/R-02.md 3.6): o `<h3>` tem o bloco da data e a coluna
+    // do texto; na coluna, o nome e a linha `grande · pequena` vivem em dois
+    // `<span>` com tamanhos diferentes. Uma só linha de texto corrido dava o
+    // mesmo nome acessível e um cartão sem escada tipográfica nenhuma.
     await comResposta(resposta([EVENTO_DE_HOJE]));
 
     const cabecalho = screen.getByRole("heading", { level: 3 });
     const data = formatarDataDoEvento(EVENTO_DE_HOJE.inicio, AGORA);
-    const linhas = [...cabecalho.children].map((filho) => filho.textContent);
+    const coluna = cabecalho.children[1];
+    expect(coluna, "guarda: o <h3> tem a coluna do texto a seguir ao bloco").toBeDefined();
+    const linhas = [...(coluna as Element).children].map((filho) => filho.textContent);
 
-    expect(linhas).toEqual([data.grande, data.pequena, EVENTO_DE_HOJE.titulo]);
+    expect(linhas).toEqual([EVENTO_DE_HOJE.titulo, `${data.grande} · ${data.pequena}`]);
   });
 
   it("a descrição aparece inteira, e fora do cabeçalho", async () => {
@@ -565,6 +615,79 @@ describe("o cabeçalho composto do cartão (4.3)", () => {
   });
 });
 
+/*
+ * R-02 (docs/ecras/R-02.md 3.6): o cartão do evento é o cartão papel, e o
+ * `<h3>` abre com o bloco da data (bordô com texto creme), decorativo para o
+ * leitor de ecrã.
+ */
+describe("R-02: o cartão papel e o bloco da data (3.6)", () => {
+  it("cada cartão é um `<li>` com a superfície papel", async () => {
+    await comResposta(TRES_EVENTOS);
+
+    const cartoes = screen.getAllByRole("listitem");
+    expect(cartoes, "guarda: três cartões").toHaveLength(3);
+    for (const cartao of cartoes) {
+      expect(cartao.tagName).toBe("LI");
+      expect(cartao).toHaveClass("superficie-papel");
+      expect(cartao, "o painel bordô era o cartão de antes do R-02").not.toHaveClass(
+        "superficie-painel",
+      );
+    }
+  });
+
+  it("dentro do `<h3>` há um bloco `aria-hidden`, destaque e `rounded-botao`, com o dia e o mês", async () => {
+    await comResposta(UM_EVENTO);
+
+    const cabecalho = screen.getByRole("heading", { level: 3 });
+    const bloco = cabecalho.querySelector('[aria-hidden="true"]');
+    expect(bloco, "guarda: não encontrei o bloco da data dentro do <h3>").not.toBeNull();
+    if (bloco === null) return;
+
+    expect(bloco.tagName, "dentro de um título só há <span> (3.6)").toBe("SPAN");
+    expect(bloco).toHaveClass("superficie-destaque", "rounded-botao");
+    // R-02: largura fixa e sem encolher, para os blocos de vários cartões
+    // ficarem alinhados e o esqueleto ter a mesma largura (3.6).
+    expect(bloco).toHaveClass("w-bloco-data", "flex-none");
+    expect([...bloco.children].map((parte) => parte.textContent)).toEqual(["5", "nov"]);
+    expect(
+      [...cabecalho.querySelectorAll("*")].filter((filho) => filho.tagName !== "SPAN"),
+      "um <div> dentro de um <h3> é HTML inválido",
+    ).toEqual([]);
+  });
+
+  it("o nome acessível do `<h3>` é exatamente nome, data e hora, sem o bloco nem o separador", async () => {
+    // Relógio preso no `AGORA` (segunda, 2 de novembro): o samba é na quinta,
+    // a três dias.
+    await comResposta(UM_EVENTO);
+
+    const data = formatarDataDoEvento(SAMBA_A_TRES_DIAS.inicio, AGORA);
+    const cabecalho = screen.getByRole("heading", { level: 3 });
+
+    expect(cabecalho).toHaveAccessibleName(
+      `${SAMBA_A_TRES_DIAS.titulo} ${data.grande} ${data.pequena}`,
+    );
+    expect(cabecalho.textContent, "guarda: o separador está desenhado").toContain(" · ");
+    expect(cabecalho.textContent, "guarda: o dia do bloco está desenhado").toMatch(/^5nov/);
+  });
+
+  it("sem Lisboa para o bloco, a secção mostra o erro de hoje e não rebenta", async () => {
+    // O `formatarDataDoEvento` passa; é o `diaEMesDoEvento` que lança. O
+    // `prepararCartoes` tem de apanhar os dois (regra 10).
+    diaEMes.mockImplementationOnce(() => {
+      throw new RangeError("Invalid time zone specified: Europe/Lisbon");
+    });
+
+    await comResposta(UM_EVENTO);
+
+    expect(screen.getByRole("heading", { name: TEXTOS_DOS_EVENTOS.titulo })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: TEXTOS_DOS_EVENTOS.erroSemLisboaTitulo }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(TEXTOS_DOS_EVENTOS.erroSemLisboa)).toBeInTheDocument();
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+  });
+});
+
 describe("as palavras da data calculam-se no browser (5.5, 5.6)", () => {
   it("a mesma resposta lê-se «Quinta-feira» hoje e «Hoje» na quinta", async () => {
     // **O defeito que o cache de 60 s transforma em mentira.** Se "hoje",
@@ -614,9 +737,11 @@ describe("as palavras da data calculam-se no browser (5.5, 5.6)", () => {
     // permite distinguir três cartões com o mesmo título (7.3).
     await comResposta(TRES_EVENTOS);
 
+    // R-02: a linha da data é a segunda da coluna do texto (o primeiro filho
+    // do `<h3>` passou a ser o bloco da data).
     const grandes = screen
       .getAllByRole("heading", { level: 3 })
-      .map((cabecalho) => cabecalho.children[0]?.textContent);
+      .map((cabecalho) => cabecalho.children[1]?.children[1]?.textContent?.split(" · ")[0]);
 
     expect(new Set(grandes).size, `as três datas grandes foram ${JSON.stringify(grandes)}`).toBe(3);
   });
@@ -678,6 +803,19 @@ describe("o cartaz (6.1, 6.3, 6.4)", () => {
     await comResposta(UM_EVENTO);
 
     expect(screen.getByRole("img")).toHaveAttribute("src", `/media/${CARTAZ_DE_TESTE}`);
+  });
+
+  it("a caixa do cartaz tem o tom do esqueleto por trás, enquanto a imagem não chega", async () => {
+    // R-02 / ADR 0024: a caixa 3:2 é o esqueleto da imagem lazy, em
+    // `bg-esqueleto`. Estática, sem animação; a imagem pinta-se por cima.
+    await comResposta(TRES_EVENTOS);
+
+    const imagens = screen.getAllByRole("img");
+    expect(imagens.length, "guarda: não há cartazes").toBeGreaterThan(0);
+    for (const imagem of imagens) {
+      const caixa = imagem.parentElement;
+      expect(caixa).toHaveClass("aspect-cartaz", "bg-esqueleto");
+    }
   });
 
   it("a imagem é `lazy`, e as três não disputam a ementa (12.6)", async () => {
@@ -1132,9 +1270,10 @@ describe("o prazo de 10 s, e a ordem dos ramos do `catch`", () => {
     });
 
     expect(pedidos[0]?.sinal?.aborted).toBe(false);
+    // R-02 / ADR 0024: até lá a secção existe, mas como esqueleto sem <h2>.
     expect(
       screen.queryByRole("heading", { name: TEXTOS_DOS_EVENTOS.titulo }),
-      "e até lá a secção continua sem existir: ainda está a carregar (8.1)",
+      "e até lá a secção existe como esqueleto, sem <h2>: ainda está a carregar (ADR 0024)",
     ).toBeNull();
   });
 

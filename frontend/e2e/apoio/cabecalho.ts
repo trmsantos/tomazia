@@ -199,6 +199,15 @@ export type RetanguloDourado = {
   descricao: string;
   /** O ponto central do retângulo pertence-lhe, ou está tapado por outra camada. */
   alcancavel: boolean;
+  /** É uma variante dourada declarada (`data-variante="dourado"`), e não só uma cor que coincide. */
+  dourado: boolean;
+};
+
+/** O que o medidor olhou e o que achou: `vistos` é o que impede um zero de ser um "não li". */
+export type MedicaoDeDourados = {
+  /** Elementos com caixa ≥ 8 × 8 que foram comparados. */
+  vistos: number;
+  dourados: RetanguloDourado[];
 };
 
 /**
@@ -209,55 +218,65 @@ export type RetanguloDourado = {
  * via aparece aqui na mesma, e um `bg-acao` que deixe de pintar deixa de
  * aparecer.
  *
- * **Alcançável** decide-se por `elementFromPoint`, que é a pergunta que
- * interessa em 7.5: com a Folha aberta, o botão "WiFi" continua no DOM e
- * pintado, mas está por baixo da cortina, fora do foco e fora do
- * `aria-modal` — não é um dourado concorrente, é um botão que naquele
- * momento não existe para ninguém.
+ * **Desde o R-02 a página pública não tem dourado nenhum.** Está no creme e
+ * no papel: o "WiFi" e o chip ativo são bordo-noite, o foco é bordo-tomazia
+ * e as Folhas são papel (R-02.md 3.2 e 3.10). O medidor continua a contar,
+ * para um dourado que volte à página por outro caminho aparecer aqui, e o
+ * `[]` que ele devolve tem de querer dizer "medi e não havia", nunca "não
+ * consegui ler o token" (regra 10).
  *
- * **O chip ativo não conta, e não é uma exceção de conveniência.** O dourado
- * tem três usos neste projeto e só três — ação principal, **chip ativo** e
- * foco (`frontend/CLAUDE.md`) —, e a regra de 7.5 é sobre o primeiro: *uma*
- * ação principal utilizável de cada vez. O chip ativo não é uma ação a
- * competir com o "WiFi", é a marca de onde a pessoa está, e diz-o com
- * `aria-current` e não só com a cor (F3-02; ver `Chip.tsx`). Contá-lo punha
- * este teste a exigir que a barra de categorias deixasse de marcar a
- * categoria em que se está — que é o contrário do que a F3-02 decidiu e do
- * que a F3-03 diz expressamente que não muda (secção 12, "O que **não**
- * muda").
+ * **Alcançável** decide-se por `elementFromPoint`, que é a pergunta que
+ * interessa em 7.5: um elemento que continua no DOM e pintado, mas por baixo
+ * da cortina de uma Folha, fora do foco e fora do `aria-modal`, não é um
+ * dourado concorrente, é um controlo que naquele momento não existe para
+ * ninguém.
+ *
+ * **O chip ativo não conta, e não é uma exceção de conveniência.** Nos
+ * âmbitos escuros o chip ativo é dourado, e não é uma ação a competir com a
+ * principal: é a marca de onde a pessoa está, e diz-o com `aria-current` e
+ * não só com a cor (F3-02; ver `Chip.tsx`). No creme do R-02 é bordo-noite e
+ * o filtro não tem nada para tirar.
  *
  * O filtro é `aria-current` e não um nome de classe, pela mesma razão que a
  * cor se lê computada: o que se exclui é o que **se anuncia** como posição,
  * não o que por acaso se chama chip.
  */
-export function retangulosDourados(pagina: Page): Promise<RetanguloDourado[]> {
+export function medirDourados(pagina: Page): Promise<MedicaoDeDourados> {
   return pagina.evaluate(() => {
     const dourado = getComputedStyle(document.documentElement)
       .getPropertyValue("--cor-dourado-latao")
       .trim();
 
-    const paraRgb = (cor: string): string | null => {
+    // R-02: "não consegui ler" lança, e lança também quando o token está
+    // vazio ou é inválido. Aí `style.color = cor` é ignorado e a cor
+    // computada é a herdada: o alvo ficava errado sem erro nenhum e dava
+    // `dourados: []` com `vistos > 0` (regra 10).
+    const erroDeLeitura = "não consegui ler --cor-dourado-latao";
+    if (dourado === "") throw new Error(erroDeLeitura);
+
+    const corComputada = (cor: string | null): string => {
       const prova = document.createElement("span");
-      prova.style.color = cor;
+      if (cor !== null) prova.style.color = cor;
       document.body.append(prova);
       const lido = getComputedStyle(prova).color;
       prova.remove();
-      return lido === "" ? null : lido;
+      return lido;
     };
 
-    const alvo = paraRgb(dourado);
-    if (alvo === null) return [];
+    const alvo = corComputada(dourado);
+    if (alvo === "" || alvo === corComputada(null)) throw new Error(erroDeLeitura);
 
-    const encontrados: { descricao: string; alcancavel: boolean }[] = [];
+    const encontrados: { descricao: string; alcancavel: boolean; dourado: boolean }[] = [];
+    let vistos = 0;
 
     for (const elemento of document.querySelectorAll("*")) {
       const estilo = getComputedStyle(elemento);
       // As duas cores vêm do mesmo `getComputedStyle`, por isso a forma em
       // que o browser as escreve é a mesma e a comparação é segura.
-      if (estilo.backgroundColor !== alvo) continue;
-
       const caixa = elemento.getBoundingClientRect();
       if (caixa.width < 8 || caixa.height < 8) continue;
+      vistos += 1;
+      if (estilo.backgroundColor !== alvo) continue;
       if (estilo.visibility === "hidden" || estilo.display === "none") continue;
       // A marca de posição da barra de categorias, não uma ação concorrente.
       //
@@ -279,9 +298,60 @@ export function retangulosDourados(pagina: Page): Promise<RetanguloDourado[]> {
       encontrados.push({
         descricao: `${elemento.tagName.toLowerCase()} «${nome}» ${Math.round(caixa.width)}×${Math.round(caixa.height)}`,
         alcancavel,
+        dourado: elemento.matches('[data-variante="dourado"]'),
       });
     }
 
-    return encontrados;
+    return { vistos, dourados: encontrados };
   });
+}
+
+/**
+ * Prova do medidor: planta um dourado e exige que ele o apanhe.
+ *
+ * Sem isto, uma página sem dourados e um medidor cego dão o mesmo
+ * `dourados: []` (regra 10). O `<div>` de 20 × 20 pinta-se por CSSOM
+ * (`style.background = ...`): a CSP só bloqueia o atributo `style` escrito
+ * no HTML, não as propriedades. Fica no canto, por cima de tudo, para ser
+ * alcançável; retira-se sempre, mesmo que a medição falhe.
+ *
+ * R-02, D2: com uma Folha aberta, o `<dialog>` está na camada de topo e tapa
+ * o `<body>` inteiro, por isso um dourado plantado no `<body>` nunca seria
+ * alcançável e a prova falhava sem o medidor ter culpa. Planta-se dentro do
+ * `<dialog>` aberto, quando há um, que é onde o foco está.
+ */
+export async function provaDoMedidor(pagina: Page): Promise<void> {
+  const antes = await medirDourados(pagina);
+  await pagina.evaluate(() => {
+    const prova = document.createElement("div");
+    prova.id = "prova-do-medidor";
+    prova.style.position = "fixed";
+    prova.style.top = "0";
+    prova.style.left = "0";
+    prova.style.width = "20px";
+    prova.style.height = "20px";
+    prova.style.zIndex = "2147483647";
+    prova.style.background = "var(--cor-dourado-latao)";
+    // O último `dialog[open]` pela ordem do DOM, não pelo topo da camada de
+    // topo: hoje só há um modal aberto de cada vez e os dois coincidem. Com
+    // dois modais abertos ao mesmo tempo, isto teria de mudar para o que foi
+    // aberto por último (o que está por cima), que o DOM não diz.
+    const abertos = document.querySelectorAll("dialog[open]");
+    (abertos.item(abertos.length - 1) ?? document.body).append(prova);
+  });
+  try {
+    const depois = await medirDourados(pagina);
+    const alcancaveis = (m: MedicaoDeDourados): number =>
+      m.dourados.filter((um) => um.alcancavel).length;
+    if (alcancaveis(depois) !== alcancaveis(antes) + 1) {
+      throw new Error(
+        `o medidor não apanhou o dourado plantado: ${alcancaveis(antes)} alcançáveis antes, ` +
+          `${alcancaveis(depois)} depois (esperava +1)`,
+      );
+    }
+  } finally {
+    await pagina.evaluate(() => {
+      document.getElementById("prova-do-medidor")?.remove();
+    });
+  }
 }

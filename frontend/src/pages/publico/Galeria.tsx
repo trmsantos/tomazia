@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 
 import { Botao } from "../../components/ui/Botao";
+import { Esqueleto, RegiaoEmCarga } from "../../components/ui/Esqueleto";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
 import { ErroDaApi } from "../../lib/api/cliente";
 import { obterGaleria } from "../../lib/api/publico";
@@ -76,21 +77,25 @@ export function altDaFoto(foto: FotoPublica): string {
   return foto.descricao ?? TEXTOS.altSemLegenda;
 }
 
-/** Os seis quadrados do esqueleto, sem imagem e fora da árvore de acessibilidade (4.4). */
-function Esqueleto(): ReactElement {
+/**
+ * Os seis quadrados do esqueleto, sem imagem e fora da árvore de
+ * acessibilidade (4.4). A primitiva `Esqueleto` na forma de foto (ADR 0024);
+ * o `<li>` também é `aria-hidden`, para a lista não ser lida como seis itens
+ * vazios.
+ */
+function EsqueletoDaGrelha(): ReactElement {
   return (
-    <ul
-      aria-busy="true"
-      className="mx-auto grid max-w-coluna grid-cols-2 gap-1 px-4 lg:grid-cols-3"
+    <RegiaoEmCarga
+      ocupada
+      como="ul"
+      className="mx-auto grid max-w-coluna grid-cols-2 gap-2 px-4 lg:grid-cols-3"
     >
       {Array.from({ length: QUANTAS_CABEM }, (_valor, indice) => (
-        <li
-          key={indice}
-          aria-hidden="true"
-          className="aspect-foto rounded-pequeno bg-fio-interno"
-        />
+        <li key={indice} aria-hidden="true">
+          <Esqueleto largura="full" forma="foto" />
+        </li>
       ))}
-    </ul>
+    </RegiaoEmCarga>
   );
 }
 
@@ -101,6 +106,11 @@ function Esqueleto(): ReactElement {
  * imagem partida do browser — sugestão da ui-ux, confirmada com um 404 a
  * sério: sem isto, o Chromium desenha o próprio ícone, mais o `alt` como
  * texto corrido por baixo dele.
+ *
+ * O botão tem o `bg-esqueleto` por trás (ADR 0024): é o esqueleto da imagem
+ * `lazy`, que aparece logo e fica tapado quando a foto chega. A `<img>` é
+ * `block` para não deixar a folga da linha de texto por baixo dela, que
+ * aparecia como uma faixa do esqueleto debaixo de cada foto.
  */
 function ItemDaGrelha({ foto, onAbrir }: { foto: FotoPublica; onAbrir: () => void }): ReactElement {
   const [falhou, setFalhou] = useState(false);
@@ -114,7 +124,7 @@ function ItemDaGrelha({ foto, onAbrir }: { foto: FotoPublica; onAbrir: () => voi
       <button
         type="button"
         aria-label={falhou ? altDaFoto(foto) : undefined}
-        className="block w-full"
+        className="block w-full rounded-pequeno bg-esqueleto"
         onClick={onAbrir}
       >
         {falhou ? (
@@ -132,7 +142,7 @@ function ItemDaGrelha({ foto, onAbrir }: { foto: FotoPublica; onAbrir: () => voi
             onError={() => {
               setFalhou(true);
             }}
-            className="aspect-foto w-full rounded-pequeno border border-fio-interno object-cover"
+            className="block aspect-foto w-full rounded-pequeno border border-fio-interno object-cover"
           />
         )}
       </button>
@@ -193,7 +203,7 @@ export function Galeria(): ReactElement {
         {TEXTOS.titulo}
       </h2>
 
-      {estado.estado === "a-carregar" && <Esqueleto />}
+      {estado.estado === "a-carregar" && <EsqueletoDaGrelha />}
 
       {estado.estado === "falhou" && (
         <div className="mx-auto max-w-coluna px-4">
@@ -244,7 +254,7 @@ export function Galeria(): ReactElement {
             </Botao>
           </div>
 
-          <ul className="mx-auto grid max-w-coluna grid-cols-2 gap-1 px-4 lg:grid-cols-3">
+          <ul className="mx-auto grid max-w-coluna grid-cols-2 gap-2 px-4 lg:grid-cols-3">
             {visiveis.map((foto, indice) => (
               <ItemDaGrelha
                 key={foto.id}

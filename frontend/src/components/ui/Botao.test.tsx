@@ -36,7 +36,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { Botao } from "./Botao";
+import { Botao, classesDeBotao } from "./Botao";
 
 describe("Botão", () => {
   it('é um <button type="button"> e o nome acessível é o texto visível', () => {
@@ -226,6 +226,18 @@ describe("Botão", () => {
       expect(classes, variante).not.toContain("rounded-pequeno");
       unmount();
     }
+  });
+
+  it("classesDeBotao é a única fonte das classes do botão", () => {
+    // R-02 (3.8): a ligação «Abrir no Google Maps» veste-se com estas classes,
+    // em vez de uma cópia com `rounded-pequeno` e `border` de 1 px.
+    const secundario = classesDeBotao("secundario").split(/\s+/);
+    expect(secundario).toContain("rounded-botao");
+    expect(secundario).toContain("border-medio");
+    expect(secundario).toContain("border-contorno");
+
+    render(<Botao variante="secundario">Desfazer</Botao>);
+    expect(screen.getByRole("button").className).toBe(classesDeBotao("secundario"));
   });
 
   it("tem alvo de toque de 44 px por construção e nunca um style inline", () => {

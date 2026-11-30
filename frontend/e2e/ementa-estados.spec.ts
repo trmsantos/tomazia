@@ -58,8 +58,8 @@ test.describe("a carregar", () => {
       "o esqueleto tem a forma do que vem a seguir; não leva texto de espera (5.1)",
     ).not.toContainText(/a carregar/i);
 
-    // E o esqueleto é creme sobre bordô, que é a cara do site.
-    await expect(page.locator(".superficie-creme")).not.toHaveCount(0);
+    // R-02: o esqueleto tem a forma dos cartões papel que vêm a seguir.
+    await expect(page.locator("#lista-da-ementa .superficie-papel")).not.toHaveCount(0);
   });
 
   test("o esqueleto não tem nada em que se possa carregar", async ({ page }) => {

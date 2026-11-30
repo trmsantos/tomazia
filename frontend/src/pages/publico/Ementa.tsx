@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactElement } from "react";
 
 import { Botao } from "../../components/ui/Botao";
+import { Cartao } from "../../components/ui/Cartao";
+import { Esqueleto } from "../../components/ui/Esqueleto";
 import { Chip } from "../../components/ui/Chip";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
 import { LinhaDeProduto } from "../../components/ui/LinhaDeProduto";
@@ -224,21 +226,25 @@ function IconeDeFechar(): ReactElement {
   );
 }
 
-/** O cartão de uma categoria: creme sobre bordô, com nome e sem fios dentro. */
+/**
+ * Uma categoria (R-02.md 3.5): o título por cima e um cartão papel por
+ * produto. A secção não tem superfície, raio nem borda — saiu o cartão creme.
+ *
+ * O `<h3>` é o primeiro filho da secção e não tem margem em cima: o
+ * scroll-spy mede `section[id^="ementa-"]` e a âncora assenta no topo da
+ * secção. Uma margem ou outro elemento antes do título e o salto parava
+ * abaixo dele.
+ */
 function CartaoDeCategoria({ categoria }: { categoria: CategoriaPublica }): ReactElement {
   const ancora = ancoraDaCategoria(categoria);
 
   return (
     <li>
-      <section
-        id={ancora}
-        aria-labelledby={`titulo-${ancora}`}
-        className="superficie-creme rounded-cartao border border-contorno-superficie p-4"
-      >
-        <h3 id={`titulo-${ancora}`} className="break-words font-titulo text-titulo text-texto">
+      <section id={ancora} aria-labelledby={`titulo-${ancora}`}>
+        <h3 id={`titulo-${ancora}`} className="break-words font-seccao text-seccao text-texto">
           {categoria.nome}
         </h3>
-        <ul className="mt-3 flex flex-col gap-3">
+        <ul className="mt-2 flex flex-col gap-2">
           {categoria.produtos.map((produto) => (
             <LinhaDeProduto
               key={produto.id}
@@ -254,28 +260,35 @@ function CartaoDeCategoria({ categoria }: { categoria: CategoriaPublica }): Reac
 }
 
 /**
- * O esqueleto: a forma do que vem a seguir, para o creme sobre bordô aparecer
- * de imediato e o layout quase não saltar quando os dados chegam (5.1).
- *
- * As barras são o fio interno e nunca a cor de ação nem a do texto: dentro do
- * creme as duas são cores de marca e o esqueleto sairia em barras quase
- * pretas — lê-se como avaria, não como espera. As larguras são frações e não
- * passos da escala de espaçamento, que a 32 e 48 px não leriam como esqueleto.
+ * O esqueleto (R-02.md 3.5, ADR 0024): a forma do que vem a seguir, para o
+ * layout quase não saltar quando os dados chegam (5.1). Um bloco é uma barra
+ * de título e três cartões papel vazios, cada um com duas barras de texto e a
+ * etiqueta do preço, com a forma e a altura da de `LinhaDeProduto`
+ * (`rounded-pequeno`, `h-etiqueta`, sem pontilhado): um invólucro `w-1/5
+ * flex-none` com um esqueleto de largura inteira lá dentro. O 1/5 é do
+ * invólucro e não da primitiva. As barras são a primitiva
+ * `Esqueleto`: `bg-esqueleto`, estáticas e fora da árvore de acessibilidade.
  */
 function EsqueletoDeCartao(): ReactElement {
   return (
     <li>
-      <div className="superficie-creme rounded-cartao border border-contorno-superficie p-4">
-        <div className="h-6 w-1/2 rounded-pequeno bg-fio-interno" />
-        <div className="mt-4 flex flex-col gap-3">
-          {["a", "b", "c", "d"].map((linha) => (
-            <div key={linha} className="flex items-center gap-2">
-              <div className="h-3 w-3/4 rounded-pequeno bg-fio-interno" />
-              <div className="h-3 w-1/4 rounded-pequeno bg-fio-interno" />
+      <Esqueleto largura="1/2" altura="seccao" />
+      <ul className="mt-2 flex flex-col gap-2">
+        {["a", "b", "c"].map((cartao) => (
+          <Cartao key={cartao} como="li" escondido>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <Esqueleto largura="3/4" altura="corpo" />
+                <Esqueleto largura="1/4" altura="nota" />
+              </div>
+              {/* A forma da etiqueta real: `rounded-pequeno`, `flex-none`, a altura dela. */}
+              <div className="w-1/5 flex-none">
+                <Esqueleto largura="full" altura="etiqueta" />
+              </div>
             </div>
-          ))}
-        </div>
-      </div>
+          </Cartao>
+        ))}
+      </ul>
     </li>
   );
 }
@@ -613,28 +626,17 @@ export function Ementa(): ReactElement {
           id={ID_DA_BARRA}
           ref={barraRef}
           aria-hidden={estado.estado === "a-carregar" || undefined}
-          className="superficie-painel sticky top-cabecalho z-10 h-barra border-b border-contorno-superficie"
+          className="superficie-creme sticky top-cabecalho z-10 h-barra border-b border-contorno-superficie"
         >
           {estado.estado === "a-carregar" && (
             <div className="mx-auto flex h-full max-w-coluna items-center gap-2 px-4">
               {/*
-               * Os três blocos em forma de chip, em frações e não em passos
-               * da escala de espaçamento: a 32 e a 48 px três barras dessas
-               * não lêem como esqueleto. Larguras diferentes porque uma
-               * barra de categorias também as tem.
-               *
-               * Escritos por extenso, e não por um ciclo sobre uma lista de
-               * larguras: numa constante, as três classes ficavam fora do
-               * alcance da varredura da escala de espaçamento
-               * (`src/styles/escala-de-espacamento.test.ts`), que olha para
-               * o que está dentro de um `className` ou de um `juntar`. Uma
-               * lista de classes de largura é o sítio mais provável desta
-               * página para alguém escrever um `w-5`, que não existe e
-               * desaparece sem dar erro.
+               * Os três blocos em forma de chip (ADR 0024), com larguras
+               * diferentes porque uma barra de categorias também as tem.
                */}
-              <div className="min-h-toque w-1/4 rounded-pequeno bg-fio-interno" />
-              <div className="min-h-toque w-1/3 rounded-pequeno bg-fio-interno" />
-              <div className="min-h-toque w-1/2 rounded-pequeno bg-fio-interno" />
+              <Esqueleto largura="1/4" altura="toque" forma="capsula" />
+              <Esqueleto largura="1/3" altura="toque" forma="capsula" />
+              <Esqueleto largura="1/2" altura="toque" forma="capsula" />
             </div>
           )}
 
@@ -667,7 +669,7 @@ export function Ementa(): ReactElement {
                 ref={lupaRef}
                 aria-label={TEXTOS.abrirPesquisa}
                 onClick={abrirPesquisa}
-                className="ml-2 mr-4 inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center rounded-pequeno border border-contorno text-texto"
+                className="ml-2 mr-4 inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center rounded-cheio border border-contorno bg-controlo text-texto"
               >
                 <IconeDeLupa />
               </button>
@@ -700,13 +702,13 @@ export function Ementa(): ReactElement {
                 onChange={(evento) => {
                   escrever(evento.target.value);
                 }}
-                className="min-h-toque w-full min-w-0 flex-1 rounded-pequeno border border-contorno bg-transparent px-3 text-corpo text-texto placeholder:text-texto-suave"
+                className="min-h-toque w-full min-w-0 flex-1 rounded-campo border border-contorno bg-controlo px-3 text-corpo text-texto placeholder:text-texto-suave"
               />
               <button
                 type="button"
                 aria-label={TEXTOS.fecharPesquisa}
                 onClick={fecharPesquisa}
-                className="inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center rounded-pequeno text-texto"
+                className="inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center rounded-cheio text-texto"
               >
                 <IconeDeFechar />
               </button>
@@ -760,7 +762,7 @@ export function Ementa(): ReactElement {
       {estado.estado === "a-carregar" && (
         <ul
           id={ID_DA_LISTA_DA_EMENTA}
-          className="mx-auto flex max-w-coluna flex-col gap-4 px-4 py-4"
+          className="mx-auto flex max-w-coluna flex-col gap-6 px-4 py-4"
         >
           <EsqueletoDeCartao />
           <EsqueletoDeCartao />
@@ -803,7 +805,7 @@ export function Ementa(): ReactElement {
         ) : (
           <ul
             id={ID_DA_LISTA_DA_EMENTA}
-            className="mx-auto flex max-w-coluna flex-col gap-4 px-4 py-4"
+            className="mx-auto flex max-w-coluna flex-col gap-6 px-4 py-4"
           >
             {visiveis.map((categoria) => (
               <CartaoDeCategoria key={ancoraDaCategoria(categoria)} categoria={categoria} />

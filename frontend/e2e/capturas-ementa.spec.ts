@@ -27,25 +27,28 @@ import { capturarComAnel, guardar } from "./apoio/capturas";
  * obriga a levar capturas a 390 × 844 para qualquer alteração visual.
  *
  * A `390-ementa-nome-longo` não é um extra: é a única prova do que 6.3
- * descreve em palavras — o preço alinhado pela primeira linha de um nome
- * que vai a duas — e é a coisa desta especificação que menos se consegue
- * garantir sem olhar.
+ * descreve em palavras — o preço ao lado de um nome que vai a duas linhas.
+ * R-02: a etiqueta fica centrada na altura do cartão (`items-center`,
+ * R-02.md 3.5), e já não alinhada pela primeira linha como na F3-02 6.3. É a
+ * coisa desta especificação que menos se consegue garantir sem olhar.
  *
  * A `390-ementa-foco-chip` também não: "foco visível" é critério Q-04 e as
  * capturas normais não mostram anel nenhum. O foco é posto **por teclado**,
  * senão o Chromium não acende o `:focus-visible` e a imagem passaria por
  * prova de que o anel não existe.
  *
- * E há um item obrigatório desta revisão, escrito em 11: **se o pontilhado
- * gritar mais alto do que o nome do produto na `390-ementa.png`, o
- * `--cor-pontilhado` passa a `var(--cor-fio-interno)` e nada mais muda.**
+ * R-02: a vigilância do pontilhado saiu com o pontilhado (ADR 0023, decisão
+ * 6). A `390-ementa.png` mostra agora a ementa em cartões papel, um por
+ * produto, com o preço numa etiqueta.
  */
 
 test.describe("390 × 844", () => {
-  test("a ementa inteira, e o pontilhado que fica em vigilância", async ({ page }) => {
+  test("a ementa inteira, em cartões", async ({ page }) => {
+    // R-02: um cartão papel por produto; a guarda é sobre esses cartões.
     await fingirEmentaFixa(page);
     await abrirAEmenta(page);
     await expect(cartoes(page)).not.toHaveCount(0);
+    await expect(page.locator("#lista-da-ementa li.superficie-papel")).not.toHaveCount(0);
 
     await guardar("390-ementa", (caminho) => page.screenshot({ path: caminho, fullPage: true }));
   });

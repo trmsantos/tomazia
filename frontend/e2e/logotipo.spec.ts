@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { NOME_ACESSIVEL_DO_LOGOTIPO } from "../src/testes/marca";
+import { NOME_DO_BAR } from "../src/testes/marca";
 import {
   TEXTOS_DO_WIFI,
   abrirAPaginaPublica,
@@ -23,15 +23,19 @@ import { chips, esperarQueAPaginaPare } from "./apoio/ementa";
  * razão (o guarda `logotipo()` espera o elemento e falha com mensagem sobre
  * ele, não com um timeout genérico).
  *
- * Assume: o `<img>` está dentro do `<h1>` dentro do `<header>`; o dev server
- * (porta 8075 do `playwright.config.ts`) serve `public/` na raiz.
+ * Assume: o `<img>` está dentro do `<header>`; o dev server (porta 8075 do
+ * `playwright.config.ts`) serve `public/` na raiz.
+ *
+ * R-02, D4: substitui a F3-08 «o logótipo substitui o texto». O `<h1>` é o
+ * texto «Bar da Tomazia» do cartão de cima e o logótipo é decorativo
+ * (`alt=""`), fora de qualquer `<h1>`.
  */
 
 const PIXEL = 1.1;
 
-/** O logótipo: o único `<img>` do `<h1>`. */
+/** O logótipo: o único `<img>` do cabeçalho (R-02, D4: já não está no `<h1>`). */
 function logotipo(pagina: Page): Locator {
-  return pagina.locator("header h1 img");
+  return pagina.locator("header img");
 }
 
 async function caixa(alvo: Locator, quem: string) {
@@ -66,31 +70,41 @@ async function carregado(alvo: Locator): Promise<{ atual: string; natural: numbe
   }));
 }
 
-test.describe("o <h1> é o logótipo", () => {
-  test("um só <h1>, com o nome acessível «Bar da Tomazia» (Q-03)", async ({ page }) => {
+test.describe("o <h1> e o logótipo (R-02, D4)", () => {
+  test("um só <h1>, com texto «Bar da Tomazia», no cartão de cima", async ({ page }) => {
     await abrirAPaginaPublica(page);
 
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(
-      page.getByRole("heading", { level: 1, name: NOME_ACESSIVEL_DO_LOGOTIPO, exact: true }),
-    ).toHaveCount(1);
+    const titulo = page.getByRole("heading", {
+      level: 1,
+      name: NOME_DO_BAR,
+      exact: true,
+    });
+    await expect(titulo).toHaveCount(1);
+    await expect(titulo).toHaveText(NOME_DO_BAR);
+    await expect(page.locator(".superficie-destaque h1")).toHaveCount(1);
+    await expect(page.locator("header h1")).toHaveCount(0);
   });
 
-  test("o <h1> não tem texto, nem aria-label: o nome é o alt da imagem", async ({ page }) => {
-    await abrirAPaginaPublica(page);
-    const titulo = page.locator("header h1");
-
-    expect(((await titulo.textContent()) ?? "").trim(), "sem texto escondido").toBe("");
-    expect(await titulo.getAttribute("aria-label")).toBeNull();
-    expect(await titulo.getAttribute("aria-labelledby")).toBeNull();
-  });
-
-  test("o <img> tem alt, 44×44, srcset 1x/2x/3x, sem lazy e sem style inline", async ({ page }) => {
+  test("o logótipo é decorativo", async ({ page }) => {
     await abrirAPaginaPublica(page);
     const img = logotipo(page);
     await caixa(img, "o <img> do logótipo");
 
-    expect(await img.getAttribute("alt")).toBe("Bar da Tomazia");
+    expect(await img.getAttribute("alt"), "alt vazio: o nome está no <h1>").toBe("");
+    expect(await img.evaluate((el) => el.closest("h1") === null), "fora de qualquer <h1>").toBe(
+      true,
+    );
+  });
+
+  test("o <img> tem alt vazio, 44×44, srcset 1x/2x/3x, sem lazy e sem style inline", async ({
+    page,
+  }) => {
+    await abrirAPaginaPublica(page);
+    const img = logotipo(page);
+    await caixa(img, "o <img> do logótipo");
+
+    expect(await img.getAttribute("alt")).toBe("");
     expect(await img.getAttribute("width")).toBe("44");
     expect(await img.getAttribute("height")).toBe("44");
     expect(await img.getAttribute("src")).toBe("/marca/logo-88.webp");
@@ -114,12 +128,10 @@ test.describe("o <h1> é o logótipo", () => {
     const estado = await img.evaluate((el) => ({
       dentroDeLigacao: el.closest("a, button, [role=button], [role=link]") !== null,
       tabindex: el.getAttribute("tabindex"),
-      tituloTabindex: el.closest("h1")?.getAttribute("tabindex") ?? null,
       cursor: getComputedStyle(el).cursor,
     }));
     expect(estado.dentroDeLigacao).toBe(false);
     expect(estado.tabindex).toBeNull();
-    expect(estado.tituloTabindex).toBeNull();
     expect(estado.cursor, "sem hover nem ar de clicável").not.toBe("pointer");
   });
 

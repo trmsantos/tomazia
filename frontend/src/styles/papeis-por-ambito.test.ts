@@ -216,6 +216,45 @@ describe("papéis de cor por âmbito", () => {
     expect(falhas).toEqual([]);
   });
 
+  it("o esqueleto é mais leve que o fio interno no creme e no papel, e só lá existe", () => {
+    // R-02 / ADR 0024: `--cor-esqueleto` é o bordo-tomazia a 35 % sobre o
+    // fundo local, repetido em cada âmbito claro (um `var()` congela onde é
+    // declarado). É decorativo e `aria-hidden`, por isso não há mínimo da
+    // 1.4.11; o que se prende é que se lê como forma e pesa menos que o fio.
+    // Os âmbitos escuros não o declaram, e o `bg-esqueleto` cai para o
+    // `--cor-fio-interno` deles (`tailwind.config.ts`).
+    const blocos = blocosDosTokens();
+    const esperados: Record<string, number> = {
+      ".superficie-creme": 1.96,
+      ".superficie-papel": 2,
+    };
+    for (const [ambito, racioEsperado] of Object.entries(esperados)) {
+      expect(blocos.get(ambito)?.has("--cor-esqueleto"), `${ambito} declara-o`).toBe(true);
+      const esqueleto = resolver(blocos, ambito, "--cor-esqueleto");
+      const fio = resolver(blocos, ambito, "--cor-fio-interno");
+      const fundo = resolver(blocos, ambito, "--cor-fundo-local");
+      expect(esqueleto, `não consegui resolver --cor-esqueleto em ${ambito}`).not.toBeNull();
+      expect(fio, `não consegui resolver --cor-fio-interno em ${ambito}`).not.toBeNull();
+      expect(fundo, `não consegui resolver --cor-fundo-local em ${ambito}`).not.toBeNull();
+      if (esqueleto === null || fio === null || fundo === null) continue;
+      const racio = arredondar(contraste(esqueleto, fundo));
+      expect(racio, ambito).toBe(racioEsperado);
+      expect(racio, `${ambito}: mais leve que o fio interno`).toBeLessThan(
+        arredondar(contraste(fio, fundo)),
+      );
+    }
+    for (const ambito of [
+      ":root",
+      ".superficie-escura",
+      ".superficie-painel",
+      ".superficie-destaque",
+    ]) {
+      const declarados = blocos.get(ambito);
+      expect(declarados, `guarda: não consegui ler ${ambito}`).toBeDefined();
+      expect(declarados?.has("--cor-esqueleto"), `${ambito} cai para o fio interno`).toBe(false);
+    }
+  });
+
   it("o anel de foco dentro do cartão creme não é dourado, e vê-se", () => {
     // A armadilha, nomeada. Se alguém apagar a reatribuição de `--cor-foco`
     // em `.superficie-creme`, o foco herda o dourado de `:root` e fica a

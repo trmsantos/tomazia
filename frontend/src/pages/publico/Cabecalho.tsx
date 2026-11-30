@@ -10,7 +10,7 @@ import { FolhaWifi } from "./FolhaWifi";
  * O cabeçalho fixo da página pública (`docs/ecras/F3-03.md`, secções 2 a 6).
  *
  * Duas coisas lá dentro e não cinco, porque ele custa 61 px de ecrã em todas
- * as páginas e a cada momento: o logótipo, que é o nome do bar, e o botão "WiFi".
+ * as páginas e a cada momento: o logótipo, decorativo desde o R-02 (D4), e o botão "WiFi".
  *
  * **O cabeçalho não tem estados.** É o mesmo desenho nas cinco leituras do
  * `/info`: nada aparece, nada desaparece, nada se mexe para o lado depois da
@@ -31,7 +31,6 @@ import { FolhaWifi } from "./FolhaWifi";
 
 /** Secção 10, palavra por palavra. */
 const TEXTOS = {
-  nome: "Bar da Tomazia",
   saltar: "Saltar para a ementa",
   wifi: "WiFi",
 } as const;
@@ -85,7 +84,7 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
        *
        * O desvio de 8 px é **`translate-y-2` e não `top-2`**, e a diferença
        * importa: com `top-2`, o `-translate-y-full` sobe 44 px a partir de 8 e
-       * deixava 8 px da ligação dentro da janela — uma tira de painel pintada
+       * deixava 8 px da ligação dentro da janela — uma tira de papel pintada
        * por cima do cabeçalho, sem foco nenhum. A partir de `top-0` a conta
        * fecha: escondida vai de −44 a 0, com foco vai de 8 a 52.
        *
@@ -94,6 +93,12 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
        * `px-4` (182,98 px) também o tapava: o `px-6` vem da F3-03, quando o
        * que havia a tapar era o nome em texto, e fica só porque mudar o
        * espaçamento não é desta tarefa.
+       *
+       * **Papel e não painel (R-02, 3.2).** No painel o anel é dourado, e com o
+       * afastamento desenha-se por cima do cabeçalho, que passou a creme:
+       * dourado contra creme dá 1,72, abaixo dos 3 do foco visível. No papel o
+       * anel é o `--cor-foco` do papel (9,95 contra o creme), e a borda dos botões
+       * separa a ligação do cabeçalho.
        *
        * **`:focus` e não `:focus-visible`**, ao contrário do que a 5.3 escreve.
        * A razão que a 5.3 dá para o `:focus-visible` é "não aparece a quem
@@ -109,28 +114,35 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
       <a
         href={`#${ID_DA_LISTA_DA_EMENTA}`}
         className={
-          "superficie-painel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
-          "items-center rounded-pequeno px-6 font-corpo font-forte text-corpo text-texto " +
-          "focus:translate-y-2"
+          "superficie-papel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
+          "items-center rounded-botao border-medio border-contorno px-6 font-corpo font-forte " +
+          "text-corpo text-texto focus:translate-y-2"
         }
       >
         {TEXTOS.saltar}
       </a>
 
-      <header className="superficie-painel fixed inset-x-0 top-0 z-20 h-cabecalho border-b border-contorno-superficie">
+      <header className="superficie-creme fixed inset-x-0 top-0 z-20 h-cabecalho border-b border-contorno-superficie">
         {/*
          * Superfície de ponta a ponta com conteúdo contido, como a barra de
          * chips: o fundo e o fio atravessam a janela, o nome e o botão vivem
          * nos mesmos 640 px da coluna. É esse alinhamento — logótipo, chips e
          * cartões na mesma coluna — que faz as duas camadas lerem como uma
          * peça só em vez de duas barras empilhadas (11).
+         *
+         * Creme desde o R-02 (3.2), como a página por baixo: o fio
+         * `border-contorno-superficie` é o que o separa dela.
          */}
         <div className="mx-auto flex h-full max-w-coluna items-center justify-between gap-4 px-4">
           {/*
-           * O logótipo (F3-08) **substitui o texto**: o nome acessível do `<h1>`
-           * é o `alt` da imagem, sem texto escondido nem `aria-label`. Não é
-           * uma ligação nem é focável: uma ligação para o topo de uma página
-           * que é uma só seria uma paragem de `Tab` a não fazer nada.
+           * O logótipo (F3-08) é **decorativo** desde o R-02 (D4): `alt=""` e
+           * fora de qualquer `<h1>`. O `<h1>` é o texto «Bar da Tomazia» do
+           * cartão de cima (`CartaoDeCima.tsx`), e o leitor de ecrã ouve o
+           * nome uma vez. Isto substitui a decisão da F3-08 «o logótipo
+           * substitui o texto», tomada quando não havia nome em texto na
+           * página. Não é uma ligação nem é focável: uma ligação para o topo
+           * de uma página que é uma só seria uma paragem de `Tab` a não fazer
+           * nada.
            *
            * 44 x 44 é o `--alvo-toque`, a altura da linha: o cabeçalho continua
            * com 61 px e as âncoras da ementa não se mexem. O tamanho vem dos
@@ -139,23 +151,22 @@ export function Cabecalho({ info }: { info: EstadoDoInfo }): ReactElement {
            * da dobra. Os ficheiros são de `public/`, referidos por caminho e
            * **não importados**, para não entrarem no JS (Q-02).
            */}
-          <h1>
-            <img
-              src="/marca/logo-88.webp"
-              srcSet="/marca/logo-44.webp 1x, /marca/logo-88.webp 2x, /marca/logo-132.webp 3x"
-              alt={TEXTOS.nome}
-              width={44}
-              height={44}
-              decoding="async"
-              className="block shrink-0"
-            />
-          </h1>
+          <img
+            src="/marca/logo-88.webp"
+            srcSet="/marca/logo-44.webp 1x, /marca/logo-88.webp 2x, /marca/logo-132.webp 3x"
+            alt=""
+            width={44}
+            height={44}
+            decoding="async"
+            className="block shrink-0"
+          />
 
           {/*
-           * O único retângulo dourado **utilizável** da página. Com a Folha
-           * aberta passa a ser o "Copiar password", e este fica debaixo da
-           * cortina a 1,35 de contraste, fora do foco e fora do `aria-modal`
-           * (7.5).
+           * O "WiFi" é o principal do cabeçalho: no creme, o `--cor-acao` é
+           * o bordô mais escuro, cheio, com texto creme (13,27). Deixou de ser dourado
+           * no R-02 (3.2 e 3.10), e a página pública não tem dourado
+           * nenhum, nem nas Folhas, que são papel. Com isso caiu o argumento
+           * dos 1,35 de contraste debaixo da cortina (F3-03, 7.5).
            */}
           <Botao
             variante="principal"

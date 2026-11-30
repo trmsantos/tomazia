@@ -7,7 +7,10 @@
 export const FRASE_DA_DESCRICAO =
   "Ementa com preços, password do WiFi, eventos e fotografias do Bar da Tomazia, em Estarreja.";
 
-export const NOME_ACESSIVEL_DO_LOGOTIPO = "Bar da Tomazia";
+// R-02 (D4): o logótipo é decorativo e o nome do bar é o `<h1>` do cartão de
+// cima. A constante é a `NOME_DO_BAR`, de `testes/ementa.ts`, a mesma do
+// `App.test.tsx`; reexportada aqui para os testes da marca.
+export { NOME_DO_BAR } from "./ementa";
 export const ALT_DA_IMAGEM_DE_PARTILHA = "Logótipo do Bar da Tomazia";
 
 /** `bordo-noite` e `creme-papel`, em RGB. */

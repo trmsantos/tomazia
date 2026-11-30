@@ -20,12 +20,13 @@ import { esperarQueAPaginaPare } from "./apoio/ementa";
  * `og-image.jpg` e `apple-touch-icon.png`.
  */
 
-const LOGOTIPO = "header h1 img";
+// R-02, D4: o logótipo saiu do `<h1>`; é o único `<img>` do cabeçalho.
+const LOGOTIPO = "header img";
 
 async function esperarOLogotipo(pagina: import("@playwright/test").Page): Promise<void> {
   await expect(
     pagina.locator(LOGOTIPO),
-    "não há <img> no <h1>: a captura mostraria o texto, não o logótipo",
+    "não há <img> no cabeçalho: a captura sairia sem o logótipo",
   ).toHaveCount(1, { timeout: 5_000 });
   await expect
     .poll(
