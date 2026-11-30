@@ -168,10 +168,13 @@ describe("aoClicarLigacaoInterna", () => {
       e.preventDefault();
     };
     document.addEventListener("click", ouvinte);
-    screen
-      .getByRole("link")
-      .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
-    document.removeEventListener("click", ouvinte);
+    try {
+      screen
+        .getByRole("link")
+        .dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
+    } finally {
+      document.removeEventListener("click", ouvinte);
+    }
     expect(deixadoPeloReact).toBe(false); // null = o ouvinte não correu
     expect(empurrar).not.toHaveBeenCalled();
   });
