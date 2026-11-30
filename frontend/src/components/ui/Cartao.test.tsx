@@ -74,4 +74,19 @@ describe("Cartao", () => {
 
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
   });
+
+  it("escondido: o cartão do esqueleto sai da árvore de acessibilidade", () => {
+    // R-02 / ADR 0024: o esqueleto de um cartão é o próprio cartão com
+    // `aria-hidden`, sem um <div> à volta só para o levar.
+    const { container } = render(
+      <>
+        <Cartao escondido>a</Cartao>
+        <Cartao>b</Cartao>
+      </>,
+    );
+    const [escondido, visivel] = [...container.children];
+
+    expect(escondido?.getAttribute("aria-hidden")).toBe("true");
+    expect(visivel?.hasAttribute("aria-hidden")).toBe(false);
+  });
 });

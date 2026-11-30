@@ -444,4 +444,60 @@ describe("enquanto o `/info` vem a caminho", () => {
     ).toBeNull();
     expect(botaoDeCopiar(), "ainda não há password para copiar").toBeNull();
   });
+
+  it("as duas barras são esqueletos estáticos, fora da árvore de acessibilidade", () => {
+    // R-02 / ADR 0024: as barras vêm da primitiva `Esqueleto`, em
+    // `bg-esqueleto`.
+    comAreaDeTransferencia("aceita");
+    desenhar(A_CARREGAR);
+
+    const regiao = folha().querySelector('[aria-busy="true"]');
+    const barras = [...(regiao?.querySelectorAll(".bg-esqueleto") ?? [])];
+    expect(barras, "a rede e a password").toHaveLength(2);
+    for (const barra of barras) {
+      expect(barra.getAttribute("aria-hidden")).toBe("true");
+      expect(barra.className).not.toMatch(/animate-|transition|motion-/);
+    }
+    expect(regiao?.hasAttribute("role")).toBe(false);
+  });
+});
+
+/**
+ * R-02, D2: a Folha do WiFi é pública e assenta no papel. No painel o
+ * `principal` resolvia para dourado e a Folha ficava com um dourado que o
+ * desenho não quer; no papel o `principal` é bordo-noite cheio.
+ *
+ * **Deixa passar:** a cor pintada. Isso mede-se em `e2e/cabecalho.spec.ts`.
+ */
+describe("R-02, D2: a Folha no papel", () => {
+  it("o painel da Folha tem `superficie-papel` e não `superficie-painel`", () => {
+    comAreaDeTransferencia("aceita");
+    desenhar(pronto(INFO_COM_WIFI));
+
+    const painel = folha().firstElementChild;
+    if (painel === null) throw new Error("o <dialog> não tem o painel por dentro");
+    const classes = painel.className.split(/\s+/);
+    expect(classes).toContain("superficie-papel");
+    expect(classes).not.toContain("superficie-painel");
+  });
+
+  // R-02 (R-01.md 6.8): a password herda o DM Sans do corpo, que não tem
+  // `tnum`; o `tabular-nums` não fazia nada e prometia o que não cumpria.
+  it("a password não tem `tabular-nums`, porque o DM Sans não tem tnum", () => {
+    comAreaDeTransferencia("aceita");
+    desenhar(pronto(INFO_COM_WIFI));
+
+    const password = within(folha()).getByText(PASSWORD_DE_TESTE, TAL_E_QUAL);
+    expect(password.className.split(/\s+/)).not.toContain("tabular-nums");
+    expect(password.className).not.toMatch(/\bfont-(titulo|seccao|preco)\b/);
+  });
+
+  it("«Copiar password» é `principal`", () => {
+    comAreaDeTransferencia("aceita");
+    desenhar(pronto(INFO_COM_WIFI));
+
+    const botao = botaoDeCopiar();
+    if (botao === null) throw new Error(`não encontrei o botão «${TEXTOS_DO_WIFI.copiar}»`);
+    expect(botao).toHaveAttribute("data-variante", "principal");
+  });
 });

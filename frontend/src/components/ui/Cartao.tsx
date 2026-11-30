@@ -12,6 +12,12 @@ import type { ReactElement, ReactNode } from "react";
 export type PropriedadesDoCartao = {
   tom?: "papel" | "destaque";
   como?: "div" | "section" | "article" | "li";
+  /**
+   * O cartão de um esqueleto (ADR 0024): fica `aria-hidden`, para a forma
+   * vazia não entrar na árvore de acessibilidade sem um `<div>` à volta só
+   * para isso.
+   */
+  escondido?: boolean;
   children: ReactNode;
 };
 
@@ -23,7 +29,12 @@ const CLASSES = {
 export function Cartao({
   tom = "papel",
   como: Elemento = "div",
+  escondido = false,
   children,
 }: PropriedadesDoCartao): ReactElement {
-  return <Elemento className={CLASSES[tom]}>{children}</Elemento>;
+  return (
+    <Elemento aria-hidden={escondido ? "true" : undefined} className={CLASSES[tom]}>
+      {children}
+    </Elemento>
+  );
 }

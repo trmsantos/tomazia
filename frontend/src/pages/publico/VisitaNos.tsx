@@ -1,20 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 
-import { Botao } from "../../components/ui/Botao";
+import { Botao, classesDeBotao } from "../../components/ui/Botao";
+import { Cartao } from "../../components/ui/Cartao";
+import { Esqueleto } from "../../components/ui/Esqueleto";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
 import type { Info } from "../../lib/api/publico";
-import {
-  esperaAteAProximaMudanca,
-  estadoDoHorario,
-  periodosDaSemana,
-} from "../../lib/horario/estado-do-horario";
-import type { EstadoDoHorario } from "../../lib/horario/estado-do-horario";
 import {
   NOMES_DOS_DIAS,
   textoDaLinhaDoMomento,
   textoDoPeriodo,
 } from "../../lib/horario/nomes-e-textos";
+import { useMomento } from "../../lib/horario/useMomento";
 import { ligacaoDoInstagram, ligacaoDoMaps, ligacaoDoTelefone } from "../../lib/ligacoes/contactos";
 import { TEXTOS } from "./textos-do-visita-nos";
 
@@ -83,7 +80,8 @@ function Seccao({ ocupada, children }: { ocupada?: boolean; children: ReactNode 
   );
 }
 
-const CARTAO = "superficie-painel rounded-cartao border border-fio-interno p-4";
+/** O `<h3>` de cada cartão (R-02, 3.8: a letra das secções, sem `font-forte`). */
+const TITULO_DO_CARTAO = "font-seccao text-seccao text-texto";
 
 /** O corpo da secção: uma só coluna a todas as larguras (3). */
 function Coluna({ children }: { children: ReactNode }): ReactElement {
@@ -95,33 +93,37 @@ function Coluna({ children }: { children: ReactNode }): ReactElement {
 // ---------------------------------------------------------------------------
 
 /*
- * As barras medem o que vai ocupar o lugar delas: a linha do momento tem a
- * letra de `text-seccao` (21 px), os dias e os valores a de `text-corpo` (17
- * px) e as etiquetas a de `text-nota`. Vêm dos tokens e não de pixeis, para
- * acompanharem o tamanho de letra do sistema. Sem animação (o movimento, neste
- * projeto, é só resposta a ações) e sem uma palavra: «A carregar…» é ruído, e
- * qualquer palavra nesta altura ainda podia ser «Fechado».
+ * As barras medem o que vai ocupar o lugar delas: a linha do momento e os dias
+ * e os valores têm a letra de `text-corpo` (17 px), e as etiquetas a de
+ * `text-nota`. Vêm dos tokens e não de pixeis, para acompanharem o tamanho de
+ * letra do sistema. São a primitiva `Esqueleto` (ADR 0024): estáticas (o
+ * movimento, neste projeto, é só resposta a ações) e sem uma palavra —
+ * «A carregar…» é ruído, e qualquer palavra nesta altura ainda podia ser
+ * «Fechado». A forma é a do cartão papel (R-02, 3.8), e o próprio cartão é
+ * `escondido`.
  */
-const BARRA = "rounded-pequeno bg-fio-interno";
-
-function Esqueleto(): ReactElement {
+function EsqueletoDaSeccao(): ReactElement {
   return (
     <Seccao ocupada>
       <Coluna>
-        <div aria-hidden="true" className={`${CARTAO} flex flex-col gap-3`}>
-          <div className={`${BARRA} h-[var(--texto-seccao)] w-3/4`} />
-          {[1, 2, 3, 4, 5, 6, 7].map((dia) => (
-            <div key={dia} className={`${BARRA} h-[var(--texto-corpo)] w-full`} />
-          ))}
-        </div>
-        <div aria-hidden="true" className={`${CARTAO} flex flex-col gap-3`}>
-          {[1, 2, 3].map((par) => (
-            <div key={par} className="flex flex-col gap-1">
-              <div className={`${BARRA} h-[var(--texto-nota)] w-1/4`} />
-              <div className={`${BARRA} h-[var(--texto-corpo)] w-3/4`} />
-            </div>
-          ))}
-        </div>
+        <Cartao escondido>
+          <div className="flex flex-col gap-3">
+            <Esqueleto largura="3/4" altura="corpo" />
+            {[1, 2, 3, 4, 5, 6, 7].map((dia) => (
+              <Esqueleto key={dia} largura="full" altura="corpo" />
+            ))}
+          </div>
+        </Cartao>
+        <Cartao escondido>
+          <div className="flex flex-col gap-3">
+            {[1, 2, 3].map((par) => (
+              <div key={par} className="flex flex-col gap-1">
+                <Esqueleto largura="1/4" altura="nota" />
+                <Esqueleto largura="3/4" altura="corpo" />
+              </div>
+            ))}
+          </div>
+        </Cartao>
       </Coluna>
     </Seccao>
   );
@@ -179,81 +181,27 @@ function Falhou({
 // O horário
 // ---------------------------------------------------------------------------
 
-/**
- * O estado do momento, a recalcular-se sozinho (5.3), ou `null` se este
- * aparelho não souber que horas são em Lisboa.
- *
- * Um só `setTimeout`, nunca um `setInterval`: ao calcular o momento calcula-se
- * também **quando muda a seguir** (até uma hora, no máximo) e agenda-se aí.
- * Recalcula também ao voltar ao ecrã — um telemóvel bloqueado suspende os
- * temporizadores, e quem o desbloqueia às 02:10 não pode ver «Aberto até às
- * 02:00» — e limpa tudo ao desmontar.
- *
- * **Sem Lisboa não há momento**: nem linha, nem destaque, nem temporizador. Não
- * se adivinha o dia com o relógio do telemóvel.
- */
-function useMomento(horario: NonNullable<Info["horario"]>): EstadoDoHorario | null {
-  const periodos = useMemo(() => periodosDaSemana(horario), [horario]);
-  const [agora, setAgora] = useState(() => new Date());
-
-  useEffect(() => {
-    let temporizador: ReturnType<typeof setTimeout> | undefined;
-
-    function recalcular(): void {
-      clearTimeout(temporizador);
-      temporizador = undefined;
-
-      const instante = new Date();
-      setAgora(instante);
-      try {
-        temporizador = setTimeout(recalcular, esperaAteAProximaMudanca(periodos, instante));
-      } catch {
-        // Sem Lisboa: nada agendado (5.3, 5).
-      }
-    }
-
-    function aoVoltarAoEcra(): void {
-      if (document.visibilityState === "visible") recalcular();
-    }
-
-    try {
-      temporizador = setTimeout(recalcular, esperaAteAProximaMudanca(periodos, new Date()));
-    } catch {
-      // Sem Lisboa: nada agendado (5.3, 5).
-    }
-    document.addEventListener("visibilitychange", aoVoltarAoEcra);
-    window.addEventListener("pageshow", recalcular);
-
-    return () => {
-      clearTimeout(temporizador);
-      document.removeEventListener("visibilitychange", aoVoltarAoEcra);
-      window.removeEventListener("pageshow", recalcular);
-    };
-  }, [periodos]);
-
-  return useMemo(() => {
-    try {
-      return estadoDoHorario(periodos, agora);
-    } catch {
-      return null;
-    }
-  }, [periodos, agora]);
-}
-
 function CartaoDoHorario({ horario }: { horario: NonNullable<Info["horario"]> }): ReactElement {
   const momento = useMomento(horario);
 
   return (
-    <div className={CARTAO}>
-      <h3 className="text-seccao font-forte text-texto">{TEXTOS.tituloDoHorario}</h3>
+    <Cartao>
+      <h3 className={TITULO_DO_CARTAO}>{TEXTOS.tituloDoHorario}</h3>
 
       {/*
        * Texto simples, **não é região viva**: muda no máximo duas vezes por dia
        * e anunciar sozinha incomodava quem está a ouvir outra coisa. Não
-       * depende da cor: «Aberto» e «Fechado» são palavras.
+       * depende da cor: «Aberto» e «Fechado» são palavras. O ponto verde só
+       * aparece aberto e é decorativo (`aria-hidden`); o texto fica `text-texto`
+       * (R-02, 3.8).
        */}
       {momento !== null && (
-        <p className="mt-2 text-seccao font-forte text-texto">{textoDaLinhaDoMomento(momento)}</p>
+        <p className="mt-2 flex items-center gap-2 text-corpo font-forte text-texto">
+          {momento.tipo === "aberto" && (
+            <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-cheio bg-sucesso" />
+          )}
+          {textoDaLinhaDoMomento(momento)}
+        </p>
       )}
 
       <table className="mt-3 w-full text-corpo text-texto">
@@ -282,7 +230,7 @@ function CartaoDoHorario({ horario }: { horario: NonNullable<Info["horario"]> })
                  * texto aumentado quebrava a meio de um período.
                  */}
                 <td
-                  className={`py-2 text-right align-top tabular-nums [overflow-wrap:anywhere] ${peso}${
+                  className={`py-2 text-right align-top [overflow-wrap:anywhere] ${peso}${
                     dia.periodos.length === 0 ? " text-texto-suave" : ""
                   }`}
                 >
@@ -299,7 +247,7 @@ function CartaoDoHorario({ horario }: { horario: NonNullable<Info["horario"]> })
           })}
         </tbody>
       </table>
-    </div>
+    </Cartao>
   );
 }
 
@@ -309,16 +257,16 @@ function CartaoDoHorario({ horario }: { horario: NonNullable<Info["horario"]> })
 
 /*
  * A ligação com o aspeto do Botão secundário. O `Botao` é só `<button>`, e um
- * `<button>` dentro de um `<a>` é HTML inválido: as classes são as dele e os
- * valores são os mesmos papéis (`border-contorno`, `text-texto`), sem uma cor
- * copiada. Mesmo separador e sem `rel` (decisão do Tomás).
+ * `<button>` dentro de um `<a>` é HTML inválido: as classes vêm da mesma fonte
+ * que as dele (`classesDeBotao`, R-02 3.8), sem cópia que se desalinhe.
+ * Mesmo separador e sem `rel` (decisão do Tomás).
  */
-const COMO_BOTAO_SECUNDARIO =
-  "inline-flex min-h-toque min-w-toque items-center justify-center gap-2 rounded-pequeno " +
-  "border border-contorno px-6 text-center font-corpo text-corpo font-forte text-texto " +
-  "transition-transform duration-curta ease-curva active:translate-y-premido";
+const COMO_BOTAO_SECUNDARIO = classesDeBotao("secundario");
 
-/** Ligação creme sublinhada, com 44 px de altura, e do tamanho da linha inteira. */
+/**
+ * Ligação sublinhada na cor do texto do âmbito (no papel, um bordô), com
+ * 44 px de altura e do tamanho da linha inteira.
+ */
 const LIGACAO_DE_TEXTO =
   "inline-flex min-h-toque items-center text-texto underline underline-offset-2 " +
   "[overflow-wrap:anywhere]";
@@ -344,8 +292,8 @@ function CartaoDosContactos({ morada, maps, telefone, instagram }: Contactos): R
   const hrefDoTelefone = ligacaoDoTelefone(telefone);
 
   return (
-    <div className={CARTAO}>
-      <h3 className="text-seccao font-forte text-texto">{TEXTOS.tituloDosContactos}</h3>
+    <Cartao>
+      <h3 className={TITULO_DO_CARTAO}>{TEXTOS.tituloDosContactos}</h3>
       <dl className="mt-3 flex flex-col gap-4">
         {(morada !== null || maps !== null) && (
           // Sem morada mas com Maps o par chama-se «Localização» e só tem o botão.
@@ -368,11 +316,11 @@ function CartaoDosContactos({ morada, maps, telefone, instagram }: Contactos): R
           <Par etiqueta={TEXTOS.etiquetaTelefone}>
             {/* É ligação só se for um número (6.3); o texto fica como o dono o escreveu. */}
             {hrefDoTelefone !== null ? (
-              <a href={hrefDoTelefone} className={`${LIGACAO_DE_TEXTO} tabular-nums`}>
+              <a href={hrefDoTelefone} className={LIGACAO_DE_TEXTO}>
                 {telefone}
               </a>
             ) : (
-              <span className="tabular-nums">{telefone}</span>
+              <span>{telefone}</span>
             )}
           </Par>
         )}
@@ -385,7 +333,7 @@ function CartaoDosContactos({ morada, maps, telefone, instagram }: Contactos): R
           </Par>
         )}
       </dl>
-    </div>
+    </Cartao>
   );
 }
 
@@ -425,7 +373,7 @@ export function VisitaNos({
   info,
   aoTentarOutraVez,
 }: PropriedadesDoVisitaNos): ReactElement | null {
-  if (info.estado === "a-carregar") return <Esqueleto />;
+  if (info.estado === "a-carregar") return <EsqueletoDaSeccao />;
   if (info.estado === "falhou") {
     return <Falhou estadoHttp={info.estadoHttp} aoTentarOutraVez={aoTentarOutraVez} />;
   }

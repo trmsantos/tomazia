@@ -39,7 +39,13 @@ import {
   diaEHora,
 } from "../../testes/eventos";
 import { comOFusoDoAparelhoEm } from "../../testes/fuso";
-import { DIAS_DA_SEMANA, MESES, formatarDataDoEvento } from "./data-do-evento";
+import {
+  DIAS_DA_SEMANA,
+  MESES,
+  MESES_CURTOS,
+  diaEMesDoEvento,
+  formatarDataDoEvento,
+} from "./data-do-evento";
 
 /** 2 de novembro de 2026, segunda-feira, 10:00 em Lisboa (UTC+0 em novembro). */
 const SEGUNDA_DE_MANHA = new Date("2026-11-02T10:00:00Z");
@@ -545,6 +551,73 @@ describe("quando não há Lisboa nenhuma para ler (5.4)", () => {
           "regra 10 ao contrário: «não consegui saber que dia é em Lisboa» a sair " +
           "igual a «o evento é hoje».",
       ).toThrow();
+    });
+  });
+});
+
+/*
+ * R-02 (docs/ecras/R-02.md 3.6): o bloco da data do cartão. O dia sem zero à
+ * esquerda e o mês curto, lidos em Lisboa e escritos com a tabela daqui, nunca
+ * com o `Intl` (5.4).
+ */
+describe("R-02: o dia e o mês do bloco da data", () => {
+  it("29 de novembro às 22:00 UTC dá «29» e «nov»", () => {
+    expect(diaEMesDoEvento("2026-11-29T22:00:00Z")).toEqual({ dia: "29", mes: "nov" });
+  });
+
+  it("o dia não leva zero à esquerda", () => {
+    expect(diaEMesDoEvento("2026-12-06T21:00:00Z")).toEqual({ dia: "6", mes: "dez" });
+  });
+
+  it("o dia e o mês são os de Lisboa: 31 de março às 23:30 UTC já é 1 de abril", () => {
+    // A 31 de março de 2026 Lisboa já está em UTC+1 (a hora mudou a 29). Lido
+    // em UTC, o bloco dizia «31 mar» de um evento que no bar é a 1 de abril.
+    expect(diaEMesDoEvento("2026-03-31T23:30:00Z")).toEqual({ dia: "1", mes: "abr" });
+  });
+
+  it("os doze meses saem da tabela, por ordem", () => {
+    expect(MESES_CURTOS).toEqual([
+      "jan",
+      "fev",
+      "mar",
+      "abr",
+      "mai",
+      "jun",
+      "jul",
+      "ago",
+      "set",
+      "out",
+      "nov",
+      "dez",
+    ]);
+    // O dia 15 ao meio-dia UTC é o mesmo dia em Lisboa, com ou sem hora de verão.
+    const lidos = Array.from({ length: 12 }, (_, indice) =>
+      diaEMesDoEvento(`2026-${String(indice + 1).padStart(2, "0")}-15T12:00:00Z`),
+    );
+    expect(lidos.map((lido) => lido.mes)).toEqual([...MESES_CURTOS]);
+    expect(new Set(lidos.map((lido) => lido.dia))).toEqual(new Set(["15"]));
+  });
+
+  it("sem Lisboa, a chamada falha com o RangeError do `Intl` como causa", async () => {
+    // O `RangeError` é o que o `Intl` lança; a função embrulha-o no
+    // `ErroSemLisboa` do módulo, como o `formatarDataDoEvento`, e é esse que o
+    // `prepararCartoes` apanha. Devolver um dia lido no fuso do aparelho era a
+    // regra 10 ao contrário.
+    const semLisboa = new Proxy(Intl.DateTimeFormat, {
+      construct: () => {
+        throw new RangeError("Invalid time zone specified: Europe/Lisbon");
+      },
+    });
+
+    await comODateTimeFormatTrocado(semLisboa, (modulo) => {
+      let lancado: unknown = null;
+      try {
+        modulo.diaEMesDoEvento("2026-11-29T22:00:00Z");
+      } catch (erro) {
+        lancado = erro;
+      }
+      expect(lancado, "a chamada tinha de falhar").toBeInstanceOf(modulo.ErroSemLisboa);
+      expect((lancado as Error).cause).toBeInstanceOf(RangeError);
     });
   });
 });

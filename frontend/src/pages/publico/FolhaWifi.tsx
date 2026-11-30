@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { ReactElement } from "react";
 
 import { Botao } from "../../components/ui/Botao";
+import { Esqueleto, RegiaoEmCarga } from "../../components/ui/Esqueleto";
 import { Folha } from "../../components/ui/Folha";
 import type { EstadoDoInfo } from "./Cabecalho";
 
@@ -83,24 +84,24 @@ function Etiqueta({ children }: { children: string }): ReactElement {
 }
 
 /**
- * O esqueleto de 6.4 — a forma do que vem a seguir, em fio interno.
- *
- * As larguras são frações e não passos da escala de espaçamento, pela mesma
- * razão que as do esqueleto da ementa: a 32 e a 48 px não leriam como espera,
- * leriam como avaria.
+ * O esqueleto de 6.4 — a forma do que vem a seguir, com a primitiva
+ * `Esqueleto` (ADR 0024). As etiquetas ficam escritas: são o que vai estar
+ * lá, e não texto de espera. A rede tem a altura de `text-seccao`, como o
+ * nome que vem; a password é `text-destaque`, que o esqueleto não tem, e
+ * fica com a altura do alvo de toque (44 px), a mais próxima das quatro.
  */
-function Esqueleto(): ReactElement {
+function EsqueletoDaRede(): ReactElement {
   return (
-    <div aria-busy="true" className="flex flex-col gap-4">
-      <div>
+    <RegiaoEmCarga ocupada className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
         <Etiqueta>{TEXTOS.rede}</Etiqueta>
-        <div className="mt-1 h-6 w-1/2 rounded-pequeno bg-fio-interno" />
+        <Esqueleto largura="1/2" altura="seccao" />
       </div>
-      <div>
+      <div className="flex flex-col gap-1">
         <Etiqueta>{TEXTOS.password}</Etiqueta>
-        <div className="mt-1 h-8 w-3/4 rounded-pequeno bg-fio-interno" />
+        <Esqueleto largura="3/4" altura="toque" />
       </div>
-    </div>
+    </RegiaoEmCarga>
   );
 }
 
@@ -112,7 +113,7 @@ export type PropriedadesDaFolhaWifi = {
 
 export function FolhaWifi({ aberta, info, aoFechar }: PropriedadesDaFolhaWifi): ReactElement {
   return (
-    <Folha aberta={aberta} titulo={TEXTOS.wifi} aoFechar={aoFechar}>
+    <Folha aberta={aberta} titulo={TEXTOS.wifi} superficie="papel" aoFechar={aoFechar}>
       {/*
        * O conteúdo só existe com a Folha aberta, e é **isso** que leva a
        * mensagem da cópia embora quando ela fecha.
@@ -178,7 +179,7 @@ function ConteudoDoWifi({ info }: { info: EstadoDoInfo }): ReactElement {
 
   return (
     <>
-      {info.estado === "a-carregar" && <Esqueleto />}
+      {info.estado === "a-carregar" && <EsqueletoDaRede />}
 
       {info.estado !== "a-carregar" && configurado === null && (
         <p className="text-corpo text-texto">{TEXTOS.perguntaNoBalcao}</p>
@@ -194,15 +195,15 @@ function ConteudoDoWifi({ info }: { info: EstadoDoInfo }): ReactElement {
           <div>
             <Etiqueta>{TEXTOS.password}</Etiqueta>
             {/*
-             * Tabular porque uma password lê-se caractere a caractere contra
-             * um teclado, e algarismos de largura variável desenham grupos que
-             * não existem. `select-all` para que um toque longo a apanhe
-             * inteira, sem pegas para acertar no escuro. E parte onde calhar,
-             * porque uma password não tem fronteiras de palavra (7.2).
+             * Sem `tabular-nums` (R-02, por R-01.md 6.8): a password herda o
+             * DM Sans do corpo, que não tem `tnum`, e a classe não fazia
+             * nada. `select-all` para que um toque longo a apanhe inteira,
+             * sem pegas para acertar no escuro. E parte onde calhar, porque
+             * uma password não tem fronteiras de palavra (7.2).
              */}
             <p
               id={ID_DA_PASSWORD}
-              className="quebra-onde-calhar select-all text-destaque font-forte tabular-nums text-texto"
+              className="quebra-onde-calhar select-all text-destaque font-forte text-texto"
             >
               {configurado.password}
             </p>

@@ -59,6 +59,7 @@ import {
 } from "../../testes/visita-nos";
 import type { EstadoDaSeccao } from "../../testes/visita-nos";
 import { semanaDeTeste } from "../../testes/gestao";
+import { classesDeBotao } from "../../components/ui/Botao";
 import { VisitaNos } from "./VisitaNos";
 
 /** O momento por omissão: quinta 17:00 em ponto, com o bar a abrir. */
@@ -128,7 +129,8 @@ describe("onde a secção vive (2.1, 3)", () => {
     expect(s.getAttribute("aria-busy")).not.toBe("true");
   });
 
-  it("dois cartões, ambos superficie-painel, nunca creme; <h2> > <h3>, sem saltos", () => {
+  // R-02 (3.8): os cartões passam a papel, e os <h3> a font-seccao sem font-forte.
+  it("dois cartões, ambos superficie-papel, nunca creme; <h2> > <h3>, sem saltos", () => {
     const { container } = desenhar(pronto(infoCompleta()));
     const s = seccao(container);
 
@@ -141,9 +143,16 @@ describe("onde a secção vive (2.1, 3)", () => {
       `H3:${T.tituloDosContactos}`,
     ]);
 
-    const cartoes = s.querySelectorAll(".superficie-painel");
+    const cartoes = s.querySelectorAll(".superficie-papel");
     expect(cartoes).toHaveLength(2);
+    expect(s.querySelector(".superficie-painel"), "R-02: já não há cartões painel").toBeNull();
     expect(s.querySelector(".superficie-creme"), "a carta é o único creme").toBeNull();
+    for (const h3 of s.querySelectorAll("h3")) {
+      const classes = h3.className.split(/\s+/);
+      expect(classes, h3.textContent).toContain("font-seccao");
+      expect(classes, h3.textContent).toContain("text-seccao");
+      expect(classes, h3.textContent).not.toContain("font-forte");
+    }
     expect(within(cartoes[0] as HTMLElement).getByRole("heading", { level: 3 })).toHaveTextContent(
       T.tituloDoHorario,
     );
@@ -178,11 +187,41 @@ describe("o horário: a linha do momento e a tabela (5.1, 5.2)", () => {
 
     expect(linha).toHaveTextContent(LINHAS_DO_MOMENTO.ateAsDuas);
     expect(linha.nextElementSibling?.tagName).toBe("TABLE");
-    expect(linha.className).toMatch(/text-seccao/);
-    expect(linha.className).toMatch(/font-forte/);
+    // R-02 (3.8): a linha passa a text-corpo, com o ponto alinhado ao texto.
+    expect(linha.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["mt-2", "flex", "items-center", "gap-2", "text-corpo", "font-forte"]),
+    );
+    expect(linha.className).not.toMatch(/text-seccao/);
     expect(
       seccao(container).querySelector('[aria-live], [role="status"], [role="alert"]'),
     ).toBeNull();
+  });
+
+  // R-02 (3.8): o ponto bg-sucesso é decorativo; o estado continua dito em palavras.
+  it("aberto: há um ponto aria-hidden bg-sucesso na linha, e o texto continua a dizer «Aberto»", () => {
+    const { container } = desenhar(pronto(infoCompleta()), { momento: MOMENTOS.qui17h00 });
+    const linha = linhaDoMomento(container);
+
+    const pontos = linha.querySelectorAll(".bg-sucesso");
+    expect(pontos).toHaveLength(1);
+    const ponto = pontos[0] as HTMLElement;
+    expect(ponto.getAttribute("aria-hidden")).toBe("true");
+    expect(ponto.textContent).toBe("");
+    expect(ponto.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["h-2", "w-2", "shrink-0", "rounded-cheio", "bg-sucesso"]),
+    );
+    expect(linha.textContent).toBe(LINHAS_DO_MOMENTO.ateAsDuas);
+  });
+
+  it("fechado: a linha não tem ponto nenhum", () => {
+    const { container } = desenhar(pronto(infoCompleta()), { momento: MOMENTOS.seg12h00 });
+    const linha = linhaDoMomento(container);
+
+    expect(linha.textContent, "guarda: a linha existe e diz fechado").toBe(
+      LINHAS_DO_MOMENTO.fechadoAbreAmanha,
+    );
+    expect(seccao(container).querySelector(".bg-sucesso")).toBeNull();
+    expect(linha.querySelector("[aria-hidden]")).toBeNull();
   });
 
   it("a tabela tem legenda só para o leitor de ecrã e sete linhas, de segunda a domingo", () => {
@@ -224,7 +263,8 @@ describe("o horário: a linha do momento e a tabela (5.1, 5.2)", () => {
 
     expect(periodos.map((p) => p.textContent)).toEqual(["12:00 às 15:00", "19:00 às 02:00"]);
     expect(celula.className).toMatch(/text-right/);
-    expect(celula.outerHTML).toMatch(/tabular-nums/);
+    // R-02, D1: o DM Sans não tem tnum, R-01.md 6.8.
+    expect(celula.outerHTML).not.toMatch(/tabular-nums/);
 
     // Um dia com um só período também vai num <span class="block">, e o período que
     // passa da meia-noite não leva anotação.
@@ -368,8 +408,25 @@ describe("o horário: a linha do momento e a tabela (5.1, 5.2)", () => {
             /\bfont-forte\b/.test(celula.className),
             `${linha.textContent ?? ""} (${destacada ? "destacada" : "normal"})`,
           ).toBe(destacada);
+          if (!destacada) expect(celula.className).toMatch(/\bfont-normal\b/);
         }
       }
+    });
+
+    // R-02, D1: o DM Sans não tem tnum, R-01.md 6.8.
+    it("nenhum elemento da secção tem tabular-nums (a tabela e o telefone existem)", () => {
+      const { container } = desenhar(pronto(infoCompleta()), { momento: MOMENTOS.qui17h00 });
+      const s = seccao(container);
+
+      // Guarda (regra 10): sem estes, a varredura passaria por não ter onde procurar.
+      expect(linhasDaTabela(container)).toHaveLength(7);
+      expect(s.querySelector('a[href^="tel:"]')).not.toBeNull();
+      expect(s.querySelector('[aria-current="date"]')).not.toBeNull();
+
+      const comTnum = [...s.querySelectorAll("*")].filter((e) =>
+        /\btabular-nums\b/.test(e.getAttribute("class") ?? ""),
+      );
+      expect(comTnum).toHaveLength(0);
     });
 
     it("o destaque é peso, não cor: nenhuma classe de cor nova na linha de hoje", () => {
@@ -393,7 +450,7 @@ describe("`horario: null` não é «Fechado» (critério 2, 4.4)", () => {
     expect(s.querySelector("p")).toBeNull();
     expect(s.textContent).not.toMatch(/fechado|aberto|abre /i);
     expect(within(s).getByRole("heading", { name: T.tituloDosContactos })).toBeInTheDocument();
-    expect(s.querySelectorAll(".superficie-painel")).toHaveLength(1);
+    expect(s.querySelectorAll(".superficie-papel")).toHaveLength(1); // R-02
   });
 
   it("sete dias vazios são uma afirmação do dono: «Fechado» na linha e nas sete linhas", () => {
@@ -404,7 +461,7 @@ describe("`horario: null` não é «Fechado» (critério 2, 4.4)", () => {
     expect(celulas).toHaveLength(7);
     expect(celulas.every((td) => td.textContent === T.fechado)).toBe(true);
     // A secção existe só com o horário: não há segundo cartão.
-    expect(seccao(container).querySelectorAll(".superficie-painel")).toHaveLength(1);
+    expect(seccao(container).querySelectorAll(".superficie-papel")).toHaveLength(1); // R-02
   });
 
   it("só o horário: um cartão, sem «Morada e contactos» nem <dl>", () => {
@@ -413,7 +470,7 @@ describe("`horario: null` não é «Fechado» (critério 2, 4.4)", () => {
 
     expect(within(s).queryByRole("heading", { name: T.tituloDosContactos })).toBeNull();
     expect(s.querySelector("dl")).toBeNull();
-    expect(s.querySelectorAll(".superficie-painel")).toHaveLength(1);
+    expect(s.querySelectorAll(".superficie-papel")).toHaveLength(1); // R-02
   });
 });
 
@@ -485,7 +542,7 @@ describe("a secção só existe com o que mostrar (critério 3, 4.4)", () => {
       expect(dd?.textContent?.trim()).not.toBe("");
     }
     expect(s.textContent).not.toMatch(/não disponível|n\/d|indisponível|sem morada|sem telefone/i);
-    expect(s.querySelectorAll(".superficie-painel")).toHaveLength(1);
+    expect(s.querySelectorAll(".superficie-papel")).toHaveLength(1); // R-02
   });
 
   it("com tudo, os pares vêm por esta ordem: Morada, Telefone, Instagram", () => {
@@ -545,9 +602,17 @@ describe("Abrir no Google Maps (6.2, critério 5)", () => {
     expect(morada.compareDocumentPosition(botao) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("tem o aspeto do Botão secundário (contorno, texto creme), nunca dourado, e 44 px de altura mínima", () => {
+  // R-02: no cartão papel o texto e o contorno são bordo, já não creme.
+  it("tem o aspeto do Botão secundário (contorno e texto do âmbito), nunca dourado, e 44 px de altura mínima", () => {
     const { container } = desenhar(pronto(infoCom({ maps_url: MAPS_DE_TESTE })));
     const botao = ligacao(container, T.abrirNoMaps);
+
+    // R-02 (3.8): as classes vêm de classesDeBotao("secundario"), não de uma cópia.
+    const classes = botao.className.split(/\s+/);
+    for (const classe of classesDeBotao("secundario").split(/\s+/)) {
+      expect(classes, classe).toContain(classe);
+    }
+    expect(classes).not.toContain("rounded-pequeno");
 
     expect(botao.className).toMatch(/\bborder\b/);
     expect(botao.className).toMatch(/border-contorno/);
@@ -602,7 +667,7 @@ describe("o telefone (6.3, critério 5)", () => {
     expect(a.className).toMatch(/\bitems-center\b/);
     expect(a.className).toMatch(/\bunderline\b/);
     expect(a.className).toMatch(/underline-offset-2/);
-    expect(`${a.className} ${a.innerHTML}`).toMatch(/tabular-nums/);
+    expect(`${a.className} ${a.innerHTML}`).not.toMatch(/tabular-nums/);
   });
 
   it.each(["Pergunta no balcão", "liga-nos", "234 123 456 (chamada para a rede fixa)", "12345678"])(
@@ -709,7 +774,14 @@ describe("sem dourado nem verde/vermelho (3, critério 9)", () => {
 
     expect(classes.length, "guarda: não li classe nenhuma").toBeGreaterThan(0);
     expect(classes).not.toMatch(/acao|dourado|latao/);
-    expect(classes).not.toMatch(/(text|bg|border)-(green|red|emerald|rose|lime|sucesso)/);
+    // R-02 (3.8): o único verde é o ponto do momento aberto, que é aria-hidden.
+    const semOPonto = [...seccao(container).querySelectorAll("[class]")]
+      .filter(
+        (el) => el.getAttribute("aria-hidden") !== "true" || !el.classList.contains("bg-sucesso"),
+      )
+      .map((el) => el.getAttribute("class") ?? "")
+      .join(" ");
+    expect(semOPonto).not.toMatch(/(text|bg|border)-(green|red|emerald|rose|lime|sucesso)/);
   });
 
   it("a linha do momento é texto: sem cor de estado, «Aberto»/«Fechado» são palavras", () => {
@@ -731,17 +803,32 @@ describe("a carregar (4.1)", () => {
     expect(s.textContent).toBe(T.titulo);
     expect(s.textContent).not.toMatch(/fechado|aberto|a carregar|carregar…/i);
 
-    const cartoes = [...s.querySelectorAll(".superficie-painel")];
+    // R-02 (3.8): o esqueleto tem a forma do cartão papel.
+    const cartoes = [...s.querySelectorAll(".superficie-papel")];
     expect(cartoes).toHaveLength(2);
-    // Primeiro cartão: a linha do momento (21 px) e os sete dias (17 px). Segundo: três pares.
-    expect(cartoes[0]?.querySelectorAll(".bg-fio-interno")).toHaveLength(8);
-    expect(cartoes[1]?.querySelectorAll(".bg-fio-interno")).toHaveLength(6);
+    // Primeiro cartão: a linha do momento e os sete dias, todos em
+    // `text-corpo` (17 px). Segundo: três pares. R-02 / ADR 0024: em
+    // `bg-esqueleto`.
+    expect(cartoes[0]?.querySelectorAll(".bg-esqueleto")).toHaveLength(8);
+    expect(cartoes[1]?.querySelectorAll(".bg-esqueleto")).toHaveLength(6);
+    // R-02 / ADR 0024: a linha do momento passou a `text-corpo`, e a barra
+    // dela também; nenhuma barra do primeiro cartão tem a altura de secção.
+    // E o próprio cartão é aria-hidden, sem um <div> à volta só para isso.
+    expect(cartoes[0]?.querySelectorAll(".h-\\[var\\(--texto-corpo\\)\\]")).toHaveLength(8);
+    expect(cartoes[0]?.querySelectorAll(".h-\\[var\\(--texto-seccao\\)\\]")).toHaveLength(0);
+    for (const cartao of cartoes) {
+      expect(cartao.getAttribute("aria-hidden")).toBe("true");
+      expect(cartao.parentElement?.hasAttribute("aria-hidden")).toBe(false);
+    }
   });
 
   it("as barras são rounded-pequeno, aria-hidden e sem animação; nada é focável nem lido", () => {
     const { container } = desenhar(A_CARREGAR);
     const s = seccao(container);
-    const barras = [...s.querySelectorAll<HTMLElement>(".bg-fio-interno")];
+    // R-02 / ADR 0024: as barras são `bg-esqueleto`; a guarda impede o
+    // ciclo de passar sem barra nenhuma.
+    const barras = [...s.querySelectorAll<HTMLElement>(".bg-esqueleto")];
+    expect(barras.length, "guarda: não encontrei barras do esqueleto").toBe(14);
 
     for (const barra of barras) {
       expect(barra.className).toMatch(/rounded-pequeno/);

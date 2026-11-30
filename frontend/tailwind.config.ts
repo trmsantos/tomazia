@@ -136,6 +136,9 @@ export default {
       // controlo, e a divisória DENTRO de uma superfície. No creme divergem as
       // três (ver o comentário de `.superficie-creme` em `tokens.css`).
       "fio-interno": "var(--cor-fio-interno)",
+      // O esqueleto (R-02 / ADR 0024). Declarado só no creme e no papel; nos
+      // âmbitos escuros não existe e cai para o fio interno deles.
+      esqueleto: "var(--cor-esqueleto, var(--cor-fio-interno))",
       foco: "var(--cor-foco)",
       acao: "var(--cor-acao)",
       "sobre-acao": "var(--cor-texto-sobre-acao)",
@@ -252,6 +255,8 @@ export default {
         // `h`: a reserva é de uma linha, mas com o tamanho de letra do sistema
         // no dobro a frase passa a duas e tem de poder crescer.
         contagem: "var(--altura-contagem)",
+        // O lugar da cápsula do estado no cartão de cima (R-02, 3.3).
+        capsula: "var(--altura-capsula)",
       },
       minWidth: {
         toque: "var(--alvo-toque)",
@@ -293,6 +298,8 @@ export default {
         // A miniatura da lista de fotos aprovadas da gestão (F4-04b, 2.1).
         miniatura: "var(--miniatura-aprovada)",
         "miniatura-grande": "var(--miniatura-aprovada-grande)",
+        // O bloco da data de um evento e o seu lugar no esqueleto (R-02, 3.6).
+        "bloco-data": "var(--largura-bloco-data)",
       },
       // As duas colunas da moldura da gestão a partir de 1024 px: o menu e o resto.
       gridTemplateColumns: { gestao: "var(--largura-menu-gestao) 1fr" },
@@ -311,6 +318,8 @@ export default {
         // que o texto que chega 500 ms depois não empurre a lista para baixo
         // com a pessoa já a lê-la (F3-02, secção 4.5).
         contagem: "var(--altura-contagem)",
+        // A etiqueta do preço, para o esqueleto do cartão de produto (ADR 0024).
+        etiqueta: "var(--altura-etiqueta)",
       },
       translate: {
         manipulo: "var(--manipulo-curso)",

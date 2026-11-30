@@ -3,6 +3,8 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { contraste } from "../src/testes/contraste";
+import { TEXTOS_DA_GALERIA } from "../src/testes/galeria";
+import { horarioPadrao } from "../src/testes/visita-nos";
 import {
   ID_DA_PASSWORD,
   ID_DO_DESTINO_DO_SALTO,
@@ -18,9 +20,10 @@ import {
   fingirOInfo,
   folhaDoWifi,
   ligacaoDeSalto,
+  medirDourados,
   medirToken,
+  provaDoMedidor,
   recusarACopia,
-  retangulosDourados,
   tituloDaEmenta,
 } from "./apoio/cabecalho";
 import {
@@ -30,6 +33,9 @@ import {
   esperarQueAPaginaPare,
   noFimDaPagina,
 } from "./apoio/ementa";
+import { focarPorTeclado } from "./apoio/foco";
+import { botaoDeEnviarFoto, botaoEnviarUmaFoto, fingirAGaleria } from "./apoio/galeria";
+import { aMesmaCor, corDoToken } from "./apoio/visita-nos";
 
 /**
  * F3-03, 13.4 — as duas camadas no topo, medidas num browser a sério.
@@ -133,6 +139,51 @@ test.describe("as duas camadas, a 390", () => {
   });
 
   /**
+   * R-02, secção 6: com o cartão de cima entre o cabeçalho e a ementa, a
+   * ementa continua a ver-se sem um toque (F3-02). Na primeira pintura, sem
+   * deslizar, a barra de chips e o primeiro cartão de produto estão inteiros
+   * na janela de 390 × 844.
+   *
+   * Com horário no `/info`, para a cápsula do estado estar lá (é o caso mais
+   * alto). Guarda (regra 10): a barra, o produto e a cápsula existem antes de
+   * se medir — sem eles, «cabe» não provava nada.
+   */
+  test("R-02: na primeira pintura, a barra e o primeiro produto cabem nos 844 px", async ({
+    page,
+  }) => {
+    await abrirAPaginaPublica(page, { ...INFO_COM_WIFI, horario: horarioPadrao() });
+
+    const produto = page.locator("#lista-da-ementa section li").first();
+    await expect
+      .poll(() => barra(page).count(), { message: "guarda: não encontrei a barra de chips" })
+      .toBeGreaterThan(0);
+    await expect
+      .poll(() => page.locator("#lista-da-ementa section li").count(), {
+        message: "guarda: não encontrei nenhum produto na ementa",
+      })
+      .toBeGreaterThan(0);
+    await expect(
+      page.locator(".min-h-capsula > p"),
+      "guarda: a cápsula do estado tem de estar lá, senão a conta é a mais baixa",
+    ).toHaveCount(1);
+
+    expect(page.viewportSize(), "guarda: a janela é a de 390 × 844").toEqual({
+      width: 390,
+      height: 844,
+    });
+    const posicao = await page.evaluate(() => window.scrollY);
+    expect(posicao, "guarda: esta asserção só vale com a página por deslizar").toBe(0);
+
+    const fundoDaBarra = await barra(page).evaluate((el) => el.getBoundingClientRect().bottom);
+    const fundoDoProduto = await produto.evaluate((el) => el.getBoundingClientRect().bottom);
+
+    expect(fundoDaBarra, "a barra de chips inteira na janela (R-02, 6)").toBeLessThanOrEqual(844);
+    expect(fundoDoProduto, "o primeiro produto inteiro na janela (R-02, 6)").toBeLessThanOrEqual(
+      844,
+    );
+  });
+
+  /**
    * **Prova:** que a barra de chips começa exactamente onde o cabeçalho
    * acaba — sem buraco e sem sobreposição.
    *
@@ -162,20 +213,26 @@ test.describe("as duas camadas, a 390", () => {
    * **Prova:** que o cabeçalho se distingue do que passa por baixo — e que
    * quem faz a separação é o **fio**, não o fundo.
    *
-   * Bordô-vinho sobre bordô-noite é 1,13: um critério que se contentasse com
-   * "o cabeçalho tem fundo próprio" marcava-se de boa fé com a separação
-   * invisível (14).
+   * R-02: o cabeçalho e a página são os dois creme, e o fundo contra o fundo
+   * dá 1,00; o fio creme-sombra dá 1,39 contra o creme (R-02.md 4). Um
+   * critério que se contentasse com "o cabeçalho tem fundo próprio"
+   * marcava-se de boa fé com a separação invisível (14).
    */
   test("o fio separa mais do que o fundo", async ({ page }) => {
     await abrirAPaginaPublica(page);
 
+    // R-02: o fundo da página lê-se do invólucro creme do `App` (`#root > div`)
+    // e não do `<body>`, que continua bordo-noite por ser partilhado com a
+    // gestão. Sem invólucro lança, em vez de comparar com uma cor qualquer.
     const cores = await cabecalho(page).evaluate((elemento) => {
       const estilo = getComputedStyle(elemento);
+      const pagina = document.querySelector("#root > div");
+      if (pagina === null) throw new Error("não encontrei o invólucro da página (#root > div)");
       return {
         fio: estilo.borderBottomColor,
         espessura: Number.parseFloat(estilo.borderBottomWidth),
         fundoDoCabecalho: estilo.backgroundColor,
-        fundoDaPagina: getComputedStyle(document.body).backgroundColor,
+        fundoDaPagina: getComputedStyle(pagina).backgroundColor,
       };
     });
 
@@ -186,7 +243,7 @@ test.describe("as duas camadas, a 390", () => {
 
     expect(
       doFio,
-      `o fio dá ${doFio.toFixed(2)} contra o painel e o fundo do cabeçalho dá ` +
+      `o fio dá ${doFio.toFixed(2)} contra o cabeçalho e o fundo do cabeçalho dá ` +
         `${doFundo.toFixed(2)} contra a página. O fundo sozinho não chega — quem faz ` +
         "a separação é o fio (14).",
     ).toBeGreaterThan(doFundo);
@@ -377,10 +434,25 @@ test.describe("a ligação de salto, com teclado", () => {
 
     const anel = await ligacaoDeSalto(page).evaluate((elemento) => {
       const estilo = getComputedStyle(elemento);
-      return { estilo: estilo.outlineStyle, espessura: Number.parseFloat(estilo.outlineWidth) };
+      const cabecalhoDaPagina = document.querySelector("header");
+      if (cabecalhoDaPagina === null) throw new Error("não encontrei o `<header>`");
+      return {
+        estilo: estilo.outlineStyle,
+        espessura: Number.parseFloat(estilo.outlineWidth),
+        cor: estilo.outlineColor,
+        fundoDoCabecalho: getComputedStyle(cabecalhoDaPagina).backgroundColor,
+      };
     });
-    expect(anel.estilo, "com foco, o anel dourado da camada base").not.toBe("none");
+    expect(anel.estilo, "com foco, o anel da camada base").not.toBe("none");
     expect(anel.espessura).toBeGreaterThan(0);
+    // R-02: com o afastamento, o anel desenha-se por cima do cabeçalho, que
+    // passou a creme. Era dourado (painel) e dava 1,72; no papel é
+    // bordo-tomazia e dá 9,95 (R-02.md, 3.2). Q-04 pede pelo menos 3.
+    const doAnel = contraste(anel.cor, anel.fundoDoCabecalho);
+    expect(
+      doAnel,
+      `o anel da ligação de salto dá ${doAnel.toFixed(2)} contra o cabeçalho (Q-04 pede 3)`,
+    ).toBeGreaterThanOrEqual(3);
   });
 
   /**
@@ -541,31 +613,28 @@ test.describe("a ligação de salto, com teclado", () => {
    * ligação mais estreita do que o nome deixa a cauda dele a espreitar por
    * trás.
    */
-  test("com foco, alinha com o nome do bar e tapa-o todo", async ({ page }) => {
+  /*
+   * R-02, D4: o `<h1>` saiu do cabeçalho para o cartão de cima. O que a
+   * ligação tapa no cabeçalho é o logótipo, e é com ele que se mede.
+   */
+  test("com foco, alinha com o logótipo e tapa-o todo", async ({ page }) => {
     await abrirAPaginaPublica(page);
     await page.locator("body").press("Tab");
 
+    const logotipo = cabecalho(page).locator("img");
+    await expect(logotipo, "guarda: não encontrei o logótipo no cabeçalho").toHaveCount(1);
+
     const ligacao = await caixa(ligacaoDeSalto(page));
-    const nome = await caixa(page.getByRole("heading", { level: 1 }));
+    const nome = await caixa(logotipo);
 
-    expect(
-      ligacao.x,
-      "alinha com o «B» de «Bar da Tomazia», que é o `px-4` da coluna (5.3)",
-    ).toBeCloseTo(nome.x, 0);
-
-    // A tinta do nome, e não a caixa do `<h1>`: ele é um item de flex e a
-    // caixa dele é maior do que as letras. O que tem de ficar tapado são as
-    // letras.
-    const tinta = await page.getByRole("heading", { level: 1 }).evaluate((elemento) => {
-      const intervalo = document.createRange();
-      intervalo.selectNodeContents(elemento);
-      return intervalo.getBoundingClientRect().right;
-    });
-
+    expect(ligacao.x, "alinha com o logótipo, que é o `px-4` da coluna (5.3)").toBeCloseTo(
+      nome.x,
+      0,
+    );
     expect(
       ligacao.x + ligacao.width,
-      "com `px-4` a cauda do nome espreitava por trás da ligação (5.3)",
-    ).toBeGreaterThanOrEqual(tinta - PIXEL);
+      "a ligação tapa o logótipo todo (5.3)",
+    ).toBeGreaterThanOrEqual(nome.x + nome.width - PIXEL);
   });
 });
 
@@ -605,35 +674,146 @@ test.describe("a Folha do WiFi", () => {
   });
 
   /**
-   * **Prova:** que há no máximo **um** retângulo dourado utilizável, com e
-   * sem a Folha aberta — contando píxeis pintados, não classes.
+   * **Prova:** que não há **nenhum** retângulo dourado utilizável — na
+   * página, com a Folha do WiFi aberta e com a Folha de enviar foto aberta —
+   * contando píxeis pintados, não classes.
    *
-   * A palavra que carrega a regra é *utilizável*: com a Folha aberta, o
-   * "WiFi" está por baixo de uma cortina a 88%, a 1,35 de contraste e fora
-   * do alcance do foco. Não é um dourado concorrente; é um botão que naquele
-   * momento não existe para ninguém (7.5).
+   * A palavra que carrega a regra é *utilizável*: um dourado por baixo da
+   * cortina da Folha está fora do alcance do foco e não conta (7.5).
+   *
+   * R-02, D2: as duas Folhas públicas passaram ao papel e a página pública
+   * não tem botão dourado nenhum. Era "no máximo um, e só da variante
+   * dourada"; com zero, as duas condições ficam contidas nesta (vaga final).
    */
-  test("um retângulo dourado utilizável de cada vez", async ({ page }) => {
+  test("R-02, D2: nenhum dourado utilizável", async ({ page }) => {
+    // R-02, D2: a galeria fingida, para o «Enviar uma foto» existir.
+    await fingirAGaleria(page);
     await abrirAPaginaPublica(page);
 
-    const naPagina = await retangulosDourados(page);
-    expect(
-      naPagina.length,
-      "guarda: não encontrei dourado nenhum no ecrã — o botão «WiFi» é o único " +
-        "retângulo dourado cheio da página pública (6.1), por isso zero quer dizer " +
-        "que não medi nada",
-    ).toBeGreaterThan(0);
-    expect(naPagina.filter((um) => um.alcancavel).map((um) => um.descricao)).toHaveLength(1);
+    async function medirAqui(ecra: string): Promise<void> {
+      // Regra 10: "não li" e "não há" não podem dar o mesmo resultado. O
+      // medidor tem de acusar um dourado plantado e de ter olhado para mais
+      // de 20 elementos, em cada ecrã.
+      await provaDoMedidor(page);
+      const medicao = await medirDourados(page);
+      expect(
+        medicao.vistos,
+        `[${ecra}] guarda: o medidor comparou 20 elementos ou menos — não mediu o ecrã`,
+      ).toBeGreaterThan(20);
+      const utilizaveis = medicao.dourados.filter((um) => um.alcancavel);
+      const descritos = utilizaveis.map((um) => um.descricao).join("; ");
+      // R-02: a página pública não tem nenhum dourado, nem nas Folhas. Zero
+      // diz tudo o que o "no máximo um" e o "só da variante dourada" diziam.
+      expect(utilizaveis, `[${ecra}] dourados utilizáveis: ${descritos}`).toHaveLength(0);
+    }
+
+    /**
+     * R-02, D2 (regra 10): numa Folha, só se mede com ela parada e com o
+     * principal inteiro na janela. A meio do `folha-sobe` (`translateY`) ou
+     * com o botão abaixo da dobra, um dourado dava "não alcançável" e o teste
+     * passava sem razão. O `toBeVisible` não chega: mede a caixa, não a
+     * janela. Depois da medição, o controlo positivo: o fundo do principal é
+     * o bordo-noite lido no âmbito da Folha, o que prova que o botão estava lá
+     * para ser medido e que não é dourado.
+     */
+    async function medirNaFolha(ecra: string, principal: Locator): Promise<void> {
+      const pendentes = await page.evaluate(async () => {
+        const finitas = document
+          .getAnimations()
+          .filter((animacao) => animacao.effect?.getComputedTiming().iterations !== Infinity);
+        await Promise.all(finitas.map((animacao) => animacao.finished));
+        return document.getAnimations().filter((animacao) => animacao.playState === "running")
+          .length;
+      });
+      expect(pendentes, `[${ecra}] guarda: ainda há animações a correr`).toBe(0);
+
+      await principal.scrollIntoViewIfNeeded();
+      await expect(
+        principal,
+        `[${ecra}] o principal tem de estar inteiro na janela`,
+      ).toBeInViewport({ ratio: 1 });
+
+      await medirAqui(ecra);
+
+      const cores = await principal.evaluate((botao) => {
+        const ambito = botao.closest("dialog[open] > div");
+        if (ambito === null) return null;
+        const prova = document.createElement("span");
+        prova.style.color = "var(--cor-bordo-noite)";
+        ambito.append(prova);
+        const bordoNoite = getComputedStyle(prova).color;
+        prova.remove();
+        return { fundo: getComputedStyle(botao).backgroundColor, bordoNoite };
+      });
+      expect(
+        cores,
+        `[${ecra}] guarda: o principal não está dentro do painel da Folha`,
+      ).not.toBeNull();
+      expect(cores?.fundo, `[${ecra}] o principal devia ser bordo-noite cheio no papel (D2)`).toBe(
+        cores?.bordoNoite,
+      );
+    }
+
+    await medirAqui("página");
 
     await abrirAFolha(page);
+    await medirNaFolha("Folha do WiFi", botaoDeCopiar(page));
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
 
-    const comAFolha = await retangulosDourados(page);
-    expect(
-      comAFolha.filter((um) => um.alcancavel).map((um) => um.descricao),
-      "com a Folha aberta o dourado utilizável é o «Copiar password», e o «WiFi» está " +
-        "por baixo da cortina (7.5)",
-    ).toHaveLength(1);
+    await expect(
+      botaoEnviarUmaFoto(page),
+      "não encontrei o «Enviar uma foto»: isto é a ausência do botão, não uma Folha que não abriu",
+    ).toBeVisible({ timeout: 5_000 });
+    await botaoEnviarUmaFoto(page).click();
+    await expect(
+      page.getByRole("dialog").getByRole("heading", { name: TEXTOS_DA_GALERIA.folhaTitulo }),
+    ).toBeVisible();
+    await medirNaFolha("Folha de enviar foto", botaoDeEnviarFoto(page));
   });
+
+  // R-02 (Task 11): no papel o `--cor-foco` é o bordo-tomazia, não o dourado
+  // da raiz. O "Copiar password" vive na Folha papel, e o anel compara-se com
+  // o bordo-tomazia, no padrão de `visita-nos.spec.ts`.
+  test("R-02: na Folha papel, o anel de foco do «Copiar password» é bordo-tomazia", async ({
+    page,
+  }) => {
+    await abrirAPaginaPublica(page);
+    await abrirAFolha(page);
+    await expect(botaoDeCopiar(page)).toBeVisible();
+    const foco = await corDoToken(page, "--cor-bordo-tomazia");
+
+    await focarPorTeclado(page, botaoDeCopiar(page));
+    const anel = await botaoDeCopiar(page).evaluate((el) => {
+      const estilo = getComputedStyle(el);
+      return {
+        estilo: estilo.outlineStyle,
+        espessura: Number.parseFloat(estilo.outlineWidth),
+        cor: estilo.outlineColor,
+      };
+    });
+
+    expect(anel.estilo, "«Copiar password»: sem anel").not.toBe("none");
+    expect(anel.espessura, "«Copiar password»: espessura do anel").toBeGreaterThanOrEqual(2);
+    expect(
+      aMesmaCor(anel.cor, foco),
+      `«Copiar password»: o anel devia ser o bordo-tomazia do papel, é ${anel.cor}`,
+    ).toBe(true);
+  });
+
+  // R-02: o caminho de erro do medidor. Um token vazio ou inválido tem de
+  // rejeitar, e não dar `dourados: []` (regra 10).
+  for (const [nome, valor] of [
+    ["vazio", " "],
+    ["inválido", "isto-nao-e-uma-cor"],
+  ] as const) {
+    test(`o medidor de dourados rejeita com o token ${nome}`, async ({ page }) => {
+      await abrirAPaginaPublica(page);
+      await page.addStyleTag({ content: `:root { --cor-dourado-latao: ${valor}; }` });
+
+      await expect(medirDourados(page)).rejects.toThrow("não consegui ler --cor-dourado-latao");
+    });
+  }
 
   /**
    * **Prova:** que a password se lê à distância de um braço, que se
@@ -873,15 +1053,12 @@ test.describe("Q-03: o axe nas camadas novas", () => {
    * **Prova:** um `h1` só, e continua a ser o nome do bar (14).
    *
    * Em jsdom isto já se prova (`App.test.tsx`); aqui prova-se no documento
-   * que o browser montou, depois de o cabeçalho ter mudado de sítio.
+   * que o browser montou.
    *
-   * **Atualizado na F3-08, de propósito.** Esta asserção lia o `textContent`
-   * do `<h1>` e esperava "Bar da Tomazia". Desde a F3-08 o logótipo
-   * **substitui o texto** (`docs/ecras/F3-08.md`, secção 2): o `<h1>` não leva
-   * texto nem `aria-label`, e o nome é o `alt` do `<img>`. O `textContent` é
-   * agora "" e a asserção antiga seria falsa por desenho. O que se prova é o
-   * mesmo — um só `h1`, com o nome do bar — lido onde agora vive: o nome
-   * acessível (`getByRole`) e o `alt`.
+   * **Atualizado no R-02 (D4), de propósito.** Na F3-08 o `<h1>` era o
+   * logótipo, sem texto, com o nome no `alt`. Desde o R-02 o `<h1>` é o texto
+   * «Bar da Tomazia» do cartão de cima, fora do cabeçalho, e o logótipo é
+   * decorativo (`alt=""`).
    */
   test("um `h1` só, e é o nome do bar", async ({ page }) => {
     await abrirAPaginaPublica(page);
@@ -889,14 +1066,43 @@ test.describe("Q-03: o axe nas camadas novas", () => {
     const titulos = await page.evaluate(() =>
       [...document.querySelectorAll("h1")].map((titulo) => ({
         texto: (titulo.textContent ?? "").trim(),
-        alts: [...titulo.querySelectorAll("img")].map((img) => img.getAttribute("alt")),
+        imagens: titulo.querySelectorAll("img").length,
+        noCabecalho: titulo.closest("header") !== null,
       })),
     );
 
-    expect(titulos).toEqual([{ texto: "", alts: ["Bar da Tomazia"] }]);
+    expect(titulos).toEqual([{ texto: "Bar da Tomazia", imagens: 0, noCabecalho: false }]);
     await expect(
       page.getByRole("heading", { level: 1, name: "Bar da Tomazia", exact: true }),
     ).toHaveCount(1);
+  });
+});
+
+test.describe("a 360 × 740", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  /**
+   * R-02, 3.3 e critério 4: «Bar da Tomazia» cabe numa linha a 360 px (é por
+   * isso que o cartão destaque leva `px-4` e não `p-6`, R-01.md 6.9). Uma
+   * linha é altura ≤ 1,5 × a `line-height` computada; duas dariam 2 ×.
+   */
+  test("R-02: o `<h1>` do cartão de cima fica numa linha", async ({ page }) => {
+    await abrirAPaginaPublica(page);
+    const titulo = page.getByRole("heading", { level: 1, name: "Bar da Tomazia", exact: true });
+    await expect(titulo, "guarda: não encontrei o <h1>").toHaveCount(1);
+
+    const medida = await titulo.evaluate((el) => ({
+      altura: el.getBoundingClientRect().height,
+      entrelinha: Number.parseFloat(getComputedStyle(el).lineHeight),
+    }));
+    expect(
+      medida.entrelinha,
+      "guarda: não consegui ler a line-height em píxeis (veio NaN ou 0)",
+    ).toBeGreaterThan(0);
+    expect(medida.altura, "guarda: o <h1> tem altura").toBeGreaterThan(0);
+    expect(medida.altura, "o nome partiu em duas linhas").toBeLessThanOrEqual(
+      1.5 * medida.entrelinha,
+    );
   });
 });
 
@@ -919,7 +1125,8 @@ test.describe("a 1024 px", () => {
     const medida = await caixa(cabecalho(page));
     expect(medida.width, "o fundo e o fio vão de ponta a ponta").toBeCloseTo(janela, 0);
 
-    const nome = await caixa(page.getByRole("heading", { level: 1 }));
+    // R-02, D4: o `<h1>` saiu do cabeçalho; o que alinha lá é o logótipo.
+    const nome = await caixa(cabecalho(page).locator("img"));
     const cartao = await caixa(page.locator('section[id^="ementa-"]').first());
 
     expect(nome.x, "o logótipo, os chips e os cartões alinham na mesma coluna (11)").toBeCloseTo(

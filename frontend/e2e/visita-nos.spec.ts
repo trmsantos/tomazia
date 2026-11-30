@@ -36,8 +36,9 @@ import {
  *  1. a secção está **depois** da galeria, medido em píxeis e não pela ordem
  *     no DOM;
  *  2. os alvos de 44 px (Maps, telefone, Instagram, «Tentar outra vez»), a
- *     ordem de `Tab` e o anel de foco dourado em cada um;
- *  3. nenhum dourado na secção fora do anel, e o destaque do dia a ser **peso**
+ *     ordem de `Tab` e o anel de foco em cada um (R-02: bordo-tomazia, no
+ *     cartão papel);
+ *  3. nenhum dourado na secção, e o destaque do dia a ser **peso**
  *     (600 contra 400);
  *  4. sem scroll horizontal a 360 e 390 px, com o texto aumentado, e a mesma
  *     coluna a 1024 px;
@@ -166,10 +167,14 @@ test.describe("alvos, ordem de Tab e foco (critério 8)", () => {
     ).toHaveCount(0);
   });
 
-  test("cada controlo mostra o anel de foco dourado de 2 px, só por teclado", async ({ page }) => {
+  // R-02 (3.8): os controlos vivem em cartões papel, e lá o `--cor-foco` é o
+  // bordo-tomazia (R-01, tabela dos âmbitos), não o dourado da raiz.
+  test("cada controlo mostra o anel de foco do papel, de 2 px, só por teclado", async ({
+    page,
+  }) => {
     await abrirComVisitaNos(page);
     await expect(botaoDoMaps(page)).toBeVisible();
-    const foco = await corDoToken(page, "--cor-foco");
+    const foco = await corDoToken(page, "--cor-bordo-tomazia");
 
     for (const [nome, alvo] of [
       ["Abrir no Google Maps", botaoDoMaps(page)],
@@ -330,7 +335,8 @@ test.describe("larguras (7)", () => {
       await abrirComVisitaNos(page);
       await expect(botaoDoMaps(page)).toBeVisible();
 
-      const cartoes = seccaoDaVisita(page).locator(".superficie-painel");
+      // R-02 (3.8): os cartões são papel.
+      const cartoes = seccaoDaVisita(page).locator(".superficie-papel");
       await expect(cartoes).toHaveCount(2);
       const primeiro = await caixaDe(cartoes.nth(0), "o cartão do horário");
       const segundo = await caixaDe(cartoes.nth(1), "o cartão dos contactos");

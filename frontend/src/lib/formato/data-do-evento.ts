@@ -70,6 +70,26 @@ export const MESES = [
   "dezembro",
 ] as const;
 
+/**
+ * Os doze meses curtos do bloco da data (R-02, `docs/ecras/R-02.md` 3.6), em
+ * minúsculas e com o índice do mês civil menos um. Como `MESES`, são a nossa
+ * tabela e nunca o `month: "short"` do browser (5.4).
+ */
+export const MESES_CURTOS = [
+  "jan",
+  "fev",
+  "mar",
+  "abr",
+  "mai",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "out",
+  "nov",
+  "dez",
+] as const;
+
 /** O fuso em que o bar vive. Nada aqui lê o do aparelho (5.4). */
 const FUSO_DO_BAR = "Europe/Lisbon";
 
@@ -215,7 +235,7 @@ function porExtenso(doEvento: PartesEmLisboa, anoCorrente: number): string {
  * `17 de undefined` no meio do cartão. Um índice fora da tabela é "não
  * consegui saber que dia é", e esse caminho já tem ecrã — o de erro (5.4).
  */
-function daTabela(tabela: readonly string[], indice: number, oQue: string): string {
+function daTabela<T extends string>(tabela: readonly T[], indice: number, oQue: string): T {
   const palavra = tabela[indice];
   if (palavra === undefined) {
     throw new Error(
@@ -257,4 +277,23 @@ export function formatarDataDoEvento(inicio: string, agora: Date): DataDoEvento 
   else pequena = `A partir das ${hora}`;
 
   return { grande, pequena };
+}
+
+/**
+ * O dia do mês (sem zero à esquerda) e o mês curto de um evento, em Lisboa,
+ * para o bloco da data do cartão (R-02, `docs/ecras/R-02.md` 3.6).
+ *
+ * Lê pelo mesmo formatador do resto do ficheiro: um evento às 23:30 UTC de 31
+ * de março é a 1 de abril no bar, e é isso que o bloco diz.
+ *
+ * @throws `ErroSemLisboa`, com o `RangeError` do `Intl` como causa, se o
+ *   aparelho não conhecer o fuso de Lisboa (5.4). Quem apanha é o
+ *   `prepararCartoes` da secção.
+ */
+export function diaEMesDoEvento(inicio: string): {
+  dia: string;
+  mes: (typeof MESES_CURTOS)[number];
+} {
+  const { dia, mes } = partesEmLisboa(new Date(inicio));
+  return { dia: String(dia), mes: daTabela(MESES_CURTOS, mes - 1, "mês") };
 }
