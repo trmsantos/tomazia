@@ -24,7 +24,8 @@ import type { PropriedadesDoEsqueleto } from "./Esqueleto";
 // ementa leva-o no invólucro, não no esqueleto).
 const LARGURAS = ["1/4", "1/3", "1/2", "3/4", "full"] as const;
 // R-02 / ADR 0024: `etiqueta` é a altura da etiqueta do preço (`LinhaDeProduto`).
-const ALTURAS = ["nota", "corpo", "seccao", "etiqueta", "toque"] as const;
+// R-03, D3.5: `titulo` é a barra do <h1> no esqueleto da abertura da gestão.
+const ALTURAS = ["nota", "corpo", "seccao", "titulo", "etiqueta", "toque"] as const;
 const FORMAS = ["barra", "bloco", "capsula"] as const;
 
 /** Todas as combinações que o tipo deixa escrever. */
@@ -95,6 +96,12 @@ describe("Esqueleto", () => {
     expect(foto.filter((c) => /^(min-)?h-/.test(c))).toEqual([]);
   });
 
+  it("R-03, D3.5: a altura titulo é a letra do título", () => {
+    expect(classesDe(elementoDe({ largura: "1/2", altura: "titulo" }))).toContain(
+      "h-[var(--texto-titulo)]",
+    );
+  });
+
   it("a barra é rounded-pequeno e a cápsula rounded-cheio", () => {
     expect(classesDe(elementoDe({ largura: "full" }))).toContain("rounded-pequeno");
     expect(classesDe(elementoDe({ largura: "full", forma: "barra" }))).toContain("rounded-pequeno");
@@ -128,6 +135,27 @@ describe("Esqueleto", () => {
 
     const emFalta = [...classes].filter((classe) => !resultado.css.includes(seletor(classe)));
     expect(emFalta, "classes que o Tailwind não gera e desaparecem sem erro").toEqual([]);
+    // R-03, D3.5: a altura nova passa pelo Tailwind de verdade, como as outras.
+    expect(classes.has("h-[var(--texto-titulo)]"), "guarda: a altura titulo não foi escrita").toBe(
+      true,
+    );
+  });
+
+  it("R-03, D3.2: o bg-esqueleto é o --cor-esqueleto, sem recurso ao fio interno", async () => {
+    // Com o papel declarado em todos os âmbitos, um recurso só esconderia um
+    // âmbito novo que se esquecesse dele.
+    const resultado = await postcss([
+      tailwindcss({
+        ...configuracao,
+        content: [{ raw: "bg-esqueleto", extension: "html" }],
+        corePlugins: { preflight: false },
+      }),
+    ]).process("@tailwind utilities;", { from: undefined });
+    const regra = /\.bg-esqueleto\s*\{([^}]*)\}/.exec(resultado.css);
+
+    expect(regra, "guarda: o Tailwind não gerou o .bg-esqueleto").not.toBeNull();
+    expect(regra?.[1]).toMatch(/background-color:\s*var\(--cor-esqueleto\)\s*;?\s*$/);
+    expect(regra?.[1]).not.toContain("fio-interno");
   });
 });
 
@@ -159,6 +187,22 @@ describe("RegiaoEmCarga", () => {
 
     expect(regiao.hasAttribute("aria-busy")).toBe(false);
     expect(regiao.textContent).toBe("conteúdo");
+  });
+
+  it("R-03, D3.5: como=main dá um <main aria-busy> sem role, para a abertura da gestão", () => {
+    const { container } = render(
+      <RegiaoEmCarga ocupada como="main" className="mx-auto">
+        <Esqueleto largura="1/2" altura="titulo" />
+      </RegiaoEmCarga>,
+    );
+    const regiao = container.firstElementChild as HTMLElement;
+
+    expect(regiao.tagName).toBe("MAIN");
+    expect(regiao.getAttribute("aria-busy")).toBe("true");
+    expect(regiao.hasAttribute("role")).toBe(false);
+    expect(regiao.hasAttribute("aria-live")).toBe(false);
+    expect(regiao.textContent).toBe("");
+    expect(regiao).toHaveClass("mx-auto");
   });
 
   it("como=ul dá uma lista, para a grelha da galeria", () => {

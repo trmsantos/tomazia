@@ -9,7 +9,6 @@
  *   aberta: boolean;
  *   titulo: string;
  *   aoFechar: () => void;
- *   superficie?: "painel" | "papel"; // R-02, D2; omissão "painel"
  *   children: ReactNode;
  * }): JSX.Element
  * ```
@@ -290,7 +289,8 @@ describe("Folha", () => {
     const painel = dialogoNoDocumento().firstElementChild;
     expect(painel, "o <dialog> não tem o painel por dentro").not.toBeNull();
     const classes = (painel?.className ?? "").split(/\s+/);
-    expect(classes).toContain("superficie-painel");
+    // R-03, D1: o painel da Folha é sempre papel.
+    expect(classes).toContain("superficie-papel");
     expect(classes).toContain("rounded-t-grande");
     expect(classes).toContain("lg:rounded-grande");
     expect(classes.filter((classe) => /rounded(-t)?-cartao$/.test(classe))).toEqual([]);
@@ -311,33 +311,37 @@ describe("Folha", () => {
     expect(classes.filter((classe) => /^font-(normal|medio|forte)$/.test(classe))).toEqual([]);
   });
 
-  // R-02, D2: a Folha escolhe o âmbito do painel. Por omissão continua no
-  // painel (a gestão fica lá até ao R-03); com `superficie="papel"` muda de
-  // âmbito e não fica com as duas classes, que se pisariam uma à outra.
+  // R-03, D1: era "a Folha escolhe o âmbito do painel" (R-02, D2), com o
+  // painel por omissão e `superficie="papel"` nas públicas. Uma Folha da
+  // gestão no painel, com um principal dourado, dava um segundo dourado que o
+  // `data-variante` não apanhava. A Folha passa a ser sempre papel, e a
+  // propriedade sai do tipo.
   function classesDoPainel(): string[] {
     const painel = dialogoNoDocumento().firstElementChild;
     if (painel === null) throw new Error("o <dialog> não tem o painel por dentro");
     return painel.className.split(/\s+/);
   }
 
-  it("R-02, D2: sem `superficie`, o painel fica no âmbito painel", () => {
+  it("R-03, D1: sem propriedade nenhuma, o painel é papel e não painel", () => {
     render(
       <Folha aberta titulo="WiFi" aoFechar={vi.fn()}>
         <p>Rede: Bar da Tomazia</p>
       </Folha>,
     );
 
-    expect(classesDoPainel()).toContain("superficie-painel");
-    expect(classesDoPainel()).not.toContain("superficie-papel");
+    expect(classesDoPainel()).toContain("superficie-papel");
+    expect(classesDoPainel()).not.toContain("superficie-painel");
   });
 
-  it('R-02, D2: com `superficie="papel"`, o painel passa ao papel e deixa o painel', () => {
+  it("R-03, D1: a propriedade `superficie` já não existe no tipo", () => {
     render(
-      <Folha aberta titulo="WiFi" superficie="papel" aoFechar={vi.fn()}>
+      // @ts-expect-error R-03, D1: a Folha é sempre papel; `superficie` saiu.
+      <Folha aberta titulo="WiFi" superficie="painel" aoFechar={vi.fn()}>
         <p>Rede: Bar da Tomazia</p>
       </Folha>,
     );
 
+    // Mesmo passada à força, não muda nada: o painel continua papel.
     expect(classesDoPainel()).toContain("superficie-papel");
     expect(classesDoPainel()).not.toContain("superficie-painel");
   });

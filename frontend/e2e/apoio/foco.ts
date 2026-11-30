@@ -77,7 +77,8 @@ export type ElementoFocado = {
   /**
    * A superfície mais próxima (R-01 / ADR 0023): `escura`, `painel`,
    * `creme`, `papel` ou `destaque`. Sem nenhuma classe `.superficie-*` por
-   * cima, o controlo está no corpo da página, que é o `:root` — o escuro.
+   * cima, o controlo está no corpo da página, que é o `:root` — o creme
+   * (R-03, D2: era o escuro).
    */
   superficie: string;
   caixa: CaixaDeLayout;
@@ -219,7 +220,8 @@ export async function percorrerComTab(pagina: Page): Promise<Varrimento> {
             ".superficie-escura, .superficie-painel, .superficie-creme, " +
               ".superficie-papel, .superficie-destaque",
           );
-          if (ambito === null) return "escura";
+          // R-03, D2: o `:root` passou a creme (era o escuro).
+          if (ambito === null) return "creme";
           const classe = [...ambito.classList].find((nome) => nome.startsWith("superficie-"));
           // Achou um âmbito pelo seletor e não lhe encontra a classe: isso é
           // "não consegui ler", e não pode cair no escuro.

@@ -15,9 +15,10 @@ import type { ReactElement, ReactNode } from "react";
  *    duas são cores de marca, e o esqueleto saía em barras quase pretas —
  *    lê-se como avaria, não como espera. Também não é o fio interno (R-02):
  *    a 3,49 os blocos pesavam mais do que o cartão de cima. O
- *    `--cor-esqueleto` é a cor da marca a 35 % sobre o fundo local (1,96 no
- *    creme, 2,00 no papel; o valor está em `tokens.css`); nos âmbitos
- *    escuros, que não o declaram, cai para o fio interno.
+ *    `--cor-esqueleto` é declarado em todos os âmbitos (R-03, D3): a cor da
+ *    marca a 35 % sobre o fundo local nos claros (1,96 no creme, 2,00 no
+ *    papel) e a sombra do creme a 30 % nos escuros (2,01 no escuro, 1,98 no
+ *    painel, 1,89 no destaque); os valores estão em `tokens.css`.
  * 3. **Fora da árvore de acessibilidade, sem uma palavra.** Quem ouve recebe
  *    o `aria-busy` da região; «A carregar…» é ruído, e qualquer palavra nessa
  *    altura ainda podia ser «Fechado».
@@ -25,13 +26,14 @@ import type { ReactElement, ReactNode } from "react";
  * As larguras são frações e não passos da escala de espaçamento: a 32 e a 48
  * px uma barra não lê como esqueleto. As alturas são os tokens da letra que
  * vai ocupar o lugar (`--texto-*`), para acompanharem o tamanho de letra do
- * sistema, a da etiqueta do preço (`--altura-etiqueta`) e o alvo de toque
- * para os chips. A lista é fechada de propósito:
+ * sistema (`titulo` é a barra do `<h1>` na abertura da gestão, R-03 D3.5),
+ * a da etiqueta do preço (`--altura-etiqueta`) e o alvo de toque para os
+ * chips. A lista é fechada de propósito:
  * uma classe que o Tailwind não gera não dá erro, desaparece, e o
  * `Esqueleto.test.tsx` passa cada uma pelo Tailwind de verdade.
  */
 export type LarguraDoEsqueleto = "1/4" | "1/3" | "1/2" | "3/4" | "full";
-export type AlturaDoEsqueleto = "nota" | "corpo" | "seccao" | "etiqueta" | "toque";
+export type AlturaDoEsqueleto = "nota" | "corpo" | "seccao" | "titulo" | "etiqueta" | "toque";
 
 /**
  * A foto não leva altura: é a proporção (`aspect-foto`) que lha dá, como à
@@ -59,6 +61,7 @@ const ALTURAS = {
   nota: "h-[var(--texto-nota)]",
   corpo: "h-[var(--texto-corpo)]",
   seccao: "h-[var(--texto-seccao)]",
+  titulo: "h-[var(--texto-titulo)]",
   etiqueta: "h-etiqueta",
   toque: "min-h-toque",
 } as const satisfies Record<AlturaDoEsqueleto, string>;
@@ -92,8 +95,12 @@ export function Esqueleto(propriedades: PropriedadesDoEsqueleto): ReactElement {
 
 export type PropriedadesDaRegiaoEmCarga = {
   ocupada: boolean;
-  /** `ul` para a grelha da galeria, cujo esqueleto é uma lista de quadrados. */
-  como?: "div" | "ul";
+  /**
+   * `ul` para a grelha da galeria, cujo esqueleto é uma lista de quadrados;
+   * `main` para a abertura da gestão (R-03, D3.5), que é o esqueleto da
+   * moldura inteira.
+   */
+  como?: "div" | "ul" | "main";
   className?: string;
   children: ReactNode;
 };

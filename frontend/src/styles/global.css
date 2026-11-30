@@ -15,10 +15,13 @@
 
 @layer base {
   :root {
-    /* Faz o Chrome usar o preenchimento automático escuro. Sem isto, o campo
-       de password do /gestao/entrar fica com a caixa azul-clara do autofill
-       por cima do bordô, e aí o texto não se lê. */
-    color-scheme: dark;
+    /* O esquema de cores do browser, por âmbito (R-03, D2). Era `dark` aqui,
+       quando o `:root` era o escuro, para o preenchimento automático não pôr
+       a caixa azul-clara sobre o bordô. Com o `:root` creme é `light`, e
+       cada âmbito diz o seu (em baixo, junto das superfícies): os ícones do
+       `<input type="date">` e `time` e a seta do `<select>` desenham-se por
+       ele, e com o `dark` herdado ficavam creme sobre o papel das Folhas. */
+    color-scheme: light;
 
     /* A caixa de consentimento marcada fica creme, não dourada: nos fundos
        escuros o dourado é só ação principal, chip ativo e foco, e no creme e
@@ -203,6 +206,24 @@
   }
 
   /*
+   * O `color-scheme` de cada âmbito (R-03, D2): claro no creme e no papel,
+   * escuro nos três de fundo bordô. Tem de ser: os controlos nativos (o
+   * ícone do calendário e do relógio, a seta do `<select>`, o preenchimento
+   * automático) desenham-se pelo esquema, e um `dark` herdado sobre o papel
+   * deixava-os creme a ≈ 1,2.
+   */
+  .superficie-creme,
+  .superficie-papel {
+    color-scheme: light;
+  }
+
+  .superficie-escura,
+  .superficie-painel,
+  .superficie-destaque {
+    color-scheme: dark;
+  }
+
+  /*
    * O círculo do Cartão de destaque (R-01, 6.9). É um `::after` e não um
    * `style`, que a CSP bloqueia. O `isolation` e o `z-index: -1` são os dois
    * obrigatórios: um `::after` posicionado pinta-se por cima do conteúdo que
@@ -258,9 +279,10 @@
   }
 
   /*
-   * A folga do `<main>` da gestão por baixo da barra de navegação fixa (F4-01,
-   * 5.2): a altura da barra, mais a margem de sistema, mais `--espaco-4`, para
-   * a última linha nunca ficar por baixo dela. Uma classe e não uma utilidade
+   * A folga do `<main>` da gestão por baixo da barra de navegação (F4-01,
+   * 5.2): o que a barra tapa (a ocupação, R-03 secção 2: a altura da barra
+   * flutuante mais a folga dela), mais a margem de sistema, mais
+   * `--espaco-4`, para a última linha nunca ficar por baixo dela. Uma classe e não uma utilidade
    * porque o Tailwind não gera um `padding` a partir de uma soma com `env()`, e
    * um `style` inline é bloqueado pela CSP. A partir de 1024 px a barra
    * desaparece e a folga também (a variante `lg:` no `<main>` repõe-na).
@@ -270,19 +292,20 @@
    */
   .folga-da-barra-da-gestao {
     padding-bottom: calc(
-      var(--altura-barra-gestao) + env(safe-area-inset-bottom, 0px) + var(--espaco-4)
+      var(--ocupacao-barra-gestao) + env(safe-area-inset-bottom, 0px) + var(--espaco-4)
     );
   }
 
   /*
    * O Aviso temporário da ementa na gestão assenta **por cima** da barra de
    * navegação inferior (F4-02, 11; entrega pedida pela F4-01, 5.2): o `bottom` do
-   * Aviso (fixo, `bottom-0`) passa a ser a altura da barra. Em CSS com âmbito e
+   * Aviso (fixo, `bottom-0`) passa a ser o que a barra tapa (R-03, secção 2: a
+   * ocupação, e não a altura, desde que a barra flutua). Em CSS com âmbito e
    * não em JavaScript, e nunca num `style`, que a CSP bloqueia. A partir de
    * 1024 px a barra é a coluna lateral e o Aviso volta a assentar em baixo.
    */
   .aviso-sobre-a-barra-da-gestao > div {
-    bottom: var(--altura-barra-gestao);
+    bottom: var(--ocupacao-barra-gestao);
   }
 
   @screen lg {
@@ -309,16 +332,21 @@
   }
 
   /*
-   * O destino ativo na coluna lateral da gestão (F4-01, 5.3): um degrau abaixo
-   * do painel, sem dourado nem borda. Só a partir de 1024 px; abaixo, o ativo
-   * distingue-se pelo peso e pela barra de 2 px, sem preenchimento. Uma classe
-   * e não `lg:superficie-escura`: essa variante só repete o `background-color`,
-   * e a reatribuição do papel `--cor-fundo-local` vive noutra regra.
+   * A barra flutuante da gestão (R-03, 3.1): assenta a `--folga-barra-gestao`
+   * do fundo, mais a margem de sistema. Uma classe e não `bottom-3`, porque o
+   * Tailwind não soma um `env()` e um `style` inline é bloqueado pela CSP. A
+   * partir de 1024 px a barra é a coluna lateral, colada ao topo.
+   *
+   * O ativo da coluna (`.ativo-na-coluna-da-gestao`) saiu com o R-03: o ativo
+   * é a cápsula creme nas duas larguras.
    */
+  .barra-flutuante-da-gestao {
+    bottom: calc(var(--folga-barra-gestao) + env(safe-area-inset-bottom, 0px));
+  }
+
   @screen lg {
-    .ativo-na-coluna-da-gestao {
-      --cor-fundo-local: var(--cor-bordo-noite);
-      background-color: var(--cor-fundo-local);
+    .barra-flutuante-da-gestao {
+      bottom: auto;
     }
   }
 

@@ -172,7 +172,7 @@ function lerComoDataUrl(blob: Blob): Promise<string | null> {
 
 export function FolhaEnviarFoto({ aberta, aoFechar }: PropriedadesDaFolhaEnviarFoto): ReactElement {
   return (
-    <Folha aberta={aberta} titulo={TEXTOS.titulo} superficie="papel" aoFechar={aoFechar}>
+    <Folha aberta={aberta} titulo={TEXTOS.titulo} aoFechar={aoFechar}>
       {/* Só existe com a Folha aberta — é o que faz "fechar repõe tudo" (12.3)
           sair de um `useEffect` de desmontagem em vez de um reset escrito à
           mão campo a campo. */}

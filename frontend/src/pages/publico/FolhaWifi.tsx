@@ -113,7 +113,7 @@ export type PropriedadesDaFolhaWifi = {
 
 export function FolhaWifi({ aberta, info, aoFechar }: PropriedadesDaFolhaWifi): ReactElement {
   return (
-    <Folha aberta={aberta} titulo={TEXTOS.wifi} superficie="papel" aoFechar={aoFechar}>
+    <Folha aberta={aberta} titulo={TEXTOS.wifi} aoFechar={aoFechar}>
       {/*
        * O conteúdo só existe com a Folha aberta, e é **isso** que leva a
        * mensagem da cópia embora quando ela fecha.

@@ -352,7 +352,12 @@ export function PaginaDemonstracao(): ReactElement {
   };
 
   return (
-    <main className="mx-auto flex max-w-coluna flex-col gap-12 p-4">
+    /* R-03, D2: o `:root` passou a creme. A demonstração continua a assentar
+       no escuro, como até aqui, e di-lo com o âmbito: é o fundo contra o qual
+       a aresta dos cartões creme se mede (1.4.11, `e2e/componentes.spec.ts`),
+       e as amostras `sucesso-escuro` e `erro-escuro` da paleta pedem o papel
+       ao âmbito de fora. */
+    <main className="superficie-escura mx-auto flex max-w-coluna flex-col gap-12 p-4">
       <header className="flex flex-col gap-2">
         <h1 className="font-titulo text-destaque">Componentes do Bar da Tomazia</h1>
         <p className="text-corpo text-texto-suave">
