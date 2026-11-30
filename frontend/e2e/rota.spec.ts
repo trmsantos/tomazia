@@ -83,7 +83,7 @@ async function abrirAInicial(pagina: Page): Promise<void> {
 
 async function abrirAEmentaDireto(pagina: Page): Promise<void> {
   const resposta = await pagina.goto("/menu");
-  expect(resposta?.status(), "não consegui abrir «/ementa»").toBe(200);
+  expect(resposta?.status(), "não consegui abrir «/menu»").toBe(200);
   await expect(h1(pagina, "Menu")).toBeVisible();
   await expect(chips(pagina).first(), "guarda: a ementa tem de ter chegado").toBeVisible();
 }
@@ -451,5 +451,53 @@ test.describe("Q-03 e Q-04", () => {
 
     await abrirAEmentaDireto(page);
     await medirOControlo(voltar(page), "«Voltar»");
+  });
+
+  // P-01 (Task 15, ui-ux sugestão 1, Tomás 2026-11-30): o «Voltar» puxa-se 12 px
+  // para a esquerda (`-ml-3`), para o texto ficar mais perto do início do `<h1>`.
+  // O risco é o anel de foco (largura + afastamento) sair do ecrã a 360 px.
+  test("«Voltar» alinhado com o título, e a 360 px o anel cabe no ecrã", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await abrirAEmentaDireto(page);
+    await focarPorTeclado(page, voltar(page));
+    const medida = await voltar(page).evaluate((el) => {
+      const caixa = el.getBoundingClientRect();
+      const estilo = getComputedStyle(el);
+      const titulo = document.querySelector("h1:not([hidden] *)");
+      const coluna = el.parentElement?.getBoundingClientRect();
+      return {
+        foco: el.matches(":focus-visible"),
+        estiloDoAnel: estilo.outlineStyle,
+        esquerda: caixa.left,
+        direita: caixa.right,
+        anel:
+          Number.parseFloat(estilo.outlineWidth) + Number.parseFloat(estilo.outlineOffset || "0"),
+        margem: Number.parseFloat(estilo.marginLeft),
+        inicioDaColuna:
+          coluna === undefined
+            ? null
+            : coluna.left +
+              Number.parseFloat(getComputedStyle(el.parentElement as Element).paddingLeft),
+        inicioDoTitulo: titulo?.getBoundingClientRect().left ?? null,
+        larguraDoEcra: document.documentElement.clientWidth,
+      };
+    });
+    expect(medida.foco, "guarda: o «Voltar» tem de ter o foco visível").toBe(true);
+    expect(medida.estiloDoAnel, "guarda: sem anel não há nada a medir").not.toBe("none");
+    expect(medida.anel, "guarda: não consegui ler o anel").toBeGreaterThan(0);
+    expect(medida.margem, "o «Voltar» puxa-se 12 px (`-ml-3`)").toBeCloseTo(-12, 1);
+    expect(medida.inicioDaColuna, "guarda: não encontrei a coluna").not.toBeNull();
+    expect(
+      Math.abs(medida.esquerda - ((medida.inicioDaColuna ?? 0) - 12)),
+      "a caixa do «Voltar» começa 12 px antes da coluna",
+    ).toBeLessThanOrEqual(1);
+    expect(medida.inicioDoTitulo, "guarda: não encontrei o `<h1>`").not.toBeNull();
+    expect(
+      medida.esquerda - medida.anel,
+      `o anel sai do ecrã à esquerda (${medida.esquerda} − ${medida.anel})`,
+    ).toBeGreaterThanOrEqual(0);
+    expect(medida.direita + medida.anel, "o anel sai do ecrã à direita").toBeLessThanOrEqual(
+      medida.larguraDoEcra,
+    );
   });
 });
