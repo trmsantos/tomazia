@@ -348,3 +348,14 @@ describe("a barra flutuante (R-03, 3.1)", () => {
     expect(screen.getByRole("main").classList.contains("folga-da-barra-da-gestao")).toBe(true);
   });
 });
+
+describe("a ligação de salto (R-03, 3.1)", () => {
+  it("é do papel, com borda e cantos de botão: no painel o anel dourado dava 1,72 (critério 9.6)", () => {
+    moldura("/gestao");
+    const salto = screen.getByRole("link", { name: TEXTOS_DA_GESTAO.saltar });
+    for (const classe of ["superficie-papel", "rounded-botao", "border-medio", "border-contorno"]) {
+      expect(salto.classList.contains(classe), `o salto devia ter «${classe}»`).toBe(true);
+    }
+    expect(salto.classList.contains("superficie-painel")).toBe(false);
+  });
+});

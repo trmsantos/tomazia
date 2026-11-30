@@ -204,6 +204,27 @@ test.describe("a moldura, a 390 × 844", () => {
     expect(anel.outline).toBe(anel.dourado);
   });
 
+  test("o foco da ligação de salto tem anel visível, da cor do foco do papel (R-03, 3.1, critério 9.6)", async ({
+    page,
+  }) => {
+    await page.goto("/gestao");
+    await expect(navegacao(page)).toBeVisible();
+    await page.keyboard.press("Tab");
+    const salto = page.getByRole("link", { name: T.saltar });
+    await expect(salto).toBeFocused();
+    const anel = await salto.evaluate((no) => {
+      const sonda = document.createElement("div");
+      sonda.style.color = "var(--cor-foco)";
+      no.appendChild(sonda);
+      const foco = getComputedStyle(sonda).color;
+      sonda.remove();
+      const estilo = getComputedStyle(no);
+      return { cor: estilo.outlineColor, largura: Number.parseFloat(estilo.outlineWidth), foco };
+    });
+    expect(anel.cor).toBe(anel.foco);
+    expect(anel.largura).toBeGreaterThan(0);
+  });
+
   test("tocar em Eventos muda o endereço e o aria-current; o Recuar volta", async ({ page }) => {
     // Eventos pede a sua API: fingida, para não depender de um backend real na 8070.
     await fingirApiDeEventos(page);

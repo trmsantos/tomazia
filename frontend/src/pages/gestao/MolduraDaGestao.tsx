@@ -44,8 +44,8 @@ export function MolduraDaGestao({
       <a
         href="#conteudo"
         className={
-          "superficie-painel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
-          "items-center rounded-pequeno px-6 font-corpo font-forte text-corpo text-texto " +
+          "superficie-papel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
+          "items-center rounded-botao border-medio border-contorno px-6 font-corpo font-forte text-corpo text-texto " +
           "focus:translate-y-2"
         }
       >
