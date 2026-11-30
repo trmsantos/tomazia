@@ -575,7 +575,7 @@ test.describe("alvos (Q-04) e foco visível, a 390 × 844", () => {
 });
 
 test.describe("«Mais» e a navegação (critério 16)", () => {
-  test("«Mais» → «Clientes» (a seguir a «Definições») → lista; «Voltar a Mais» volta; o foco vai ao <h1> em cada passo", async ({
+  test("«Mais» → «Clientes» (antes de «Definições») → lista; «Voltar a Mais» volta; o foco vai ao <h1> em cada passo", async ({
     page,
   }) => {
     await abrirClientes(page, { esperar: false });
@@ -586,7 +586,8 @@ test.describe("«Mais» e a navegação (critério 16)", () => {
     await medida(linha, "a linha «Clientes» do Mais");
     await semViolacoesGraves(page, "mais");
     const ligacoes = await page.locator("main ul a").allInnerTexts();
-    expect(ligacoes.map((t) => t.split("\n")[0])).toEqual(["Definições", T.linhaNoMais]);
+    // R-03, Tarefa 12 (decisão 4 do Tomás): Clientes antes de Definições.
+    expect(ligacoes.map((t) => t.split("\n")[0])).toEqual([T.linhaNoMais, "Definições"]);
 
     await linha.tap();
     await expect(page.getByRole("heading", { level: 1, name: T.titulo })).toBeFocused();

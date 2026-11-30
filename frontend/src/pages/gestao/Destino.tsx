@@ -32,7 +32,7 @@ const TEXTOS = {
 } as const;
 
 /**
- * «Sair» (7.2 a 7.4). Secundário, do tamanho do texto, sem confirmação e sem
+ * «Sair» (7.2 a 7.4). Texto `perigo` (R-03, Tarefa 12), sem confirmação e sem
  * «Desfazer»: sair não apaga nada e volta a entrar-se.
  *
  * Nunca se finge que a sessão fechou: se o pedido falha, o dono fica em «Mais»,
@@ -87,27 +87,10 @@ function Mais(): ReactElement {
     <>
       <TituloDoDestino>Mais</TituloDoDestino>
       <div className="flex flex-col items-start gap-4">
-        {/* A lista de «Mais»: Definições (F4-05a) e Clientes (F4-05b); a F4-05c junta-lhe «Conta»
-            e o «Sair» passa então para lá. Uma linha inteira é a ligação. */}
+        {/* A lista de «Mais»: Clientes (F4-05b) e Definições (F4-05a), por esta ordem desde a
+            R-03 (Tarefa 12, decisão 4 do Tomás); a F4-05c junta-lhe «Conta» e o «Sair» passa
+            então para lá. Uma linha inteira é a ligação. */}
         <ul className={`${classesDeCartao("papel")} w-full divide-y divide-fio-interno`}>
-          <li>
-            <a
-              href="/gestao/mais/definicoes"
-              onClick={(evento) => {
-                if (!eCliqueSimples(evento)) return;
-                evento.preventDefault();
-                navegar("/gestao/mais/definicoes");
-              }}
-              className="flex min-h-toque flex-col justify-center px-4 py-3"
-            >
-              <span className="text-corpo font-forte text-texto">
-                {TEXTOS_DAS_DEFINICOES.ligacaoNoMais}
-              </span>
-              <span className="text-nota text-texto-suave">
-                {TEXTOS_DAS_DEFINICOES.linhaDaLigacaoNoMais}
-              </span>
-            </a>
-          </li>
           <li>
             <a
               href="/gestao/mais/clientes"
@@ -126,9 +109,29 @@ function Mais(): ReactElement {
               </span>
             </a>
           </li>
+          <li>
+            <a
+              href="/gestao/mais/definicoes"
+              onClick={(evento) => {
+                if (!eCliqueSimples(evento)) return;
+                evento.preventDefault();
+                navegar("/gestao/mais/definicoes");
+              }}
+              className="flex min-h-toque flex-col justify-center px-4 py-3"
+            >
+              <span className="text-corpo font-forte text-texto">
+                {TEXTOS_DAS_DEFINICOES.ligacaoNoMais}
+              </span>
+              <span className="text-nota text-texto-suave">
+                {TEXTOS_DAS_DEFINICOES.linhaDaLigacaoNoMais}
+              </span>
+            </a>
+          </li>
         </ul>
+        {/* R-03, Tarefa 12 (decisão 4): texto `perigo`, sem fundo, com os 44 px do `Botao`. */}
         <Botao
           ref={botao}
+          variante="perigo-discreto"
           desativado={aSair}
           aTrabalhar={aSair}
           textoATrabalhar={TEXTOS.aSair}

@@ -267,7 +267,8 @@ describe("a rota /gestao/mais/clientes (3)", () => {
 });
 
 describe("«Mais» como lista (16)", () => {
-  it("Definições, a seguir Clientes («Quem se registou no site») e por baixo «Sair»", async () => {
+  // R-03, Tarefa 12 (decisão 4 do Tomás): Clientes passa para antes de Definições.
+  it("Clientes («Quem se registou no site»), a seguir Definições e por baixo «Sair»", async () => {
     await abrir("/gestao/mais");
 
     const definicoes = screen.getByRole("link", { name: new RegExp(`^${TD.ligacaoNoMais}`) });
@@ -281,9 +282,11 @@ describe("«Mais» como lista (16)", () => {
     expect(lista).toContainElement(definicoes);
     expect(lista).toContainElement(clientes);
     expect(
-      definicoes.compareDocumentPosition(clientes) & Node.DOCUMENT_POSITION_FOLLOWING,
+      clientes.compareDocumentPosition(definicoes) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    expect(clientes.compareDocumentPosition(sair) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      definicoes.compareDocumentPosition(sair) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(lista).not.toContainElement(sair);
   });
 

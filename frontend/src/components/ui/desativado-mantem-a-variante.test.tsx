@@ -50,6 +50,8 @@ const VARIANTES: { variante: VarianteDeBotao; marcas: string[] }[] = [
   { variante: "secundario", marcas: ["border-contorno"] },
   { variante: "discreto", marcas: ["text-texto-suave"] },
   { variante: "perigo", marcas: ["bg-perigo", "text-sobre-perigo"] },
+  // R-03, Tarefa 12 (decisão 4 do Tomás): o «Sair» do Mais.
+  { variante: "perigo-discreto", marcas: ["text-perigo"] },
 ];
 
 function botao(variante: VarianteDeBotao, desativado: boolean): Set<string> {

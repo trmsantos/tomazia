@@ -620,11 +620,27 @@ describe("Mais e «Sair» (7.2 a 7.4)", () => {
     expect(lista.className).toMatch(/w-full divide-y divide-fio-interno/);
     expect(lista.className).not.toMatch(/superficie-painel|overflow-hidden/);
     const ligacoes = within(lista).getAllByRole("link");
+    // R-03, Tarefa 12 (decisão 4 do Tomás): Clientes antes de Definições, como na maqueta.
     expect(ligacoes.map((l) => l.getAttribute("href"))).toEqual([
-      "/gestao/mais/definicoes",
       "/gestao/mais/clientes",
+      "/gestao/mais/definicoes",
     ]);
     expect(lista).not.toContainElement(screen.getByRole("button", { name: T.sair }));
+  });
+
+  // R-03, Tarefa 12 (decisão 4 do Tomás, 2026-11-30): «Sair» em texto `perigo`, sem fundo e sem
+  // contorno visível, com os 44 px. O nome acessível, o `aria-busy`/`aria-disabled` a trabalhar e
+  // o comportamento ficam (são os testes de baixo).
+  it("«Sair» é o botão de texto `perigo-discreto`: `text-perigo`, sem fundo, 44 px", async () => {
+    await abrir("/gestao/mais");
+    const botao = screen.getByRole("button", { name: T.sair });
+    expect(botao).toHaveAttribute("data-variante", "perigo-discreto");
+    const classes = botao.className.split(/\s+/);
+    expect(classes).toContain("text-perigo");
+    expect(classes).toContain("border-transparent");
+    expect(classes).toContain("min-h-toque");
+    expect(classes.filter((c) => c.startsWith("bg-"))).toEqual([]);
+    expect(classes).not.toContain("border-contorno");
   });
 
   // R-03, D5: o `<h1>` de «Mais» vem do `TituloDoDestino`.

@@ -197,6 +197,20 @@ describe("Botão", () => {
     expect(perigo).toContain("text-sobre-perigo");
   });
 
+  // R-03, Tarefa 12 (decisão 4 do Tomás, 2026-11-30): o «Sair» do Mais é texto `perigo`, sem
+  // fundo — o discreto com a cor do perigo. É a sexta variante.
+  it("o perigo-discreto é só texto `perigo`: sem fundo, contorno transparente, a caixa de todos", () => {
+    render(<Botao variante="perigo-discreto">Sair</Botao>);
+    const botao = screen.getByRole("button", { name: "Sair" });
+    const classes = botao.className.split(/\s+/);
+    expect(classes).toContain("text-perigo");
+    expect(classes).toContain("border-transparent");
+    expect(classes.filter((c) => c.startsWith("bg-"))).toEqual([]);
+    expect(classes).not.toContain("text-texto-suave");
+    expect(botao.getAttribute("data-variante")).toBe("perigo-discreto");
+    expect(botao.className).toBe(classesDeBotao("perigo-discreto"));
+  });
+
   it("o dourado leva a borda e o raio do botão, e o data-variante diz qual é", () => {
     // R-01 / ADR 0023: sobre creme o dourado só existe com a borda bordo-noite.
     render(<Botao variante="dourado">Entrar</Botao>);
@@ -217,7 +231,15 @@ describe("Botão", () => {
   it("as cinco variantes têm a mesma caixa e nenhuma usa rounded-pequeno", () => {
     // R-01 / ADR 0023: o border-medio está na base, para Rejeitar e Aprovar
     // lado a lado terem a mesma altura.
-    const variantes = ["principal", "dourado", "secundario", "discreto", "perigo"] as const;
+    const variantes = [
+      "principal",
+      "dourado",
+      "secundario",
+      "discreto",
+      "perigo",
+      // R-03, Tarefa 12 (decisão 4)
+      "perigo-discreto",
+    ] as const;
     for (const variante of variantes) {
       const { unmount } = render(<Botao variante={variante}>X</Botao>);
       const classes = screen.getByRole("button").className.split(/\s+/);

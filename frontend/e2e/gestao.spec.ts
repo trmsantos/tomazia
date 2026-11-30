@@ -12,6 +12,8 @@ import { fingirEventosFixos } from "./apoio/eventos";
 import { RESPOSTA_400, fingirApiDeSessao, resposta429 } from "./apoio/gestao";
 import { fingirApiDeEventos } from "./apoio/gestao-eventos";
 import { fingirApiDasFotos } from "./apoio/gestao-fotos";
+import { type Rgb, razaoDeContraste } from "./apoio/contraste-do-anel";
+import { instalarLeitorDeCores } from "./apoio/ler-cor";
 import { SEM_EVENTOS } from "../src/testes/eventos";
 
 /**
@@ -318,6 +320,65 @@ test.describe("a moldura, a 390 × 844", () => {
     const b = await page.getByRole("button", { name: T.sair }).boundingBox();
     expect((a?.y ?? 0) + (a?.height ?? 0)).toBeLessThanOrEqual(b?.y ?? 0);
     await semViolacoesGraves(page, "mais com definições");
+  });
+
+  // R-03, Tarefa 12 (decisão 4 do Tomás, 2026-11-30): Clientes antes de Definições, e «Sair» em
+  // texto `perigo`, sem fundo, com 44 px. A cor mede-se computada, contra o fundo opaco que está
+  // por trás (o botão é transparente), e não pela classe: ≥ 4,5 (texto, 1.4.3).
+  test("«Mais»: Clientes, Definições e «Sair» em texto perigo, sem fundo, 44 px e ≥ 4,5", async ({
+    page,
+  }) => {
+    await instalarLeitorDeCores(page);
+    await page.goto("/gestao/mais");
+    await expect(page.locator("main ul a")).toHaveCount(2);
+    const ligacoes = await page
+      .locator("main ul a")
+      .evaluateAll((nos) => nos.map((n) => n.getAttribute("href")));
+    expect(ligacoes).toEqual(["/gestao/mais/clientes", "/gestao/mais/definicoes"]);
+
+    const sair = page.getByRole("button", { name: T.sair, exact: true });
+    await expect(sair).toHaveAttribute("data-variante", "perigo-discreto");
+    const caixa = await sair.boundingBox();
+    expect(caixa, "guarda: o «Sair» tem caixa").not.toBeNull();
+    expect(caixa?.height ?? 0, "«Sair»: altura").toBeGreaterThanOrEqual(44);
+    expect(caixa?.width ?? 0, "«Sair»: largura").toBeGreaterThanOrEqual(44);
+
+    const lido = await sair.evaluate((no) => {
+      // O primeiro antepassado com fundo opaco é o que está por trás do texto.
+      let fundo: [number, number, number, number] | null = null;
+      for (let p = no.parentElement; p !== null; p = p.parentElement) {
+        const cor = window.__lerCor(getComputedStyle(p).backgroundColor);
+        if (cor[3] === 1) {
+          fundo = cor;
+          break;
+        }
+      }
+      if (fundo === null) {
+        const raiz = window.__lerCor(getComputedStyle(document.documentElement).backgroundColor);
+        fundo = raiz[3] === 1 ? raiz : null;
+      }
+      const sonda = document.createElement("span");
+      sonda.style.color = "var(--cor-perigo)";
+      no.appendChild(sonda);
+      const perigo = window.__lerCor(getComputedStyle(sonda).color);
+      sonda.remove();
+      return {
+        texto: window.__lerCor(getComputedStyle(no).color),
+        proprio: window.__lerCor(getComputedStyle(no).backgroundColor),
+        perigo,
+        fundo,
+      };
+    });
+    expect(lido.fundo, "guarda: há um fundo opaco por trás do «Sair»").not.toBeNull();
+    expect(lido.proprio[3], "o «Sair» não tem fundo").toBe(0);
+    expect(lido.texto, "a cor do texto é a do perigo").toEqual(lido.perigo);
+    const rgb = (c: readonly number[]): Rgb => [c[0] ?? 0, c[1] ?? 0, c[2] ?? 0];
+    const razao = razaoDeContraste(rgb(lido.texto), rgb(lido.fundo ?? [0, 0, 0, 0]));
+    expect(
+      razao,
+      "«Sair» em perigo contra o fundo: ≥ 4,5 (erro-creme no creme: 5,16)",
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(razao).toBeCloseTo(5.16, 1);
   });
 
   test("«Sair» leva ao login e o Voltar não mostra a gestão", async ({ page }) => {
