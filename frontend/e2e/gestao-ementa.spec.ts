@@ -604,7 +604,7 @@ test.describe("estilo B (R-03)", () => {
     await medirNaFolha(
       page,
       "Folha",
-      folha.getByRole("button", { name: /^Guardar|^Acrescentar|^Adicionar/ }).last(),
+      folha.getByRole("button", { name: T.guardarProduto, exact: true }),
       (ecra) => semDourado(page, ecra),
     );
   });
@@ -658,26 +658,73 @@ test.describe("estilo B (R-03)", () => {
   }) => {
     for (const largura of [390, 360]) {
       await page.setViewportSize({ width: largura, height: 844 });
-      await abrir(page);
+      // Doze produtos: a lista tem de passar a janela, para a barra ter onde colar.
+      const longa: CategoriaGestao[] = [
+        {
+          id: 1,
+          nome: "Garrafeira",
+          slug: "garrafeira",
+          visivel: true,
+          produtos: Array.from({ length: 12 }, (_, n) =>
+            produtoDeTeste({
+              id: n + 1,
+              categoria_id: 1,
+              nome: `Vinho ${String(n + 1)}`,
+              preco_cent: 500 + n,
+            }),
+          ),
+        },
+      ];
+      await abrir(page, "/gestao/ementa?categoria=garrafeira", { categorias: longa });
       await page.getByRole("button", { name: T.ordenar }).tap();
-      // Rola até ao fim da lista: é aí que a barra flutuante podia tapar a última linha.
-      await page.mouse.wheel(0, 5000);
+      // A página tem de rolar mesmo: sem isso a barra nunca chega a colar e o teste não prova nada.
+      const rolagem = await page.evaluate(() => ({
+        total: document.documentElement.scrollHeight,
+        janela: window.innerHeight,
+      }));
+      expect(rolagem.total, `${largura}: a lista é mais alta do que a janela`).toBeGreaterThan(
+        rolagem.janela + 200,
+      );
       await expect
         .poll(
           () =>
-            page.evaluate(
-              () =>
-                window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1,
-            ),
+            page.evaluate(() => {
+              window.scrollTo(0, document.documentElement.scrollHeight);
+              return (
+                window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+              );
+            }),
           { message: "a página rolou até ao fim" },
         )
         .toBe(true);
-      const barraDeOrdenar = page.locator(".sticky").first();
+      expect(await page.evaluate(() => window.scrollY), `${largura}: rolou`).toBeGreaterThan(0);
+      // Um frame estável: dois requestAnimationFrame antes de medir.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolver) => {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                resolver();
+              });
+            });
+          }),
+      );
+      const barraDeOrdenar = page
+        .locator("section[aria-labelledby]")
+        .first()
+        .locator(".sticky")
+        .first();
+      const topoDoSticky = await barraDeOrdenar.evaluate((no) =>
+        Number.parseFloat(getComputedStyle(no).top),
+      );
       const barra = await barraDeOrdenar.boundingBox();
       const flutuante = await page.getByRole("navigation", { name: "Gestão" }).boundingBox();
       expect(barra, `${largura}: a barra de ordenar`).not.toBeNull();
       expect(flutuante, `${largura}: a barra flutuante`).not.toBeNull();
-      expect(barra?.y ?? -1, `${largura}: colada ao topo`).toBeGreaterThanOrEqual(0);
+      expect(barra?.y ?? -1, `${largura}: colada ao topo (top do sticky)`).toBeCloseTo(
+        topoDoSticky,
+        0,
+      );
       expect(
         (barra?.y ?? 0) + (barra?.height ?? 0),
         `${largura}: acima da barra flutuante`,
