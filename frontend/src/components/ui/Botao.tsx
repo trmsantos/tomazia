@@ -33,7 +33,9 @@ export type VarianteDeBotao =
  *
  * O `perigo-discreto` (R-03, Tarefa 12, decisão 4 do Tomás) é o discreto com a
  * cor do perigo: só texto, para o «Sair» do Mais. O `text-perigo` dá 5,16
- * contra o creme e 6,03 contra o papel (R-03.md, secção 4).
+ * contra o creme e 6,03 contra o papel (R-03.md, secção 4). **Nunca no
+ * destaque (4,13)**: lá usa-se o `perigo` cheio. Guardado em
+ * `src/styles/papeis-por-ambito.test.ts`.
  */
 const PELA_VARIANTE: Record<VarianteDeBotao, string> = {
   principal: "border-transparent bg-acao text-sobre-acao",

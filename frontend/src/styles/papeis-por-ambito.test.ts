@@ -21,7 +21,15 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { join } from "node:path";
+
 import { arredondar, contraste, contrasteDeCores, lerCor, sobrepor } from "../testes/contraste";
+import {
+  RAIZ_FRONTEND,
+  caminhoRelativo,
+  lerTexto,
+  listarFicheiros,
+} from "../testes/percorrer-arvore";
 import {
   AMBITOS,
   blocosDosTokens,
@@ -661,6 +669,57 @@ describe("papéis de cor por âmbito", () => {
     const erro = resolver(blocos, ".superficie-destaque", "--cor-erro");
     expect(erro, "não consegui resolver --cor-erro no destaque").toMatch(/^#/);
     expect(erro).not.toBe(erroEscuro);
+  });
+});
+
+/**
+ * R-03, Tarefa 12, ronda 1 (revisor de código): o `perigo-discreto` do `Botao` é texto `perigo`
+ * sobre o fundo do âmbito, sem preenchimento. Como texto precisa de 4,5. Passa no creme (5,16), no
+ * papel (6,03), no escuro (5,51) e no painel (4,86); no destaque o perigo é o erro-escuro, que
+ * sobre o bordo-tomazia dá 4,13. Por isso a variante **nunca** vai no destaque, e há dois guardas:
+ * a conta por âmbito (o destaque tem de ser o único abaixo) e a varredura de quem a usa.
+ */
+describe("o perigo-discreto: texto perigo sobre o fundo do âmbito", () => {
+  it("passa 4,5 em todos os âmbitos menos no destaque, que dá 4,13", () => {
+    const blocos = blocosDosTokens();
+    const racios = AMBITOS.map((ambito) => {
+      const perigo = resolver(blocos, ambito, "--cor-perigo");
+      const fundo = resolver(blocos, ambito, "--cor-fundo-local");
+      expect(perigo, `não consegui resolver --cor-perigo em ${ambito}`).toMatch(/^#/);
+      expect(fundo, `não consegui resolver --cor-fundo-local em ${ambito}`).toMatch(/^#/);
+      return { ambito, racio: arredondar(contraste(perigo ?? "", fundo ?? "")) };
+    });
+    expect(racios.filter((r) => r.racio < 4.5).map((r) => r.ambito)).toEqual([
+      ".superficie-destaque",
+    ]);
+    expect(racios.find((r) => r.ambito === ".superficie-destaque")?.racio).toBeCloseTo(4.13, 2);
+    expect(racios.find((r) => r.ambito === ".superficie-creme")?.racio).toBeCloseTo(5.16, 2);
+  });
+
+  it("nenhum ficheiro que usa o perigo-discreto desenha o destaque", () => {
+    const ficheiros = [
+      ...listarFicheiros(join(RAIZ_FRONTEND, "src", "pages"), { extensoes: [".tsx"] }),
+      ...listarFicheiros(join(RAIZ_FRONTEND, "src", "components"), { extensoes: [".tsx"] }),
+    ].filter((f) => !/\.test\.tsx$/.test(f));
+    expect(ficheiros.length, "não encontrei ficheiros para varrer").toBeGreaterThan(20);
+
+    const usam = ficheiros
+      .map((f) => ({ f, texto: lerTexto(f, f) }))
+      .filter(({ f, texto }) => texto.includes('"perigo-discreto"') && !f.endsWith("Botao.tsx"));
+    // Guarda: hoje há um uso (o «Sair» do Mais). Sem ele, a varredura não prova nada.
+    expect(usam.map(({ f }) => caminhoRelativo(f))).toContain("src/pages/gestao/Destino.tsx");
+
+    const comDestaque = usam
+      .filter(({ texto }) =>
+        /superficie-destaque|tom="destaque"|classesDeCartao\("destaque"\)|cartao-destaque/.test(
+          texto,
+        ),
+      )
+      .map(({ f }) => caminhoRelativo(f));
+    expect(
+      comDestaque,
+      "o perigo-discreto no destaque dá 4,13 (abaixo de 4,5): usar o `perigo` cheio",
+    ).toEqual([]);
   });
 });
 
