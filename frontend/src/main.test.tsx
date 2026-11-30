@@ -65,6 +65,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   document.body.innerHTML = "";
 });
 
@@ -75,6 +76,41 @@ describe("o público abre o App público e nunca carrega a gestão", () => {
     expect(await screen.findByText("MARCA DO APP PUBLICO")).toBeInTheDocument();
     expect(screen.queryByText("MARCA DO APP DA GESTAO")).toBeNull();
     expect(estado.carregamentos, "o módulo da gestão não pode ser pedido").toBe(0);
+  });
+});
+
+// P-01 (ADR 0025): o site novo ainda não foi partilhado, isto é proteção barata.
+describe("os endereços antigos com #ementa passam a /ementa, antes do primeiro render", () => {
+  it("/#ementa-cafes -> /ementa#ementa-cafes, com um replaceState e nenhum pushState", async () => {
+    const substituir = vi.spyOn(history, "replaceState");
+    const empurrar = vi.spyOn(history, "pushState");
+    await arrancar("/#ementa-cafes");
+    // O `abrirEm` também escreve com replaceState: contam-se só as chamadas do main.
+    expect(location.pathname + location.hash).toBe("/ementa#ementa-cafes");
+    expect(substituir).toHaveBeenLastCalledWith({ tomazia: 1 }, "", "/ementa#ementa-cafes");
+    expect(empurrar).not.toHaveBeenCalled();
+    expect(await screen.findByText("MARCA DO APP PUBLICO")).toBeInTheDocument();
+  });
+
+  it("/#ementa -> /ementa, sem fragmento", async () => {
+    await arrancar("/#ementa");
+    expect(location.pathname).toBe("/ementa");
+    expect(location.hash).toBe("");
+  });
+
+  it("/#eventos fica como está, sem replaceState do main", async () => {
+    const substituir = vi.spyOn(history, "replaceState");
+    await arrancar("/#eventos");
+    expect(location.pathname + location.hash).toBe("/#eventos");
+    expect(substituir).not.toHaveBeenCalledWith({ tomazia: 1 }, "", expect.anything());
+  });
+
+  it("/gestao#ementa fica como está e abre a gestão", async () => {
+    const substituir = vi.spyOn(history, "replaceState");
+    await arrancar("/gestao#ementa");
+    expect(await screen.findByText("MARCA DO APP DA GESTAO")).toBeInTheDocument();
+    expect(location.pathname + location.hash).toBe("/gestao#ementa");
+    expect(substituir).not.toHaveBeenCalledWith({ tomazia: 1 }, "", expect.anything());
   });
 });
 
