@@ -5,6 +5,7 @@ import type { Info } from "../../src/lib/api/publico";
 import {
   ID_DA_PASSWORD,
   ID_DO_DESTINO_DO_SALTO,
+  ID_DO_DESTINO_DO_SALTO_NA_INICIAL,
   INFO_COM_WIFI,
   INFO_SEM_REDE,
   PASSWORD_DE_TESTE,
@@ -25,6 +26,7 @@ import { TEXTOS_DA_EMENTA, abrirAEmenta, fingirEmentaFixa } from "./ementa";
 export {
   ID_DA_PASSWORD,
   ID_DO_DESTINO_DO_SALTO,
+  ID_DO_DESTINO_DO_SALTO_NA_INICIAL,
   INFO_COM_WIFI,
   INFO_SEM_REDE,
   PASSWORD_DE_TESTE,
@@ -92,10 +94,16 @@ export function fingirInfoFixo(pagina: Page, corpo: Info = INFO_COM_WIFI) {
  * O guarda do `abrirAEmenta` continua a valer: sem a página, tudo o que os
  * testes disserem a seguir é sobre nada.
  */
-export async function abrirAPaginaPublica(pagina: Page, info: Info = INFO_COM_WIFI): Promise<void> {
+export async function abrirAPaginaPublica(
+  pagina: Page,
+  info: Info = INFO_COM_WIFI,
+  // P-01 (ADR 0025): por omissão `/ementa`, onde estava a ementa; os testes do
+  // cartão de cima passam `"/"`.
+  caminho: "/" | "/ementa" = "/ementa",
+): Promise<void> {
   await fingirEmentaFixa(pagina);
   await fingirInfoFixo(pagina, info);
-  await abrirAEmenta(pagina);
+  await abrirAEmenta(pagina, caminho);
   await expect(
     cabecalho(pagina),
     "um `<header>` só na página: com dois, as medições de altura e de aresta deixam " +
@@ -125,9 +133,10 @@ export function botaoDeCopiar(pagina: Page) {
   return pagina.getByRole("button", { name: TEXTOS_DO_WIFI.copiar });
 }
 
-/** O `<h2> Ementa`, que é o que o `pt-cabecalho` do `<main>` protege. */
+/** O `<h1> Ementa`, que é o que o `pt-cabecalho` do `<main>` protege. */
 export function tituloDaEmenta(pagina: Page) {
-  return pagina.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 2 });
+  // P-01 (ADR 0025): o título da ementa passou de `<h2>` a `<h1>`.
+  return pagina.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 1 });
 }
 
 /**

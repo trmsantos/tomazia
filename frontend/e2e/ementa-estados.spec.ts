@@ -49,7 +49,8 @@ test.describe("a carregar", () => {
       corpo: EMENTA_DE_TESTE,
       atrasoMs: ATRASO_DO_ESQUELETO,
     }));
-    await page.goto("/");
+    // P-01 (ADR 0025): a ementa vive em `/ementa`.
+    await page.goto("/ementa");
 
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(1);
     await expect(chips(page)).toHaveCount(0);
@@ -68,7 +69,8 @@ test.describe("a carregar", () => {
       corpo: EMENTA_DE_TESTE,
       atrasoMs: ATRASO_DO_ESQUELETO,
     }));
-    await page.goto("/");
+    // P-01 (ADR 0025): a ementa vive em `/ementa`.
+    await page.goto("/ementa");
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(1);
 
     const dentroDaBarra = barra(page).locator("a, [tabindex]");
@@ -159,8 +161,9 @@ test.describe("erro", () => {
 
     // O foco passa para o `<h2>`: a pessoa ouve onde aterrou em vez de
     // ficar no vazio (5.3).
+    // P-01 (ADR 0025): o título da ementa passou de `<h2>` a `<h1>`.
     await expect(
-      page.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 2 }),
+      page.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 1 }),
     ).toBeFocused();
   });
 

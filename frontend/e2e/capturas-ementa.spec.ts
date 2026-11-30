@@ -55,7 +55,8 @@ test.describe("390 × 844", () => {
 
   test("o esqueleto", async ({ page }) => {
     await fingirAEmenta(page, () => ({ tipo: "ementa", corpo: EMENTA_DE_TESTE, atrasoMs: 6000 }));
-    await page.goto("/");
+    // P-01 (ADR 0025): a ementa vive em `/ementa`.
+    await page.goto("/ementa");
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(1);
 
     await guardar("390-ementa-a-carregar", (caminho) => page.screenshot({ path: caminho }));

@@ -82,7 +82,8 @@ test.describe("Q-03: o axe nos ecrãs desta página", () => {
 
   test("a carregar", async ({ page }) => {
     await fingirAEmenta(page, () => ({ tipo: "ementa", corpo: EMENTA_DE_TESTE, atrasoMs: 4000 }));
-    await page.goto("/");
+    // P-01 (ADR 0025): a ementa vive em `/ementa`.
+    await page.goto("/ementa");
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(1);
 
     await semViolacoesGraves(page, "a carregar");

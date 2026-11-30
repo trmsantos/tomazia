@@ -128,7 +128,12 @@ export function fingirEmentaFixa(pagina: Page, corpo: Ementa = EMENTA_DE_TESTE) 
  * que não abre dá um teste que falha mais à frente com uma mensagem sobre
  * outra coisa qualquer.
  */
-export async function abrirAEmenta(pagina: Page): Promise<void> {
+export async function abrirAEmenta(
+  pagina: Page,
+  // P-01 (ADR 0025): a ementa vive em `/ementa`; a inicial só se abre por aqui
+  // quando o teste é sobre o cartão de cima, os eventos ou a galeria.
+  caminho: "/" | "/ementa" = "/ementa",
+): Promise<void> {
   /*
    * **`GET /api/eventos` responde «não há», e responde-o sempre.**
    *
@@ -177,15 +182,19 @@ export async function abrirAEmenta(pagina: Page): Promise<void> {
     });
   });
 
-  const resposta = await pagina.goto("/");
+  const resposta = await pagina.goto(caminho);
 
   expect(
     resposta?.status(),
-    "Não consegui abrir «/». Sem a página, estes testes não verificam nada.",
+    `Não consegui abrir «${caminho}». Sem a página, estes testes não verificam nada.`,
   ).toBe(200);
 
+  // P-01 (ADR 0025): em `/ementa` o título é o `<h1> Ementa`; em `/` o `<h1>`
+  // é o nome do bar.
   await expect(
-    pagina.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 2 }),
+    caminho === "/ementa"
+      ? pagina.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 1 })
+      : pagina.getByRole("heading", { name: "Bar da Tomazia", level: 1 }),
   ).toBeVisible();
 }
 

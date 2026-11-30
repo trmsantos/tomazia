@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { NOME_DO_BAR } from "../src/testes/marca";
 import {
+  INFO_COM_WIFI,
   TEXTOS_DO_WIFI,
   abrirAPaginaPublica,
   botaoDoWifi,
@@ -71,8 +72,11 @@ async function carregado(alvo: Locator): Promise<{ atual: string; natural: numbe
 }
 
 test.describe("o <h1> e o logótipo (R-02, D4)", () => {
+  // P-01 (ADR 0025): o `<h1>` «Bar da Tomazia» e o cartão de cima são da
+  // inicial; o logótipo está no cabeçalho, comum às duas páginas, e estes
+  // testes abrem `/` para medirem tudo com o cartão de cima presente.
   test("um só <h1>, com texto «Bar da Tomazia», no cartão de cima", async ({ page }) => {
-    await abrirAPaginaPublica(page);
+    await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");
 
     await expect(page.locator("h1")).toHaveCount(1);
     const titulo = page.getByRole("heading", {
@@ -87,7 +91,7 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
   });
 
   test("o logótipo é decorativo", async ({ page }) => {
-    await abrirAPaginaPublica(page);
+    await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");
     const img = logotipo(page);
     await caixa(img, "o <img> do logótipo");
 
@@ -100,7 +104,7 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
   test("o <img> tem alt vazio, 44×44, srcset 1x/2x/3x, sem lazy e sem style inline", async ({
     page,
   }) => {
-    await abrirAPaginaPublica(page);
+    await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");
     const img = logotipo(page);
     await caixa(img, "o <img> do logótipo");
 
@@ -121,7 +125,7 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
   });
 
   test("não é uma ligação nem um botão, e não é focável", async ({ page }) => {
-    await abrirAPaginaPublica(page);
+    await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");
     const img = logotipo(page);
     await caixa(img, "o <img> do logótipo");
 
@@ -135,9 +139,12 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
     expect(estado.cursor, "sem hover nem ar de clicável").not.toBe("pointer");
   });
 
-  test("a ordem de tabulação continua: Saltar para a ementa, WiFi, chips (Q-04)", async ({
+  test("a ordem de tabulação continua: Saltar para o conteúdo, WiFi, Voltar, chips (Q-04)", async ({
     page,
   }) => {
+    // P-01 (ADR 0025): em `/ementa` são 4 paragens: o salto, o «WiFi», o
+    // «Voltar» (novo, no cabeçalho) e o primeiro chip; o texto do salto passou
+    // a «Saltar para o conteúdo». O logótipo continua a não ser uma paragem.
     await abrirAPaginaPublica(page);
     await caixa(
       logotipo(page),
@@ -146,7 +153,7 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
 
     const nomes: string[] = [];
     await page.locator("body").press("Tab");
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < 4; i += 1) {
       nomes.push(
         await page.evaluate(() => {
           const ativo = document.activeElement;
@@ -155,12 +162,13 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
           return `${ativo.tagName.toLowerCase()}|${(ativo.textContent ?? "").trim()}|${String(dentroDaBarra)}`;
         }),
       );
-      // Só avança entre leituras: o `Tab` depois da última deixava o foco na 4.ª paragem.
-      if (i < 2) await page.keyboard.press("Tab");
+      // Só avança entre leituras: o `Tab` depois da última deixava o foco na 5.ª paragem.
+      if (i < 3) await page.keyboard.press("Tab");
     }
     expect(nomes[0]).toBe(`a|${TEXTOS_DO_WIFI.saltar}|false`);
     expect(nomes[1]).toBe(`button|${TEXTOS_DO_WIFI.wifi}|false`);
-    expect(nomes[2], "a terceira paragem é um chip, não o logótipo").not.toMatch(/^img\|/);
+    expect(nomes[2]).toBe("a|Voltar|false");
+    expect(nomes[3], "a quarta paragem é um chip, não o logótipo").not.toMatch(/^img\|/);
     await expect(chips(page).first()).toBeFocused();
   });
 
