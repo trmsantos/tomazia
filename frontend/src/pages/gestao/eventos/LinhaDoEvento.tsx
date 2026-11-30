@@ -21,10 +21,10 @@ import { TEXTOS } from "./textos";
  * ```
  *
  * O título é um botão cujo nome acessível é só o título (o lápis é decorativo); nada se corta.
- * **Eliminar não está aqui**: fica na folha de editar. O arquivo não tem interruptor.
+ * **Eliminar não está aqui**: fica na folha de editar. Os eventos passados não têm interruptor.
  *
  * Desde o R-03 (3.8) a linha é um cartão papel, com o bloco da data do cartão público à
- * esquerda (`aria-hidden`: quem ouve tem a data por extenso na linha de baixo). No arquivo o bloco
+ * esquerda (`aria-hidden`: quem ouve tem a data por extenso na linha de baixo). Nos eventos passados o bloco
  * fica esbatido, com borda e sem o destaque, e o cartão não: o texto a 0,6 de opacidade dava 4,44
  * contra o papel, e um evento passado continua a ter ações (D4). O rascunho sem data não tem bloco.
  *
