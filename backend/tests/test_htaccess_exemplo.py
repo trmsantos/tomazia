@@ -122,6 +122,30 @@ def test_fallback_do_spa_exclui_api() -> None:
     )
 
 
+_CONDICAO_DE_URI = re.compile(r"RewriteCond\s+%\{REQUEST_URI\}\s+!(\S+)")
+
+
+@pytest.mark.parametrize(
+    "caminho", ["/ementa", "/ementa/", "/novidades/cancelar", "/privacidade"]
+)
+def test_fallback_do_spa_serve_as_paginas_publicas(caminho: str) -> None:
+    """P-01 (ADR 0025): nenhum RewriteCond de REQUEST_URI do fallback exclui as páginas da app."""
+    condicoes = _CONDICAO_DE_URI.findall(_ler_texto())
+    assert condicoes, (
+        "Não encontrei nenhum RewriteCond de REQUEST_URI: não verifiquei nada."
+    )
+    for padrao in condicoes:
+        assert re.search(padrao, caminho) is None, (
+            f"{padrao!r} exclui {caminho} do index.html"
+        )
+
+
+def test_fallback_do_spa_continua_a_excluir_api_ementa() -> None:
+    """Controlo positivo: `/api/ementa` (dados) não pode cair no index.html."""
+    condicoes = _CONDICAO_DE_URI.findall(_ler_texto())
+    assert any(re.search(padrao, "/api/ementa") for padrao in condicoes)
+
+
 def test_bloqueio_de_scripts_em_media() -> None:
     """`media/` tem de recusar execução de scripts: é onde ficam as fotos enviadas por qualquer visitante (S-01, S-02)."""
     texto = _ler_texto()
