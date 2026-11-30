@@ -5,6 +5,9 @@
  */
 export const TEXTOS = {
   titulo: "Início",
+  /** R-03, Tarefa 12 (decisão 2): «Quinta, 26 de novembro», a data de hoje em Lisboa. */
+  dataDeHoje: (diaDaSemana: string, dia: number, mes: string): string =>
+    `${diaDaSemana}, ${String(dia)} de ${mes}`,
   fotosTitulo: "Fotos à espera",
   eventosTitulo: "Próximos eventos",
   registosTitulo: "Novos registos",
@@ -17,9 +20,8 @@ export const TEXTOS = {
   eventosVazio: "Não há eventos publicados daqui para a frente.",
   verOsEventos: "Ver os eventos",
 
-  registos0: "Ninguém se registou nos últimos 7 dias.",
-  registos1: "Houve 1 novo registo nos últimos 7 dias.",
-  registosN: (n: number): string => `Houve ${String(n)} novos registos nos últimos 7 dias.`,
+  // R-03, Tarefa 12 (decisão 2 do Tomás, 2026-11-30): o número grande e, por baixo, a janela.
+  registosJanela: "nos últimos 7 dias",
   verOsClientes: "Ver os clientes",
 
   erroTitulo: "Não consegui carregar o resumo.",
@@ -34,9 +36,4 @@ export const TEXTOS = {
 export function fraseDasFotos(n: number): string {
   if (n === 0) return TEXTOS.fotos0;
   return n === 1 ? TEXTOS.fotos1 : TEXTOS.fotosN(n);
-}
-
-export function fraseDosRegistos(n: number): string {
-  if (n === 0) return TEXTOS.registos0;
-  return n === 1 ? TEXTOS.registos1 : TEXTOS.registosN(n);
 }

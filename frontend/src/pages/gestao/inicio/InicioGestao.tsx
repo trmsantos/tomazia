@@ -12,7 +12,8 @@ import { eCliqueSimples, navegar } from "../navegacao";
 import { armarPrazo } from "../prazo";
 import { useSessaoDaGestao } from "../SessaoDaGestao";
 import { TituloDoDestino } from "../TituloDoDestino";
-import { TEXTOS as T, fraseDasFotos, fraseDosRegistos } from "./textos";
+import { dataDeHoje } from "./data-de-hoje";
+import { TEXTOS as T, fraseDasFotos } from "./textos";
 
 /**
  * O destino «Início» da gestão (F4-05b, `docs/ecras/F4-05b.md`, secção 4): o resumo em três
@@ -31,7 +32,8 @@ import { TEXTOS as T, fraseDasFotos, fraseDosRegistos } from "./textos";
 const CLASSE_DA_LIGACAO_DE_TEXTO =
   "inline-flex min-h-toque items-center text-corpo text-texto underline";
 
-type Pronto = { resumo: Resumo; datas: string[] };
+/** `hoje` é a data do cabeçalho (R-03, Tarefa 12), lida no mesmo instante que as dos eventos. */
+type Pronto = { resumo: Resumo; datas: string[]; hoje: string };
 
 type Estado =
   | { estado: "a-carregar" }
@@ -97,6 +99,23 @@ function EsqueletoDoInicio(): ReactElement {
   );
 }
 
+/**
+ * O cabeçalho: o `<h1>` e, com o resumo pronto, a data de hoje à direita (R-03, Tarefa 12,
+ * decisão 2), como na maqueta. A data vem **depois** do `<h1>` no DOM (quem chega pelo foco no
+ * título lê-a a seguir) e só com o resumo: a carregar e no erro não há números.
+ *
+ * É o mesmo invólucro nos três estados, e não só no pronto: o `AppGestao` põe o foco no `<h1>`
+ * ao chegar, e um `<h1>` que mudasse de pai ao chegar o resumo era um nó novo e o foco caía.
+ */
+function Cabecalho({ hoje }: { hoje?: string }): ReactElement {
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+      <TituloDoDestino>{T.titulo}</TituloDoDestino>
+      {hoje !== undefined && <p className="text-nota text-texto-suave">{hoje}</p>}
+    </div>
+  );
+}
+
 export function InicioGestao(): ReactElement {
   const { aoPerderSessao } = useSessaoDaGestao();
   const idFotos = useId();
@@ -131,7 +150,7 @@ export function InicioGestao(): ReactElement {
       const datas = resumo.proximos_eventos.map((evento) =>
         formatarDataNaGestao(evento.inicio, agora),
       );
-      return { tipo: "ok", resumo, datas };
+      return { tipo: "ok", resumo, datas, hoje: dataDeHoje(agora) };
     } catch (erro) {
       // Desmontou a meio (ou o `StrictMode`): não é uma falha.
       if (controlador.signal.aborted && !(erro instanceof ErroDaApi)) return { tipo: "cancelada" };
@@ -162,7 +181,12 @@ export function InicioGestao(): ReactElement {
     }
     haResumo.current = true;
     setDesatualizado(false);
-    setEstado({ estado: "pronto", resumo: leitura.resumo, datas: leitura.datas });
+    setEstado({
+      estado: "pronto",
+      resumo: leitura.resumo,
+      datas: leitura.datas,
+      hoje: leitura.hoje,
+    });
   }
 
   function reler(): void {
@@ -216,7 +240,7 @@ export function InicioGestao(): ReactElement {
   if (estado.estado === "a-carregar") {
     return (
       <>
-        <TituloDoDestino>{T.titulo}</TituloDoDestino>
+        <Cabecalho />
         <EsqueletoDoInicio />
       </>
     );
@@ -225,7 +249,7 @@ export function InicioGestao(): ReactElement {
   if (estado.estado === "erro") {
     return (
       <>
-        <TituloDoDestino>{T.titulo}</TituloDoDestino>
+        <Cabecalho />
         <EstadoVazio
           tom="erro"
           titulo={T.erroTitulo}
@@ -239,10 +263,10 @@ export function InicioGestao(): ReactElement {
     );
   }
 
-  const { resumo, datas } = estado;
+  const { resumo, datas, hoje } = estado;
   return (
     <>
-      <TituloDoDestino>{T.titulo}</TituloDoDestino>
+      <Cabecalho hoje={hoje} />
       {desatualizado && (
         <div className="mb-4 flex flex-col items-start gap-3">
           <p role="status" className="text-nota text-texto">
@@ -307,7 +331,13 @@ export function InicioGestao(): ReactElement {
           <h2 id={idRegistos} className="font-seccao text-seccao text-texto">
             {T.registosTitulo}
           </h2>
-          <p className="text-corpo text-texto">{fraseDosRegistos(resumo.novos_registos)}</p>
+          {/* R-03, Tarefa 12 (decisão 2): o número grande e a janela, lidos juntos. */}
+          <p className="flex flex-col text-corpo text-texto">
+            <span className="font-titulo text-destaque text-texto">
+              {String(resumo.novos_registos)}
+            </span>{" "}
+            <span>{T.registosJanela}</span>
+          </p>
           <Ligacao caminho="/gestao/mais/clientes" className={CLASSE_DA_LIGACAO_DE_TEXTO}>
             {T.verOsClientes}
           </Ligacao>
