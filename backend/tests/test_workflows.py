@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import stat
 import subprocess
 from pathlib import Path
@@ -463,3 +464,165 @@ def test_porteiro_aceita_um_workflow_run_do_proprio_repositorio(
         "regrediu, ou o arnês deste teste deixou de reproduzir o ambiente do "
         f"passo.\nstdout:\n{resultado.stdout}\nstderr:\n{resultado.stderr}"
     )
+
+
+# --- Passo do `/api/health` de saude.yml: arranque a frio do Passenger -------
+#
+# A lógica está inline no YAML (e não num script de `deploy/`) porque o job
+# `saude` não faz checkout: é só `curl`, `jq` e `gh`. Acrescentar um checkout
+# só para isto traria uma ação de terceiros a fixar e código do repositório
+# a correr com o secret ao lado. Por isso, tal como no guarda do porteiro,
+# corre-se o `run:` real com `bash`, com `curl` e `gh` falsos no `PATH`.
+
+BASE_FALSA = "https://segredo-de-teste.invalid"
+SHA_DEPLOY = "a" * 40
+
+_CURL_FALSO = r"""#!/usr/bin/env python3
+import json, os, sys
+pasta = os.environ["TESTE_PASTA"]
+with open(pasta + "/passos.json") as f:
+    passos = json.load(f)
+with open(pasta + "/contador", "a+") as f:
+    f.seek(0)
+    n = len(f.read())
+    f.write("x")
+passo = passos[min(n, len(passos) - 1)]
+args = sys.argv[1:]
+if passo.get("curl_sai"):
+    sys.stderr.write("curl: (28) Operation timed out " + args[-1] + "\n")
+    sys.exit(passo["curl_sai"])
+saida = args[args.index("--output") + 1]
+with open(saida, "w") as f:
+    f.write(passo["corpo"])
+sys.stdout.write("%s %s" % (passo["http"], passo["tipo"]))
+"""
+
+
+def _correr_passo_health(
+    tmp_path: Path, passos: list[dict[str, Any]]
+) -> tuple[subprocess.CompletedProcess[str], int]:
+    workflow = _carregar(CAMINHO_SAUDE_YML)
+    passo = next(
+        p
+        for p in _passos(_jobs(workflow)["saude"])
+        if isinstance(p.get("run"), str) and "/api/health" in p["run"]
+    )
+    comando: str = passo["run"]
+    assert "${{" not in comando
+
+    pasta = tmp_path / "bin"
+    pasta.mkdir()
+    (tmp_path / "passos.json").write_text(json.dumps(passos), encoding="utf-8")
+    (pasta / "curl").write_text(_CURL_FALSO, encoding="utf-8")
+    (pasta / "gh").write_text(
+        f"#!/usr/bin/env bash\nprintf 'Deploy\\n\\nSha-Origem: {SHA_DEPLOY}\\n'\n",
+        encoding="utf-8",
+    )
+    for nome in ("curl", "gh"):
+        (pasta / nome).chmod(0o755)
+    guiao = tmp_path / "passo.sh"
+    guiao.write_text(comando, encoding="utf-8")
+
+    resultado = subprocess.run(
+        ["bash", str(guiao)],
+        cwd=str(tmp_path),
+        env={
+            "PATH": f"{pasta}:{Path(shutil.which('jq') or '/usr/bin/jq').parent}:/usr/bin:/bin",
+            "HOME": str(tmp_path),
+            "TMPDIR": str(tmp_path),
+            "TESTE_PASTA": str(tmp_path),
+            "GH_TOKEN": "falso",
+            "GITHUB_REPOSITORY": "o/r",
+            "TOMAZIA_API_BASE_URL": BASE_FALSA,
+            "ESPERA_NOVA_TENTATIVA": "0",
+        },
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    contador = tmp_path / "contador"
+    return resultado, len(contador.read_text()) if contador.exists() else 0
+
+
+def _bom(**campos: str) -> dict[str, Any]:
+    corpo = {"estado": "ok", "versao": SHA_DEPLOY, **campos}
+    return {"http": 200, "tipo": "application/json", "corpo": json.dumps(corpo)}
+
+
+_HTML = {
+    "http": 200,
+    "tipo": "text/html; charset=UTF-8",
+    "corpo": "<!DOCTYPE html>\n<html><head><title>A iniciar...</title></head>"
+    "<body>::error::injetado\n\x07 espera</body></html>",
+}
+
+
+def test_saude_health_html_e_depois_json_bom_passa_com_duas_tentativas(
+    tmp_path: Path,
+) -> None:
+    resultado, pedidos = _correr_passo_health(tmp_path, [_HTML, _bom()])
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+    assert pedidos == 2
+
+
+def test_saude_health_curl_a_falhar_e_depois_json_bom_passa(tmp_path: Path) -> None:
+    resultado, pedidos = _correr_passo_health(tmp_path, [{"curl_sai": 28}, _bom()])
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+    assert pedidos == 2
+
+
+def test_saude_health_json_bom_a_primeira_nao_repete(tmp_path: Path) -> None:
+    resultado, pedidos = _correr_passo_health(tmp_path, [_bom()])
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+    assert pedidos == 1
+
+
+def test_saude_health_duas_vezes_html_falha_com_diagnostico_seguro(
+    tmp_path: Path,
+) -> None:
+    resultado, pedidos = _correr_passo_health(tmp_path, [_HTML, _HTML])
+    saida = resultado.stdout + resultado.stderr
+    assert resultado.returncode != 0
+    assert pedidos == 2, "só uma repetição, nunca mais"
+    assert "HTTP 200" in saida
+    assert "text/html" in saida
+    assert "A iniciar..." in saida
+    assert BASE_FALSA not in saida
+    for linha in saida.splitlines():
+        if "injetado" in linha:
+            # texto do corpo só aparece atrás do prefixo, nunca a abrir a linha
+            assert linha.lstrip().startswith("corpo> "), linha
+        assert not linha.startswith("::") or linha.startswith(
+            ("::warning::", "::error::")
+        )
+    assert "\x07" not in saida
+    excertos = [ln for ln in saida.splitlines() if ln.lstrip().startswith("corpo> ")]
+    assert excertos and all(len(ln) <= 220 for ln in excertos)
+
+
+def test_saude_health_curl_sempre_a_falhar_nao_mostra_a_base(tmp_path: Path) -> None:
+    resultado, pedidos = _correr_passo_health(
+        tmp_path, [{"curl_sai": 28}, {"curl_sai": 28}]
+    )
+    saida = resultado.stdout + resultado.stderr
+    assert resultado.returncode != 0
+    assert pedidos == 2
+    assert BASE_FALSA not in saida
+    assert "saiu 28" in saida
+
+
+@pytest.mark.parametrize(
+    "resposta",
+    [
+        _bom(estado="degradado") | {"corpo": '{"estado":"degradado","versao":"x"}'},
+        _bom() | {"corpo": json.dumps({"estado": "ok", "versao": "dev"})},
+        _bom() | {"corpo": json.dumps({"estado": "ok", "versao": "b" * 40})},
+    ],
+    ids=["estado-errado", "versao-dev", "versao-diferente"],
+)
+def test_saude_health_json_com_falha_real_nao_repete(
+    tmp_path: Path, resposta: dict[str, Any]
+) -> None:
+    resultado, pedidos = _correr_passo_health(tmp_path, [resposta, _bom()])
+    assert resultado.returncode != 0
+    assert pedidos == 1, "uma falha real nunca se repete"
