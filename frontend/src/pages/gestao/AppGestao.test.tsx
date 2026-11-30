@@ -613,7 +613,8 @@ describe("Mais e «Sair» (7.2 a 7.4)", () => {
   });
 
   // R-03, 3.5: a lista do Mais é um cartão de papel agrupado, sem painel.
-  it("«Mais» é um cartão de papel agrupado (sem painel), com Definições, Clientes e, fora dele, «Sair»", async () => {
+  // R-03, Tarefa 12 (decisão 4): a ordem passou a Clientes, Definições.
+  it("«Mais» é um cartão de papel agrupado (sem painel), com Clientes, Definições e, fora dele, «Sair»", async () => {
     await abrir("/gestao/mais");
     const lista = within(screen.getByRole("main")).getByRole("list");
     expect(lista.className).toContain(classesDeCartao("papel"));
@@ -641,6 +642,18 @@ describe("Mais e «Sair» (7.2 a 7.4)", () => {
     expect(classes).toContain("min-h-toque");
     expect(classes.filter((c) => c.startsWith("bg-"))).toEqual([]);
     expect(classes).not.toContain("border-contorno");
+  });
+
+  // R-03, Tarefa 12, ronda 1 (ui-ux): o «Sair» centrado, como na maqueta, num invólucro
+  // `flex justify-center` que ocupa a largura; o botão fica com a largura do texto.
+  it("«Sair» está centrado: o invólucro é `flex w-full justify-center` e o botão não é `w-full`", async () => {
+    await abrir("/gestao/mais");
+    const botao = screen.getByRole("button", { name: T.sair });
+    const involucro = botao.parentElement as HTMLElement;
+    expect(involucro.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["flex", "w-full", "justify-center"]),
+    );
+    expect(botao.className.split(/\s+/)).not.toContain("w-full");
   });
 
   // R-03, D5: o `<h1>` de «Mais» vem do `TituloDoDestino`.

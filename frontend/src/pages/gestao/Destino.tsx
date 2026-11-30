@@ -128,20 +128,24 @@ function Mais(): ReactElement {
             </a>
           </li>
         </ul>
-        {/* R-03, Tarefa 12 (decisão 4): texto `perigo`, sem fundo, com os 44 px do `Botao`. */}
-        <Botao
-          ref={botao}
-          variante="perigo-discreto"
-          desativado={aSair}
-          aTrabalhar={aSair}
-          textoATrabalhar={TEXTOS.aSair}
-          descritoPor={falha !== null ? idDaLinha : undefined}
-          onClick={() => {
-            void aoSair();
-          }}
-        >
-          {TEXTOS.sair}
-        </Botao>
+        {/* R-03, Tarefa 12 (decisão 4): texto `perigo`, sem fundo, com os 44 px do `Botao`;
+            centrado, como na maqueta (ronda 1: à esquerda, o `px-6` metia-o ~9 px para dentro
+            das linhas do cartão). */}
+        <div className="flex w-full justify-center">
+          <Botao
+            ref={botao}
+            variante="perigo-discreto"
+            desativado={aSair}
+            aTrabalhar={aSair}
+            textoATrabalhar={TEXTOS.aSair}
+            descritoPor={falha !== null ? idDaLinha : undefined}
+            onClick={() => {
+              void aoSair();
+            }}
+          >
+            {TEXTOS.sair}
+          </Botao>
+        </div>
         {falha !== null && (
           <p id={idDaLinha} role="status" className="text-nota text-erro">
             {falha.texto}

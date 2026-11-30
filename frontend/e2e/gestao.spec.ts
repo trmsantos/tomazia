@@ -342,6 +342,16 @@ test.describe("a moldura, a 390 × 844", () => {
     expect(caixa, "guarda: o «Sair» tem caixa").not.toBeNull();
     expect(caixa?.height ?? 0, "«Sair»: altura").toBeGreaterThanOrEqual(44);
     expect(caixa?.width ?? 0, "«Sair»: largura").toBeGreaterThanOrEqual(44);
+    // Ronda 1 (ui-ux): centrado debaixo do cartão, como na maqueta, e com a largura do texto.
+    const lista = await page.locator("main ul").boundingBox();
+    expect(lista, "guarda: a lista tem caixa").not.toBeNull();
+    if (caixa !== null && lista !== null) {
+      expect(
+        Math.abs(caixa.x + caixa.width / 2 - (lista.x + lista.width / 2)),
+        "o «Sair» está centrado com o cartão",
+      ).toBeLessThan(1);
+      expect(caixa.width, "o «Sair» não ocupa a largura toda").toBeLessThan(lista.width / 2);
+    }
 
     const lido = await sair.evaluate((no) => {
       // O primeiro antepassado com fundo opaco é o que está por trás do texto.
