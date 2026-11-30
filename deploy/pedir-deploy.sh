@@ -115,6 +115,56 @@ trap "rm -f '${corpo_tmp}'" EXIT
 # `curl`, nunca para um ficheiro em disco, e nunca aparece no argv do
 # processo `curl` (visível, de outra forma, a qualquer coisa que consiga
 # listar processos nesta máquina enquanto o pedido está em curso).
+#
+# --- Diagnóstico quando a resposta não presta ---
+#
+# Se o HTTP não é 2xx, ou o corpo não é JSON, `mostrar_resposta` escreve em
+# stderr o código HTTP, o Content-Type e os primeiros 400 bytes do corpo,
+# numa única linha começada por `corpo>`. Sem isto, um "não é JSON válido"
+# não diz se veio HTML de login, de um proxy, de um erro 5xx ou outra coisa.
+# O corpo é a resposta do servidor: nunca contém cabeçalhos do pedido (o
+# curl só escreve o corpo em `-o`, e o Authorization entra por stdin). Por
+# defesa, qualquer ocorrência literal do token é redigida ANTES de cortar
+# aos 400 bytes (para um token não ficar partido ao meio no limite), e só
+# sai texto imprimível: bytes de controlo e binário são descartados.
+mostrar_resposta() {
+  local etiqueta="$1" codigo="$2" tipo="$3"
+  local excerto estado_leitura tamanho
+  tipo=$(printf '%s' "$tipo" | LC_ALL=C tr -cd '[:print:]')
+  tipo="${tipo//"$TOMAZIA_CPANEL_TOKEN"/[REDIGIDO]}"
+  echo "pedir-deploy.sh: resposta em ${etiqueta}: HTTP ${codigo}, Content-Type: ${tipo:-desconhecido}." >&2
+  # LC_ALL=C: `[:print:]` por bytes, sem depender do locale do runner.
+  # Lê no máximo 64 KiB (o resto nunca é lido). O estado da leitura é
+  # capturado à mão (regra 10): não conseguir ler não é "corpo vazio".
+  set +e
+  excerto=$(head -c 65536 "$corpo_tmp" | LC_ALL=C tr '\n\r\t' '   ' | LC_ALL=C tr -cd '[:print:]')
+  estado_leitura=$?
+  tamanho=$(wc -c <"$corpo_tmp")
+  set -e
+  if [ "$estado_leitura" -ne 0 ]; then
+    echo "pedir-deploy.sh: não consegui ler o corpo da resposta." >&2
+    return 0
+  fi
+  # Ordem importa: 1) redigir o token inteiro; 2) se o corpo passa dos 64 KiB,
+  # o fim do excerto pode ter um PREFIXO do token cortado pela leitura (que a
+  # redação literal não apanha), por isso aparam-se os últimos ${#TOKEN}-1
+  # caracteres (um prefixo tem no máximo esse tamanho); 3) cortar aos 400.
+  # Aparar antes de redigir deixava prefixos de tokens inteiros perto do fim.
+  excerto="${excerto//"$TOMAZIA_CPANEL_TOKEN"/[REDIGIDO]}"
+  tamanho="${tamanho//[^0-9]/}"
+  # Sem um número fiável, apara-se sempre (falha fechada, regra 10).
+  if [ -z "$tamanho" ] || [ "$tamanho" -gt 65536 ]; then
+    local cauda=$((${#TOMAZIA_CPANEL_TOKEN} - 1))
+    if [ "${#excerto}" -gt "$cauda" ]; then
+      excerto="${excerto:0:${#excerto}-cauda}"
+    else
+      excerto=""
+    fi
+  fi
+  excerto="${excerto:0:400}"
+  echo "pedir-deploy.sh: corpo> ${excerto}" >&2
+}
+
 chamar_uapi() {
   local etiqueta="$1" url="$2" texto_recusa="$3"
   shift 3
@@ -124,10 +174,10 @@ chamar_uapi() {
     parametros+=(--data-urlencode "$p")
   done
 
-  local codigo_http estado_curl
+  local saida_w codigo_http tipo_conteudo estado_curl
   : >"$corpo_tmp"
   set +e
-  codigo_http=$(
+  saida_w=$(
     printf 'header = "Authorization: cpanel %s:%s"\n' \
       "$TOMAZIA_CPANEL_USER" "$TOMAZIA_CPANEL_TOKEN" \
       | curl -sS \
@@ -136,12 +186,18 @@ chamar_uapi() {
         --proto "=${protocolo_permitido}" \
         --config - \
         -o "$corpo_tmp" \
-        -w '%{http_code}' \
+        -w '%{http_code}\n%{content_type}' \
         "${parametros[@]}" \
         "$url"
   )
   estado_curl=$?
   set -e
+  # `-w` escreve "<código>\n<content-type>"; o tipo pode vir vazio.
+  codigo_http="${saida_w%%$'\n'*}"
+  tipo_conteudo=""
+  case "$saida_w" in
+    *$'\n'*) tipo_conteudo="${saida_w#*$'\n'}" ;;
+  esac
 
   if [ "$estado_curl" -ne 0 ]; then
     echo "pedir-deploy.sh: erro de rede ao contactar a UAPI do cPanel em ${etiqueta} (curl saiu com o código ${estado_curl})." >&2
@@ -152,6 +208,7 @@ chamar_uapi() {
     2??) ;;
     *)
       echo "pedir-deploy.sh: a UAPI do cPanel respondeu com o código HTTP ${codigo_http} em ${etiqueta}." >&2
+      mostrar_resposta "$etiqueta" "$codigo_http" "$tipo_conteudo"
       exit 1
       ;;
   esac
@@ -159,8 +216,26 @@ chamar_uapi() {
   # A UAPI responde sempre 200, mesmo quando falha: o que importa é o campo
   # `status` do JSON, nunca o código HTTP. O estado do jq é distinguido
   # explicitamente (regra 10): um erro de JSON é uma avaria (HTML de login,
-  # corpo truncado, corpo vazio), nunca "sucesso silencioso".
-  local status_bruto estado_jq mensagem
+  # corpo truncado), nunca "sucesso silencioso". O corpo vazio (ou só com
+  # espaços) é tratado à parte, antes do jq: `jq` sobre um ficheiro vazio
+  # sai com 0 e sem saída, o que passava por "status ausente".
+  local status_bruto estado_jq mensagem estado_grep
+  set +e
+  LC_ALL=C grep -q '[^[:space:]]' "$corpo_tmp"
+  estado_grep=$?
+  set -e
+  case "$estado_grep" in
+    0) ;; # tem conteúdo
+    1)
+      echo "pedir-deploy.sh: a resposta da UAPI em ${etiqueta} veio vazia." >&2
+      mostrar_resposta "$etiqueta" "$codigo_http" "$tipo_conteudo"
+      exit 1
+      ;;
+    *)
+      echo "pedir-deploy.sh: não consegui ler o corpo da resposta em ${etiqueta}." >&2
+      exit 1
+      ;;
+  esac
   set +e
   status_bruto=$(jq -r '.status // empty' "$corpo_tmp" 2>/dev/null)
   estado_jq=$?
@@ -168,6 +243,7 @@ chamar_uapi() {
 
   if [ "$estado_jq" -ne 0 ]; then
     echo "pedir-deploy.sh: a resposta da UAPI em ${etiqueta} não é JSON válido." >&2
+    mostrar_resposta "$etiqueta" "$codigo_http" "$tipo_conteudo"
     exit 1
   fi
 
