@@ -14,7 +14,15 @@
 # Cinco jobs, em cadeia por `needs`, cada um com só a permissão que precisa:
 #   porteiro  → confirma que o CI acabou com sucesso, na main, para este
 #               SHA exato. Corre sempre (nunca com um `if:` a este nível —
-#               ver o comentário dentro do job).
+#               ver o comentário dentro do job). Exceção deliberada, que
+#               NÃO falha: um CI `cancelled` que uma corrida mais recente
+#               da main substituiu (rajada de merges: o GitHub só guarda
+#               uma corrida pendente por grupo). Aí o porteiro escreve
+#               `::notice::` e o output `publicar=false`, e os quatro
+#               jobs seguintes saltam-se (`if: ...publicar == 'true'`);
+#               o deploy corre na corrida do CI que substituiu esta.
+#               Cancelado sem substituta, falha da API ao perguntar,
+#               `failure`, `timed_out`... continuam a falhar em voz alta.
 #   montar    → checkout do SHA aprovado, `npm ci && npm run build`. O
 #               artefacto que publica carrega SÓ `frontend/dist`. Sem
 #               token de escrita: corre código de terceiros.
@@ -100,6 +108,11 @@ jobs:
       actions: read
     outputs:
       inicio_deploy: ${{ steps.marcar_inicio.outputs.inicio_deploy }}
+      # "true" só quando o guarda confirmou um CI com sucesso para este
+      # SHA. "false" só quando o guarda decidiu, explicitamente, que esta
+      # corrida foi substituída por uma mais recente (ver o guarda). Os
+      # jobs seguintes saltam-se com `publicar != 'true'`.
+      publicar: ${{ steps.guarda.outputs.publicar }}
     steps:
       # Nunca um `if:` ao nível do job (nem sequer `if: github.event.
       # workflow_run.conclusion == 'success'`): isso deixaria o workflow
@@ -110,6 +123,7 @@ jobs:
       # nada. Este job corre sempre e falha em voz alta, com um `exit 1`
       # bem visível, sempre que algo não bate certo.
       - name: CI terminou com sucesso, na main, e o SHA é o que vamos publicar
+        id: guarda
         env:
           GH_TOKEN: ${{ github.token }}
           NOME_WORKFLOW: ${{ github.event.workflow_run.name }}
@@ -136,13 +150,90 @@ jobs:
             exit 1
           fi
 
-          if [ "${CONCLUSAO}" != "success" ]; then
-            echo "::error::O CI não terminou com sucesso (conclusão: '${CONCLUSAO}'). Sem deploy."
+          if ! [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::head_sha do workflow_run não parece um SHA de commit ('${SHA}')."
             exit 1
           fi
 
-          if ! [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::head_sha do workflow_run não parece um SHA de commit ('${SHA}')."
+          # Um CI `cancelled` não é, só por isso, um alarme. O `ci.yml`
+          # tem `cancel-in-progress: false` na main, mas o GitHub só
+          # guarda UMA corrida pendente por grupo: numa rajada de merges
+          # as intermédias ficam `cancelled`, substituídas pela última —
+          # e é o CI dessa última que publica tudo. Só nesse caso se
+          # salta o deploy sem falhar; qualquer outra coisa (cancelado
+          # sem corrida mais recente, falha da API, `failure`,
+          # `timed_out`, ...) falha como sempre.
+          if [ "${CONCLUSAO}" = "cancelled" ]; then
+            # Regra 10: "não consegui perguntar" nunca é "não há mais
+            # recente". Cada chamada tem o estado capturado à mão, e
+            # qualquer falha dá exit 1.
+            set +e
+            propria="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}")"
+            estado_gh=$?
+            set -e
+            if [ "${estado_gh}" -ne 0 ]; then
+              echo "::error::O CI foi cancelado e não consegui perguntar à API pela corrida ${RUN_ID} (gh saiu ${estado_gh}). Sem deploy."
+              exit 1
+            fi
+
+            set +e
+            # Tal como no caminho `success`: a corrida que a API devolve
+            # tem de ser a do evento (mesmo SHA, mesma branch).
+            numero="$(printf '%s' "${propria}" | jq -er --arg sha "${SHA}" --arg ramo "${RAMO}" 'select(.status == "completed" and .conclusion == "cancelled" and .head_sha == $sha and .head_branch == $ramo) | .run_number')"
+            estado_jq=$?
+            set -e
+            if [ "${estado_jq}" -ne 0 ] || ! [[ "${numero}" =~ ^[0-9]+$ ]]; then
+              echo "::error::A API não confirma que a corrida ${RUN_ID} do CI seja esta mesma (SHA e branch do evento) e esteja concluída como 'cancelled' (jq saiu ${estado_jq}). Sem deploy."
+              exit 1
+            fi
+
+            set +e
+            # Sem filtro `event=`: o `workflow_dispatch` está no mesmo
+            # grupo de concorrência do CI e também substitui corridas
+            # pendentes. Em vez disso, filtra-se no `jq` pelo que importa:
+            # branch main e o mesmo repositório (nunca uma corrida de um
+            # fork).
+            lista="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?branch=main&per_page=50")"
+            estado_gh=$?
+            set -e
+            if [ "${estado_gh}" -ne 0 ]; then
+              echo "::error::O CI foi cancelado e não consegui perguntar à API se há uma corrida mais recente (gh saiu ${estado_gh}). Sem deploy."
+              exit 1
+            fi
+
+            # A mais recente (maior run_number) que seja posterior a esta
+            # e de outro commit. Vazio = não há.
+            set +e
+            substituta="$(
+              printf '%s' "${lista}" | jq -er --argjson n "${numero}" --arg sha "${SHA}" --arg repo "${GITHUB_REPOSITORY}" '
+                [.workflow_runs[]
+                  | select(.run_number > $n and .head_sha != $sha
+                           and .head_branch == "main"
+                           and .head_repository.full_name == $repo)]
+                | sort_by(.run_number)
+                | last
+                | if . == null then "" else "\(.id) \(.head_sha)" end
+              '
+            )"
+            estado_jq=$?
+            set -e
+            if [ "${estado_jq}" -ne 0 ]; then
+              echo "::error::O CI foi cancelado e não consegui ler a lista de corridas (jq saiu ${estado_jq}). Sem deploy."
+              exit 1
+            fi
+
+            if [ -z "${substituta}" ]; then
+              echo "::error::O CI foi cancelado e não há nenhuma corrida mais recente na main que o substitua. Sem deploy."
+              exit 1
+            fi
+
+            echo "::notice::O CI da corrida ${RUN_ID} (SHA ${SHA}) foi cancelado e substituído pela corrida ${substituta% *} (SHA ${substituta#* }); o deploy corre para essa. Nada a publicar aqui."
+            echo "publicar=false" >>"${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          if [ "${CONCLUSAO}" != "success" ]; then
+            echo "::error::O CI não terminou com sucesso (conclusão: '${CONCLUSAO}'). Sem deploy."
             exit 1
           fi
 
@@ -172,15 +263,32 @@ jobs:
             exit 1
           fi
 
+          echo "publicar=true" >>"${GITHUB_OUTPUT}"
           echo "CI confirmado: sucesso, na main, SHA ${SHA}."
 
       - name: Marcar o instante em que este deploy começou
         id: marcar_inicio
         run: echo "inicio_deploy=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"${GITHUB_OUTPUT}"
 
+      # Último passo: o output `publicar` é o que decide se os quatro jobs
+      # seguintes correm. Se o `id` do guarda ou a expressão do output do
+      # job se desligarem, o output fica vazio e tudo passaria a `skipped`
+      # com o workflow verde. Aqui falha-se em voz alta.
+      - name: O guarda decidiu explicitamente (publicar é 'true' ou 'false')
+        env:
+          PUBLICAR: ${{ steps.guarda.outputs.publicar }}
+        run: |
+          set -euo pipefail
+
+          if [ "${PUBLICAR}" != "true" ] && [ "${PUBLICAR}" != "false" ]; then
+            echo "::error::O guarda do porteiro não escreveu publicar=true nem publicar=false (valor: '${PUBLICAR}'). Sem isto os jobs seguintes saltavam-se todos em silêncio."
+            exit 1
+          fi
+
   montar:
     name: montar
     needs: porteiro
+    if: needs.porteiro.outputs.publicar == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -244,7 +352,8 @@ jobs:
 
   publicar:
     name: publicar
-    needs: montar
+    needs: [montar, porteiro]
+    if: needs.porteiro.outputs.publicar == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # O único job com `contents: write` (ver `test_job_publicar_e_o_unico_
@@ -344,7 +453,8 @@ jobs:
 
   pedir:
     name: pedir
-    needs: publicar
+    needs: [publicar, porteiro]
+    if: needs.porteiro.outputs.publicar == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     # Troca deliberada (achado crítico da ronda de segurança da F1-04): já
@@ -392,6 +502,7 @@ jobs:
   verificar:
     name: verificar
     needs: [pedir, porteiro]
+    if: needs.porteiro.outputs.publicar == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # Mesma troca deliberada do job `pedir` (ver o comentário lá, e o

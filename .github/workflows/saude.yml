@@ -67,17 +67,137 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TOMAZIA_API_BASE_URL: ${{ secrets.TOMAZIA_API_BASE_URL }}
+          ESPERA_NOVA_TENTATIVA: "20"
         run: |
           set -euo pipefail
 
           base_url="${TOMAZIA_API_BASE_URL%/}"
+          # Só o anfitrião (sem esquema nem caminho): é o que o curl
+          # escreve em "Could not resolve host: ...".
+          anfitriao="${base_url#*://}"
+          anfitriao="${anfitriao%%/*}"
 
-          resposta="$(curl --fail --silent --show-error --max-time 15 "${base_url}/api/health")"
+          # O Passenger pára a app quando está parada, e o primeiro pedido
+          # apanha o arranque a frio: o Apache devolve então uma página
+          # HTML (de erro ou de espera) — por vezes com 2xx, que o
+          # `curl --fail` não apanha. Por isso a resposta só vale se for um
+          # objeto JSON com 2xx; se não for (ou o curl falhar), espera-se
+          # um pouco e tenta-se UMA segunda vez. Só se repete isto: um JSON
+          # com `estado` diferente de "ok" ou com a versão errada é uma
+          # falha real e não passa pelo caminho abaixo.
+          espera="${ESPERA_NOVA_TENTATIVA:-20}"
 
-          if ! printf '%s' "${resposta}" | jq -e 'type == "object"' >/dev/null 2>&1; then
-            echo "::error::/api/health não devolveu um objeto JSON válido: ${resposta}"
-            exit 1
+          trabalho="$(mktemp -d)"
+          trap 'rm -rf "${trabalho}"' EXIT
+
+          # Escreve o corpo em ${trabalho}/corpo e põe em `codigo_http`,
+          # `tipo_conteudo` e `motivo` o que se viu. Sai 0 se a resposta é
+          # um objeto JSON com 2xx; 1 se não for (vale uma nova tentativa).
+          # Um jq que nem consegue correr (2 = erro de sistema, 3 = programa inválido,
+          # 126/127 = não existe) é outra coisa: aborta já, não é "resposta má".
+          tentar_health() {
+            local meta estado_curl estado_jq
+            codigo_http="-"
+            tipo_conteudo="-"
+            motivo=""
+            : >"${trabalho}/corpo"
+
+            set +e
+            meta="$(curl --silent --show-error --max-time 15 \
+              --output "${trabalho}/corpo" \
+              --write-out '%{http_code} %{content_type}' \
+              "${base_url}/api/health" 2>"${trabalho}/erro-curl")"
+            estado_curl=$?
+            set -e
+
+            if [ "${estado_curl}" -ne 0 ]; then
+              # O curl escreve o anfitrião ("Could not resolve host: x") e
+              # por vezes o URL inteiro: troca-se antes de cortar.
+              motivo="$(head -n1 "${trabalho}/erro-curl" | tr -c '[:print:]' ' ')"
+              motivo="${motivo//"${base_url}"/<base>}"
+              motivo="${motivo//"${anfitriao}"/<anfitriao>}"
+              motivo="o curl falhou (saiu ${estado_curl}): $(printf '%s' "${motivo}" | head -c 200)"
+              return 1
+            fi
+
+            codigo_http="${meta%% *}"
+            tipo_conteudo="${meta#* }"
+            [ "${tipo_conteudo}" = "${meta}" ] && tipo_conteudo="-"
+            # Content-Type vazio (o curl escreve "200 ") aparece como "-".
+            [ -z "${tipo_conteudo}" ] && tipo_conteudo="-"
+
+            case "${codigo_http}" in
+              2??) ;;
+              *)
+                motivo="HTTP ${codigo_http}, que não é 2xx"
+                return 1
+                ;;
+            esac
+
+            set +e
+            jq -e 'type == "object"' <"${trabalho}/corpo" >/dev/null 2>&1
+            estado_jq=$?
+            set -e
+
+            case "${estado_jq}" in
+              0) return 0 ;;
+              2 | 3 | 126 | 127)
+                echo "::error::Não consegui validar o corpo de /api/health: o jq saiu ${estado_jq}. Não se dá por bom o que não se chegou a verificar."
+                exit 1
+                ;;
+              *)
+                motivo="o corpo não é um objeto JSON"
+                return 1
+                ;;
+            esac
+          }
+
+          # Só diagnóstico, nunca decide nada. O corpo é texto de fora: uma
+          # só linha, só caracteres imprimíveis, até 200 bytes, sempre com
+          # o prefixo `corpo> ` para o runner nunca o ler como comando de
+          # workflow (`::...`). O URL base não é impresso: se aparecer no
+          # texto, é trocado por `<base>`.
+          mostrar_diagnostico() {
+            local titulo excerto
+            set +e
+            # A troca do URL base e do anfitrião vem ANTES de cortar a
+            # 200 bytes, para um corte nunca deixar meio nome à vista.
+            titulo="$(
+              head -c 4096 "${trabalho}/corpo" | LC_ALL=C tr '\r\n' '  ' \
+                | sed -n 's/.*<[Tt][Ii][Tt][Ll][Ee][^>]*>\([^<]*\)<\/[Tt][Ii][Tt][Ll][Ee]>.*/\1/p' \
+                | LC_ALL=C tr -c '[:print:]' ' '
+            )"
+            excerto="$(
+              head -c 4096 "${trabalho}/corpo" \
+                | LC_ALL=C tr -c '[:print:]' ' ' \
+                | LC_ALL=C tr -s ' '
+            )"
+            set -e
+            titulo="${titulo//"${base_url}"/<base>}"
+            titulo="${titulo//"${anfitriao}"/<anfitriao>}"
+            excerto="${excerto//"${base_url}"/<base>}"
+            excerto="${excerto//"${anfitriao}"/<anfitriao>}"
+            titulo="${titulo:0:200}"
+            excerto="${excerto:0:200}"
+            echo "  HTTP ${codigo_http}; Content-Type: ${tipo_conteudo}; ${motivo}"
+            if [ -n "${titulo}" ]; then
+              echo "  titulo> ${titulo}"
+            fi
+            echo "  corpo> ${excerto}"
+          }
+
+          if ! tentar_health; then
+            echo "::warning::/api/health sem resposta válida à primeira (arranque a frio?); nova tentativa daqui a ${espera}s."
+            mostrar_diagnostico
+            sleep "${espera}"
+            if ! tentar_health; then
+              mostrar_diagnostico
+              echo "::error::/api/health não devolveu um objeto JSON válido, nem à segunda tentativa (HTTP ${codigo_http}, Content-Type ${tipo_conteudo}): ${motivo}."
+              exit 1
+            fi
           fi
+
+          resposta="$(cat "${trabalho}/corpo")"
 
           estado="$(printf '%s' "${resposta}" | jq -r '.estado // empty')"
           versao="$(printf '%s' "${resposta}" | jq -r '.versao // empty')"
