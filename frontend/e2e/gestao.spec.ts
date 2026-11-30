@@ -6,6 +6,7 @@ import { TEXTOS as TEXTOS_DAS_DEFINICOES } from "../src/pages/gestao/definicoes/
 import { TEXTOS_DA_GESTAO as T } from "../src/testes/gestao";
 import { fingirInfoFixo } from "./apoio/cabecalho";
 import { guardar } from "./apoio/capturas";
+import { medirDourados, provaDoMedidor } from "./apoio/dourados";
 import { fingirEmentaFixa } from "./apoio/ementa";
 import { fingirEventosFixos } from "./apoio/eventos";
 import { RESPOSTA_400, fingirApiDeSessao, resposta429 } from "./apoio/gestao";
@@ -52,6 +53,45 @@ test.describe("o login e a guarda, a 390 × 844", () => {
     await expect(page.getByRole("heading", { level: 1, name: T.tituloDoLogin })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe("/gestao/entrar");
     await semViolacoesGraves(page, "login");
+  });
+
+  // R-03, 3.3: o Entrar no estilo B. Foco, alvo de 44 px, axe e um só dourado,
+  // este medido pela cor computada e pelo data-variante (regra 10: a prova do
+  // medidor corre antes, para um zero não poder ser um "não li").
+  test("o Entrar: anel de foco, alvos de 44 px, axe e um só dourado", async ({ page }) => {
+    await fingirApiDeSessao(page);
+    await page.goto("/gestao/entrar");
+    await expect(page.getByRole("heading", { level: 1, name: T.tituloDoLogin })).toBeVisible();
+
+    for (const nome of [T.etiquetaUtilizador, T.etiquetaPassword]) {
+      const campo = page.getByLabel(nome);
+      await campo.focus();
+      const anel = await campo.evaluate((el) => {
+        const estilo = getComputedStyle(el);
+        return {
+          estilo: estilo.outlineStyle,
+          espessura: Number.parseFloat(estilo.outlineWidth),
+        };
+      });
+      expect(anel.estilo, `${nome}: anel de foco`).not.toBe("none");
+      expect(anel.espessura, `${nome}: espessura do anel`).toBeGreaterThan(0);
+      expect((await campo.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
+    const botao = page.getByRole("button", { name: T.botaoEntrar });
+    await botao.focus();
+    const anelDoBotao = await botao.evaluate((el) => getComputedStyle(el).outlineStyle);
+    expect(anelDoBotao, "Entrar: anel de foco").not.toBe("none");
+    expect((await botao.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+    await provaDoMedidor(page);
+    const medicao = await medirDourados(page);
+    expect(medicao.vistos).toBeGreaterThan(0);
+    expect(medicao.dourados.map((d) => d.descricao)).toHaveLength(1);
+    expect(medicao.dourados[0]?.dourado).toBe(true);
+    expect(medicao.dourados[0]?.alcancavel).toBe(true);
+    await expect(botao).toHaveAttribute("data-variante", "dourado");
+
+    await semViolacoesGraves(page, "login estilo B");
   });
 
   test("duas falhas 400 e um 429 com o tempo, e nunca a password no endereço", async ({ page }) => {

@@ -6,6 +6,7 @@ import { Campo } from "../../components/ui/Campo";
 import { entrar, quemSouEu } from "../../lib/api/auth";
 import { ErroDaApi } from "../../lib/api/cliente";
 import { tempoComposto } from "../../lib/formato/tempo-em-falta";
+import { CLASSES_DA_FAIXA_DO_ENTRAR, CLASSES_DA_FOLHA_DO_ENTRAR } from "../AberturaDaGestao";
 import { destinoDepoisDeEntrar } from "./destino-depois-de-entrar";
 import { navegar } from "./navegacao";
 import { armarPrazo } from "./prazo";
@@ -283,65 +284,82 @@ export function Entrar(): ReactElement {
   const avisoDaSessao = mensagem?.tipo === "sessao";
 
   return (
-    <main className="mx-auto flex max-w-folha flex-col gap-4 px-4 pt-12">
-      <p className="text-corpo text-texto-suave">{TEXTOS.nomeDoBar}</p>
-      <h1 className="font-titulo text-titulo text-texto">{TEXTOS.titulo}</h1>
-
-      {avisoDaSessao && caixaDaMensagem}
-
-      <form method="post" noValidate onSubmit={aoSubmeter} className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col gap-4">
-            <Campo
-              ref={campoUtilizador}
-              etiqueta={TEXTOS.etiquetaUtilizador}
-              nome="utilizador"
-              autocompletar="username"
-              autocapitalize="none"
-              autocorrect="off"
-              spellcheck={false}
-              obrigatorio
-              valor={utilizador}
-              erro={erroUtilizador}
-              invalido={mensagem?.tipo === "credenciais"}
-              descritoPor={comMensagem ? ID_DA_MENSAGEM : undefined}
-              aoMudar={(valor) => {
-                setUtilizador(valor);
-                setErroUtilizador(undefined);
-              }}
-            />
-            <Campo
-              ref={campoPassword}
-              etiqueta={TEXTOS.etiquetaPassword}
-              tipo="password"
-              nome="password"
-              autocompletar="current-password"
-              obrigatorio
-              valor={password}
-              erro={erroPassword}
-              invalido={mensagem?.tipo === "credenciais"}
-              descritoPor={comMensagem ? ID_DA_MENSAGEM : undefined}
-              aoMudar={(valor) => {
-                setPassword(valor);
-                setErroPassword(undefined);
-              }}
-            />
-          </div>
-
-          {!avisoDaSessao && caixaDaMensagem}
+    <main className="min-h-dvh">
+      <div className={CLASSES_DA_FAIXA_DO_ENTRAR}>
+        <div className="mx-auto flex max-w-folha flex-col gap-3">
+          <img
+            src="/marca/logo-88.webp"
+            srcSet="/marca/logo-44.webp 1x, /marca/logo-88.webp 2x, /marca/logo-132.webp 3x"
+            alt=""
+            width={44}
+            height={44}
+            decoding="async"
+            className="block shrink-0"
+          />
+          <p className="text-corpo text-texto-suave">{TEXTOS.nomeDoBar}</p>
+          <h1 className="font-titulo text-titulo text-texto">{TEXTOS.titulo}</h1>
         </div>
+      </div>
 
-        <Botao
-          variante="principal"
-          tipo="submit"
-          larguraTotal
-          desativado={aEntrar || bloqueado}
-          aTrabalhar={aEntrar}
-          textoATrabalhar={TEXTOS.aEntrar}
-        >
-          {TEXTOS.entrar}
-        </Botao>
-      </form>
+      <div className={CLASSES_DA_FOLHA_DO_ENTRAR}>
+        <div className="mx-auto flex max-w-folha flex-col gap-4">
+          {avisoDaSessao && caixaDaMensagem}
+
+          <form method="post" noValidate onSubmit={aoSubmeter} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-4">
+                <Campo
+                  ref={campoUtilizador}
+                  etiqueta={TEXTOS.etiquetaUtilizador}
+                  nome="utilizador"
+                  autocompletar="username"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  spellcheck={false}
+                  obrigatorio
+                  valor={utilizador}
+                  erro={erroUtilizador}
+                  invalido={mensagem?.tipo === "credenciais"}
+                  descritoPor={comMensagem ? ID_DA_MENSAGEM : undefined}
+                  aoMudar={(valor) => {
+                    setUtilizador(valor);
+                    setErroUtilizador(undefined);
+                  }}
+                />
+                <Campo
+                  ref={campoPassword}
+                  etiqueta={TEXTOS.etiquetaPassword}
+                  tipo="password"
+                  nome="password"
+                  autocompletar="current-password"
+                  obrigatorio
+                  valor={password}
+                  erro={erroPassword}
+                  invalido={mensagem?.tipo === "credenciais"}
+                  descritoPor={comMensagem ? ID_DA_MENSAGEM : undefined}
+                  aoMudar={(valor) => {
+                    setPassword(valor);
+                    setErroPassword(undefined);
+                  }}
+                />
+              </div>
+
+              {!avisoDaSessao && caixaDaMensagem}
+            </div>
+
+            <Botao
+              variante="dourado"
+              tipo="submit"
+              larguraTotal
+              desativado={aEntrar || bloqueado}
+              aTrabalhar={aEntrar}
+              textoATrabalhar={TEXTOS.aEntrar}
+            >
+              {TEXTOS.entrar}
+            </Botao>
+          </form>
+        </div>
+      </div>
     </main>
   );
 }

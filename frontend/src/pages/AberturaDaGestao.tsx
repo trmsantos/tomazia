@@ -37,6 +37,17 @@ export const CLASSES_DA_BARRA_DA_GESTAO =
 export const CLASSES_DO_CONTEUDO_DA_GESTAO =
   "folga-da-barra-da-gestao mx-auto w-full max-w-coluna px-4 lg:px-8 lg:pb-8";
 
+/**
+ * A faixa e a folha do Entrar (R-03, 3.3), partilhadas com o `Entrar` real
+ * para o esqueleto e o ecrã não saltarem. A folha é `relative`: a faixa é
+ * `relative` com `isolation` e, sem isso, a folha que sobe com `-mt-6` ficava
+ * por baixo dela.
+ */
+export const CLASSES_DA_FAIXA_DO_ENTRAR =
+  "superficie-destaque cartao-destaque relative overflow-hidden px-4 pb-12 pt-12";
+export const CLASSES_DA_FOLHA_DO_ENTRAR =
+  "superficie-creme relative -mt-6 rounded-t-grande px-4 pb-8 pt-6";
+
 const DESTINOS_NA_ABERTURA = [0, 1, 2, 3, 4] as const;
 
 /**
@@ -53,13 +64,15 @@ export function AAbrirAGestao({ comBarra }: { comBarra: boolean }): ReactElement
   if (!comBarra) {
     return (
       <RegiaoEmCarga como="main" ocupada className="min-h-dvh">
-        <div className="superficie-destaque cartao-destaque relative overflow-hidden px-4 pb-12 pt-12">
+        <div className={CLASSES_DA_FAIXA_DO_ENTRAR}>
           <div className="mx-auto flex max-w-folha flex-col gap-3">
+            {/* O espaço do logótipo (44 px), sem esqueleto: o logótipo real chega a seguir e não salta. */}
+            <div aria-hidden="true" className="min-h-toque" />
             <Esqueleto largura="1/3" altura="corpo" />
             <Esqueleto largura="1/2" altura="titulo" />
           </div>
         </div>
-        <div className="superficie-creme relative -mt-6 rounded-t-grande px-4 pb-8 pt-6">
+        <div className={CLASSES_DA_FOLHA_DO_ENTRAR}>
           <div className="mx-auto flex max-w-folha flex-col gap-4">
             <Esqueleto largura="full" altura="toque" forma="bloco" />
             <Esqueleto largura="full" altura="toque" forma="bloco" />

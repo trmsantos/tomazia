@@ -184,6 +184,41 @@ describe("o que se vê ao chegar", () => {
   });
 });
 
+/**
+ * R-03, 3.3 (estilo B): a faixa de destaque com o título e o formulário numa
+ * folha creme que sobe por cima dela. O "Entrar" é o único dourado do ecrã.
+ */
+describe("o estilo B do Entrar (R-03, 3.3)", () => {
+  it("o título e o nome do bar estão numa faixa superficie-destaque, relative", () => {
+    render(<Entrar />);
+    const faixa = screen.getByRole("heading", { level: 1 }).closest(".superficie-destaque");
+    expect(faixa).not.toBeNull();
+    expect(faixa).toHaveClass("relative", "overflow-hidden", "cartao-destaque");
+    expect(faixa).toContainElement(screen.getByText(T.nomeDoBar));
+  });
+
+  it("o formulário está numa folha creme relative (sem ela, a faixa tapava os cantos)", () => {
+    render(<Entrar />);
+    const folha = formulario().closest(".superficie-creme");
+    expect(folha).not.toBeNull();
+    expect(folha).toHaveClass("relative", "-mt-6", "rounded-t-grande");
+    expect(folha?.closest(".superficie-destaque")).toBeNull();
+  });
+
+  it("o «Entrar» é o único dourado e declara-o", () => {
+    render(<Entrar />);
+    expect(botao()).toHaveAttribute("data-variante", "dourado");
+    expect(document.querySelectorAll('[data-variante="dourado"]')).toHaveLength(1);
+  });
+
+  it("o aviso da sessão fica na folha creme, antes do formulário", () => {
+    abrirEm("/gestao/entrar", { voltar: "/gestao/ementa", sessaoTerminou: true });
+    render(<Entrar />);
+    const caixa = mensagem();
+    expect(caixa?.closest(".superficie-creme")).not.toBeNull();
+  });
+});
+
 describe("já com sessão, ou sem ela", () => {
   it("o formulário aparece de imediato e quemSouEu corre uma vez, em segundo plano", () => {
     quemSouEuFalso.mockReturnValue(new Promise(() => undefined));
