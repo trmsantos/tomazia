@@ -435,8 +435,15 @@ def test_html_200_e_depois_json_certo_termina_com_sucesso() -> None:
 
 @pytest.mark.parametrize(
     "corpo",
-    [b"{nao e json", b"", b"[1, 2]"],
-    ids=["json_invalido", "corpo_vazio", "json_que_nao_e_objeto"],
+    [b"{nao e json", b"", b"\n", b"   ", b" \n\t \n", b"[1, 2]"],
+    ids=[
+        "json_invalido",
+        "corpo_vazio",
+        "so_newline",
+        "so_espacos",
+        "so_espaco_em_branco",
+        "json_que_nao_e_objeto",
+    ],
 )
 def test_2xx_sem_json_valido_e_ainda_nao_e_esgota_o_prazo(corpo: bytes) -> None:
     passos: list[_Passo | _PassoReset] = [
@@ -500,7 +507,7 @@ def test_jq_que_nao_corre_e_falha_imediata(tmp_path: Path, estado_jq: int) -> No
     assert resultado.returncode != 0
     assert duracao < 10.0
     assert len(pedidos) == 1
-    assert f"o jq saiu {estado_jq}" in resultado.stderr
+    assert f"saiu {estado_jq}" in resultado.stderr
 
 
 @pytest.mark.parametrize(
@@ -728,3 +735,13 @@ def test_script_existe() -> None:
     assert CAMINHO_SCRIPT.is_file(), (
         f"{CAMINHO_SCRIPT} ainda não existe (é o infra que o escreve, na F1-04)."
     )
+
+
+def test_content_type_enorme_nao_mata_o_script_com_sigpipe() -> None:
+    passos: list[_Passo | _PassoReset] = [
+        _Passo(status=200, content_type="text/html; x=" + "a" * 5000, corpo=b"<p>x</p>")
+    ]
+    with _servidor(passos) as (base_url, _pedidos):
+        resultado = _correr(base_url, SHA_ESPERADO, 2, 0.3, _agora_iso())
+    assert resultado.returncode == 1, resultado.stderr
+    assert "esgotou o tempo" in resultado.stderr

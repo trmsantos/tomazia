@@ -174,7 +174,10 @@ diagnostico_corpo() {
   excerto="${excerto//"${url_base}"/<base>}"
   excerto="${excerto//"${anfitriao}"/<anfitriao>}"
   local tipo
-  tipo=$(printf '%s' "${2:-}" | head -c 100 | LC_ALL=C tr -c '[:print:]' ' ')
+  # Corta ANTES do `tr`: um `head` a meio de um pipe com `pipefail`
+  # morria com SIGPIPE (141) num Content-Type muito longo.
+  local bruto="${2:-}"
+  tipo=$(printf '%s' "${bruto:0:100}" | LC_ALL=C tr -c '[:print:]' ' ')
   [ -n "$tipo" ] || tipo="-"
   local saida="Content-Type ${tipo:0:100}"
   if [ -n "$titulo" ]; then
@@ -244,8 +247,19 @@ while true; do
         # seguidas colapsavam num só campo e desalinhavam tudo. `\u001f`
         # não é espaço em branco: cada separador conta, mesmo entre dois
         # campos vazios.
-        if [ ! -s "$corpo_tmp" ]; then
+        # Corpo vazio, ou só com espaço em branco (espaços, `\n`), também é
+        # "não é JSON": o jq sairia 0 sem output. Regra 10: o `grep` sai 0
+        # (há conteúdo), 1 (não há) ou 2+ (não consegui ler); este último
+        # nunca se confunde com o 1.
+        set +e
+        grep -q '[^[:space:]]' "$corpo_tmp"
+        estado_grep=$?
+        set -e
+        if [ "$estado_grep" -eq 1 ]; then
           estado_jq=5
+          linha=""
+        elif [ "$estado_grep" -ne 0 ]; then
+          estado_jq=$((100 + estado_grep))
           linha=""
         else
           set +e
@@ -262,7 +276,7 @@ while true; do
           ultima_observacao="HTTP ${codigo_http} sem JSON válido: $(diagnostico_corpo "$corpo_tmp" "$tipo_conteudo")"
         elif [ "$estado_jq" -ne 0 ]; then
           classificacao="falha"
-          ultima_observacao="não foi possível validar o corpo: o jq saiu ${estado_jq}, que não é um veredito sobre o JSON"
+          ultima_observacao="não foi possível validar o corpo: a validação do corpo saiu ${estado_jq} (jq ou grep), que não é um veredito sobre o JSON"
         else
           IFS=$'\x1f' read -r estado_campo versao_campo arrancado_campo <<<"$linha"
 

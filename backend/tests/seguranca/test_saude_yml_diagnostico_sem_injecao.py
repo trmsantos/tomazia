@@ -155,3 +155,11 @@ def test_esperar_versao_diagnostico_sem_base_anfitriao_nem_comandos() -> None:
         assert not linha.startswith("::"), linha
         assert len(linha) <= 600, "o excerto tem de ser curto"
     assert "corpo> " in saida
+
+
+def test_esperar_versao_troca_acontece_antes_do_corte_aos_200_bytes() -> None:
+    """O anfitrião a cavalo no byte 200 não pode ficar meio escrito no log."""
+    saida = _correr_esperar_versao_com_corpo(b"x" * 195 + b"@HOST@ fim")
+
+    assert "127.0.0" not in saida
+    assert "x" * 100 in saida, "o excerto tinha de lá estar, só sem o anfitrião"
