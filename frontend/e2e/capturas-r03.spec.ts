@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { TEXTOS as TD } from "../src/pages/gestao/definicoes/textos";
 import { TEXTOS as TE } from "../src/pages/gestao/eventos/textos";
+import { TEXTOS as TF } from "../src/pages/gestao/galeria/textos";
 import { TEXTOS_DA_EMENTA_GESTAO as TM } from "../src/testes/gestao";
 import { guardar } from "./apoio/capturas";
 import { ECRAS, FOLHAS, ecraChamado, esperarAnimacoes } from "./apoio/gestao-ecras";
@@ -35,6 +36,30 @@ async function folha(page: Page, nome: string): Promise<void> {
 
 const tirar = (page: Page, nome: string) =>
   guardar(`R-03-${nome}`, (c) => page.screenshot({ path: c }));
+
+/**
+ * R-03, vaga final (C2): a fila deixa os botões inertes uns 700 ms depois de
+ * chegar (`aria-disabled`, com o esbatido do desativado), para um toque que já
+ * vinha a caminho não aprovar a foto errada. Captura-se depois disso, com o
+ * "Aprovar" como o dono o vê quando pode tocar.
+ */
+async function filaPronta(page: Page): Promise<void> {
+  await expect(page.getByRole("button", { name: TF.aprovar })).not.toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await esperarAnimacoes(page);
+}
+
+/**
+ * R-03, vaga final (C3): sem foco na captura. O anel do último campo
+ * preenchido saía na imagem e não é o estado de quem só olha para a Folha.
+ */
+async function semFoco(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+}
 
 test.describe("390 × 844", () => {
   test("a abrir (esqueleto da moldura)", async ({ page }) => {
@@ -74,6 +99,7 @@ test.describe("390 × 844", () => {
 
   test("Galeria e a Folha de rejeitar", async ({ page }) => {
     await ecra(page, "Galeria com fila");
+    await filaPronta(page);
     await tirar(page, "390-galeria");
     await folha(page, "rejeitar foto");
     await tirar(page, "390-folha-rejeitar");
@@ -93,7 +119,15 @@ test.describe("390 × 844", () => {
     await page.getByLabel(TE.etiquetaData, { exact: true }).fill("2026-11-27");
     await page.getByLabel(TE.etiquetaHora, { exact: true }).fill("00:30");
     await esperarAnimacoes(page);
+    await semFoco(page);
     await tirar(page, "390-folha-evento");
+
+    // C3: o fim da Folha, com o "Publicar" (o principal) à vista.
+    const publicar = page.getByRole("dialog").getByRole("button", { name: TE.publicar });
+    await publicar.scrollIntoViewIfNeeded();
+    await expect(publicar).toBeInViewport({ ratio: 1 });
+    await semFoco(page);
+    await tirar(page, "390-folha-evento-fim");
   });
 
   test("Mais, Definições e Clientes", async ({ page }) => {
@@ -119,6 +153,7 @@ test.describe("1024 × 768", () => {
     test(nome, async ({ page }) => {
       expect(ECRAS.some((e) => e.nome === ecraDoCatalogo)).toBe(true);
       await ecra(page, ecraDoCatalogo);
+      if (nome === "galeria") await filaPronta(page);
       await tirar(page, `1024-${nome}`);
     });
   }
