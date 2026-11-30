@@ -130,8 +130,17 @@ const TEMPO_DO_BUILD = 240_000;
  * conta deste ficheiro no fim do R-02: cerca de **86 500 bytes** (86,50 kB),
  * 1 500 de folga. O critério Q-02 a sério continua a ser os 100 kB do
  * `size-limit`.
+ *
+ * **89 000 bytes (P-01, ADR 0025).** A página inicial e a da ementa passam a
+ * ser duas páginas: entram `lib/rota.ts` (a rota, o `navegar` e o estado do
+ * histórico), as duas páginas, o «Ver a ementa» e o «Voltar». Medido com a
+ * mesma conta deste ficheiro: cerca de 86 500 bytes no fim do R-02, **88 080
+ * bytes** no fim da P-01 (mais 1 580), o que ultrapassa o tecto de 88 000.
+ * Decisão do Tomás de 2026-11-30: o tecto sobe quando um PR o ultrapassa. 89 000
+ * deixa cerca de 920 bytes de folga; o critério Q-02 a sério continua a ser os
+ * 100 kB do `size-limit` (87,89 kB).
  */
-const TECTO_DO_PACOTE_PUBLICO = 88_000;
+const TECTO_DO_PACOTE_PUBLICO = 89_000;
 
 /**
  * Uma frase que só existe no ecrã da ementa.
