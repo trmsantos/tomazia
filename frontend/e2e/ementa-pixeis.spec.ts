@@ -396,9 +396,10 @@ test.describe("4.1: um «×» na barra, e não dois", () => {
    * que é a do campo). Uma asserção sobre esse valor passava sempre, com e
    * sem a regra.
    *
-   * O que se conta é **branco puro**: o nativo pinta a branco e todos os
-   * controlos desta barra são creme. Com a regra, zero píxeis com os três
-   * canais acima de 245 dentro do campo; sem ela, medidos 474.
+   * O que se conta são os píxeis da zona do botão de limpar que se afastam
+   * do fundo do campo (lido do `background-color` computado), no esquema de
+   * produção, o claro (R-03, D2): o nativo sai escuro sobre o creme e já não
+   * é branco. Com a regra, zero; sem ela, medidos 675.
    *
    * E o controlo positivo é a metade que faz isto valer alguma coisa: no
    * fim, a regra é desfeita por cima e o mesmo varrimento tem de **passar a
@@ -417,71 +418,117 @@ test.describe("4.1: um «×» na barra, e não dois", () => {
       "o nosso «×» é um só, e é ele que fica: `×` é o glifo de fechar deste projeto",
     ).toHaveCount(1);
 
-    const comARegra = await contarBrancos(page, await campo.screenshot());
+    const fundo = await campo.evaluate((no) => getComputedStyle(no).backgroundColor);
+    const comARegra = await contarDesvios(page, await campo.screenshot(), fundo);
 
     expect(
       comARegra.total,
       "guarda: a captura do campo veio vazia — não varri píxel nenhum",
     ).toBeGreaterThan(10_000);
     expect(
-      comARegra.brancos,
+      comARegra.desvios,
       "com texto escrito, a barra mostrava dois «×» a 52 px um do outro a fazer " +
-        "coisas diferentes: o de dentro limpa e fica, o de fora limpa e fecha. O " +
-        "nativo pinta a branco puro, mais forte do que todos os nossos controlos " +
-        "em creme (4.1).",
+        "coisas diferentes: o de dentro limpa e fica, o de fora limpa e fecha. Na zona " +
+        "do botão de limpar não pode haver um único píxel que se afaste do fundo do " +
+        "campo (4.1).",
     ).toBe(0);
 
-    // Controlo positivo: desfazer a regra e ver se o varrimento o apanha.
-    // R-03, D2: o `:root` passou a `color-scheme: light`, e com ele o «×» nativo desenha-se
-    // escuro e já não é branco. O varrimento procura branco, por isso o controlo repõe o
-    // esquema `dark` no campo: é o que dá ao nativo a cor que o varrimento sabe ver (as
-    // 474 de antes). A prova de cima não muda: com a regra, zero brancos.
+    // Controlo positivo: desfazer só a regra, no esquema de produção (claro), e ver se o
+    // varrimento o apanha. R-03, D2: com `color-scheme: light` o «×» nativo sai escuro sobre
+    // o creme e já não é branco, por isso mede-se o afastamento ao fundo e não o branco.
     await page.addStyleTag({
       content:
-        'input[type="search"] { color-scheme: dark; } ' +
         'input[type="search"]::-webkit-search-cancel-button { appearance: auto; display: inline-block; }',
     });
-    const semARegra = await contarBrancos(page, await campo.screenshot());
+    const semARegra = await contarDesvios(page, await campo.screenshot(), fundo);
 
     expect(
-      semARegra.brancos,
+      semARegra.desvios,
       "não vi o «×» nativo nem depois de o voltar a ligar. Isto é uma falha de " +
         "medição — o varrimento não sabe ver o que devia ver —, e não a prova de " +
         "que ele não lá está.",
-    ).toBeGreaterThan(50);
+    ).toBeGreaterThan(LIMIAR_DO_CONTROLO);
   });
 });
 
-/** Quantos píxeis de uma captura são branco puro, e quantos foram vistos. */
-async function contarBrancos(
+/**
+ * A zona do botão de limpar, em píxeis da captura (a 3x): as colunas de `w - 90` a `w - 24` e as
+ * linhas de 24 a `h - 24`. A margem de 24 deixa de fora a borda e os cantos arredondados do
+ * campo, que também se afastam do fundo e não são o botão.
+ */
+const ZONA_DO_BOTAO = 90;
+const MARGEM = 24;
+/** Afastamento mínimo ao fundo (soma dos três canais) para um píxel contar como «desvio». */
+const AFASTAMENTO_MINIMO = 120;
+/**
+ * Medido: sem a regra, 675 píxeis na zona (a 3x, esquema claro); com a regra, 0. O limiar de 50
+ * fica a mais de 13 vezes abaixo do que o nativo desenha e sem folga para ruído (a medida
+ * limpa é 0).
+ */
+const LIMIAR_DO_CONTROLO = 50;
+
+/** Quantos píxeis da zona do botão se afastam do fundo do campo, e quantos foram vistos. */
+async function contarDesvios(
   pagina: import("@playwright/test").Page,
   imagem: Buffer,
-): Promise<{ total: number; brancos: number }> {
-  return pagina.evaluate(async (base64: string) => {
-    const binario = atob(base64);
-    const bytes = new Uint8Array(binario.length);
-    for (let posicao = 0; posicao < binario.length; posicao += 1) {
-      bytes[posicao] = binario.charCodeAt(posicao);
-    }
-    const mapa = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
-    const tela = document.createElement("canvas");
-    tela.width = mapa.width;
-    tela.height = mapa.height;
-    const pincel = tela.getContext("2d");
-    if (pincel === null) return { total: 0, brancos: 0 };
-    pincel.drawImage(mapa, 0, 0);
-    const dados = pincel.getImageData(0, 0, tela.width, tela.height).data;
-
-    let brancos = 0;
-    for (let posicao = 0; posicao < dados.length; posicao += 4) {
-      if (
-        (dados[posicao] ?? 0) >= 245 &&
-        (dados[posicao + 1] ?? 0) >= 245 &&
-        (dados[posicao + 2] ?? 0) >= 245
-      ) {
-        brancos += 1;
+  fundo: string,
+): Promise<{ total: number; desvios: number }> {
+  return pagina.evaluate(
+    async ({
+      base64,
+      corDeFundo,
+      zona,
+      minimo,
+      margem,
+    }: {
+      base64: string;
+      corDeFundo: string;
+      zona: number;
+      minimo: number;
+      margem: number;
+    }) => {
+      const binario = atob(base64);
+      const bytes = new Uint8Array(binario.length);
+      for (let posicao = 0; posicao < binario.length; posicao += 1) {
+        bytes[posicao] = binario.charCodeAt(posicao);
       }
-    }
-    return { total: dados.length / 4, brancos };
-  }, imagem.toString("base64"));
+      const mapa = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const tela = document.createElement("canvas");
+      tela.width = mapa.width;
+      tela.height = mapa.height;
+      const pincel = tela.getContext("2d");
+      if (pincel === null) return { total: 0, desvios: 0 };
+      // A cor de fundo, lida do `background-color` computado, passa pelo mesmo canvas.
+      pincel.fillStyle = corDeFundo;
+      pincel.fillRect(0, 0, 1, 1);
+      const referencia = pincel.getImageData(0, 0, 1, 1).data;
+      pincel.clearRect(0, 0, 1, 1);
+      pincel.drawImage(mapa, 0, 0);
+      const dados = pincel.getImageData(0, 0, tela.width, tela.height).data;
+
+      let desvios = 0;
+      for (let linha = margem; linha < tela.height - margem; linha += 1) {
+        for (
+          let coluna = Math.max(0, tela.width - zona);
+          coluna < tela.width - margem;
+          coluna += 1
+        ) {
+          const posicao = (linha * tela.width + coluna) * 4;
+          const afastamento =
+            Math.abs((dados[posicao] ?? 0) - (referencia[0] ?? 0)) +
+            Math.abs((dados[posicao + 1] ?? 0) - (referencia[1] ?? 0)) +
+            Math.abs((dados[posicao + 2] ?? 0) - (referencia[2] ?? 0));
+          if (afastamento >= minimo) desvios += 1;
+        }
+      }
+      return { total: dados.length / 4, desvios };
+    },
+    {
+      base64: imagem.toString("base64"),
+      corDeFundo: fundo,
+      zona: ZONA_DO_BOTAO,
+      minimo: AFASTAMENTO_MINIMO,
+      margem: MARGEM,
+    },
+  );
 }
