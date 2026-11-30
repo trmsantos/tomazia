@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { TEXTOS as TF } from "../src/pages/gestao/galeria/textos";
+import { type Rgba, contrasteDoAnel, fundoAtrasDoAnel } from "./apoio/contraste-do-anel";
 import { ECRAS, FOLHAS, MEDIDAS, ecraChamado, esperarAnimacoes } from "./apoio/gestao-ecras";
 import { SELETOR_INTERATIVO } from "./apoio/pagina";
 
@@ -51,6 +52,24 @@ type Paragem = {
   erro: string | null;
 };
 
+/** O que o browser lê: as cores em bruto. A conta faz-se fora (`apoio/contraste-do-anel.ts`). */
+type Lido = Omit<Paragem, "contraste"> & {
+  opaco: Rgba | null;
+  /** As camadas translúcidas entre o controlo e o fundo, do mais longe ao mais perto. */
+  camadas: Rgba[];
+  anel: Rgba | null;
+  opacidade: number;
+};
+
+function paragemDe(lido: Lido): Paragem {
+  const { opaco, camadas, anel, opacidade, ...resto } = lido;
+  const contraste =
+    opaco === null || anel === null
+      ? null
+      : contrasteDoAnel(anel, opacidade, fundoAtrasDoAnel([opaco[0], opaco[1], opaco[2]], camadas));
+  return { ...resto, contraste };
+}
+
 /**
  * Mede o controlo focado, dentro do browser.
  *
@@ -63,7 +82,7 @@ type Paragem = {
  * **Os fundos transparentes e translúcidos não param a subida**, mas também não se
  * deitam fora: um `rgba(…, 0)` não pinta nada e salta-se; um translúcido
  * (0 < alfa < 1) é guardado e, chegado ao opaco, é composto por cima dele, do mais
- * fundo para o mais perto — é essa a cor que o anel tem por trás. Sem fundo opaco
+ * longe para o mais perto do controlo (a ordem em que o browser pinta) — é essa a cor que o anel tem por trás. Sem fundo opaco
  * até ao `<html>`, o resultado é `null` e o teste falha: "não encontrei fundo" não
  * pode virar branco por omissão.
  *
@@ -75,7 +94,7 @@ type Paragem = {
  * `getComputedStyle` devolva (`rgb()`, `color(srgb …)`, `oklab()`) para sRGB de
  * 8 bits. Uma cor que o canvas recusa lança: "não consegui ler" ≠ "preto".
  */
-function medirParagem(): Paragem | null {
+function medirParagem(): Lido | null {
   const elemento = document.activeElement;
   if (elemento === null || elemento === document.body) return null;
 
@@ -99,28 +118,6 @@ function medirParagem(): Paragem | null {
     const d = contexto.getImageData(0, 0, 1, 1).data;
     return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0, (d[3] ?? 0) / 255];
   };
-  const alfa = (cor: string): number => {
-    const numeros = cor.match(/[\d.]+/g);
-    if (numeros === null || numeros.length < 3) return 0;
-    if (cor.includes("/")) return Number(numeros[numeros.length - 1]);
-    return numeros.length < 4 ? 1 : Number(numeros[3]);
-  };
-  const compor = (
-    cima: [number, number, number],
-    a: number,
-    baixo: [number, number, number],
-  ): [number, number, number] => [
-    cima[0] * a + baixo[0] * (1 - a),
-    cima[1] * a + baixo[1] * (1 - a),
-    cima[2] * a + baixo[2] * (1 - a),
-  ];
-  const luminancia = ([r, g, b]: [number, number, number]): number => {
-    const canal = (c: number): number => {
-      const s = c / 255;
-      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-    };
-    return 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b);
-  };
 
   const estilo = getComputedStyle(elemento);
   const espessura = Number.parseFloat(estilo.outlineWidth);
@@ -129,41 +126,32 @@ function medirParagem(): Paragem | null {
 
   let opacidade = Number.parseFloat(estilo.opacity);
   if (!Number.isFinite(opacidade)) opacidade = 1;
-  const translucidos: string[] = [];
+  // Pela ordem em que se encontram ao subir: do mais perto para o mais longe.
+  const camadasAoSubir: Array<[number, number, number, number]> = [];
   let fundo: string | null = null;
-  let subida: Element | null = anelPorDentro ? elemento : elemento.parentElement;
-  while (subida !== null) {
-    const seu = getComputedStyle(subida);
-    const a = alfa(seu.backgroundColor);
-    if (a === 1) {
-      fundo = seu.backgroundColor;
-      break;
-    }
-    if (a > 0) translucidos.unshift(seu.backgroundColor);
-    if (subida !== elemento) {
-      const o = Number.parseFloat(seu.opacity);
-      if (Number.isFinite(o)) opacidade *= o;
-    }
-    subida = subida.parentElement;
-  }
-
-  let contraste: number | null = null;
+  let opaco: [number, number, number, number] | null = null;
+  let anel: [number, number, number, number] | null = null;
   let erro: string | null = null;
   try {
-    if (fundo !== null) {
-      const [fr, fg, fb] = rgba(fundo);
-      let atras: [number, number, number] = [fr, fg, fb];
-      // Do mais fundo (o mais perto do opaco) para o mais perto do controlo.
-      for (const camada of translucidos.reverse()) {
-        const [r, g, b, a] = rgba(camada);
-        atras = compor([r, g, b], a, atras);
+    let subida: Element | null = anelPorDentro ? elemento : elemento.parentElement;
+    while (subida !== null) {
+      const seu = getComputedStyle(subida);
+      // O alfa vem do canvas, como as cores: uma cor que não se consegue ler lança
+      // (regra 10), em vez de passar por transparente e ser saltada em silêncio.
+      const cor = rgba(seu.backgroundColor);
+      if (cor[3] === 1) {
+        fundo = seu.backgroundColor;
+        opaco = cor;
+        break;
       }
-      const [ar, ag, ab, aa] = rgba(estilo.outlineColor);
-      const anel = compor([ar, ag, ab], aa * opacidade, atras);
-      const l1 = luminancia(anel);
-      const l2 = luminancia(atras);
-      contraste = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+      if (cor[3] > 0) camadasAoSubir.push(cor);
+      if (subida !== elemento) {
+        const o = Number.parseFloat(seu.opacity);
+        if (Number.isFinite(o)) opacidade *= o;
+      }
+      subida = subida.parentElement;
     }
+    anel = rgba(estilo.outlineColor);
   } catch (e) {
     erro = e instanceof Error ? e.message : String(e);
   }
@@ -216,7 +204,12 @@ function medirParagem(): Paragem | null {
     espessura,
     corDoAnel: estilo.outlineColor,
     fundo,
-    contraste,
+    opaco,
+    // O browser pinta do antepassado mais alto para o mais perto: a composição
+    // recebe-as do mais longe para o mais perto (`fundoAtrasDoAnel`).
+    camadas: [...camadasAoSubir].reverse(),
+    anel,
+    opacidade,
     erro,
   };
 }
@@ -280,7 +273,8 @@ async function percorrer(page: Page): Promise<Varrimento> {
   let completo = false;
   for (let passo = 0; passo < limite; passo += 1) {
     await page.keyboard.press("Tab");
-    const atual = await page.evaluate(medirParagem);
+    const lido = await page.evaluate(medirParagem);
+    const atual = lido === null ? null : paragemDe(lido);
     if (atual === null) {
       completo = true;
       break;
@@ -363,6 +357,82 @@ async function semViolacoesGraves(page: Page, onde: string): Promise<void> {
     "o axe achou violações sérias ou críticas (Q-03)",
   ).toEqual([]);
 }
+
+/**
+ * A conta do fundo atrás do anel, provada à mão (ronda de correção 1 da Tarefa 9:
+ * as camadas translúcidas eram compostas pela ordem inversa e nenhum teste o via).
+ *
+ * Duas camadas sobre um cinzento opaco `rgb(100, 100, 100)`: por cima dele um
+ * branco a 50 % e, mais perto do controlo, um preto a 50 %. À mão:
+ * - branco a 50 % sobre 100 → 100 + (255 − 100) × 0,5 = 177,5;
+ * - preto a 50 % sobre 177,5 → 177,5 × 0,5 = 88,75.
+ * Pela ordem errada (o preto primeiro) dava 50 e depois 152,5: os dois resultados
+ * ficam longe um do outro, por isso o teste distingue as duas ordens.
+ */
+test.describe("a composição das camadas atrás do anel", () => {
+  const CINZENTO = [100, 100, 100] as const;
+  const BRANCO_A_MEIO: Rgba = [255, 255, 255, 0.5];
+  const PRETO_A_MEIO: Rgba = [0, 0, 0, 0.5];
+
+  test("à mão: branco a 50 % e depois preto a 50 % sobre o cinzento dão 88,75", () => {
+    const certo = fundoAtrasDoAnel(CINZENTO, [BRANCO_A_MEIO, PRETO_A_MEIO]);
+    for (const canal of certo) expect(canal).toBeCloseTo(88.75, 6);
+    const invertido = fundoAtrasDoAnel(CINZENTO, [PRETO_A_MEIO, BRANCO_A_MEIO]);
+    for (const canal of invertido) expect(canal).toBeCloseTo(152.5, 6);
+  });
+
+  test("no browser: a medição lê as duas camadas pela ordem certa e dá o fundo da conta à mão", async ({
+    page,
+  }) => {
+    await page.goto("/gestao/entrar");
+    await page.evaluate(() => {
+      const camada = (fundo: string): HTMLDivElement => {
+        const div = document.createElement("div");
+        div.style.background = fundo;
+        div.style.padding = "8px";
+        return div;
+      };
+      const opaco = camada("rgb(100, 100, 100)");
+      const longe = camada("rgba(255, 255, 255, 0.5)");
+      const perto = camada("rgba(0, 0, 0, 0.5)");
+      const botao = document.createElement("button");
+      botao.id = "prova-das-camadas";
+      botao.textContent = "prova";
+      // Sem `opacity` nem fundo próprio: só as camadas contam.
+      botao.style.outline = "2px solid rgb(0, 0, 0)";
+      botao.style.outlineOffset = "2px";
+      perto.append(botao);
+      longe.append(perto);
+      opaco.append(longe);
+      document.body.prepend(opaco);
+      botao.focus();
+    });
+    const lido = await page.evaluate(medirParagem);
+    expect(lido, "guarda: havia um controlo focado").not.toBeNull();
+    expect(lido?.erro ?? null).toBeNull();
+    expect(lido?.nome).toBe("prova");
+    // O canvas guarda o alfa em 8 bits: 0,5 lê-se 128/255.
+    const meio = 128 / 255;
+    expect(lido?.camadas).toEqual([
+      [255, 255, 255, meio],
+      [0, 0, 0, meio],
+    ]);
+    expect(lido?.opaco).toEqual([100, 100, 100, 1]);
+
+    const opaco = lido?.opaco ?? [0, 0, 0, 0];
+    const atras = fundoAtrasDoAnel([opaco[0], opaco[1], opaco[2]], lido?.camadas ?? []);
+    // À mão, com o alfa de 8 bits: 100 + 155 × m, depois × (1 − m).
+    const esperado = (100 + 155 * meio) * (1 - meio);
+    for (const canal of atras) expect(canal).toBeCloseTo(esperado, 6);
+    expect(esperado).toBeCloseTo(88.75, 0);
+
+    const paragem = paragemDe(lido as Lido);
+    expect(paragem.contraste).toBeCloseTo(
+      contrasteDoAnel([0, 0, 0, 1], 1, [esperado, esperado, esperado]),
+      6,
+    );
+  });
+});
 
 for (const { largura, altura, toque } of MEDIDAS) {
   test.describe(`alvos, foco e axe (R-03.md 9.6 e 9.7), a ${String(largura)} × ${String(altura)}`, () => {

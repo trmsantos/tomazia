@@ -34,20 +34,31 @@ import {
  * competem com uma ação) e um que só apareça a meio de uma animação.
  */
 
-/** O fundo computado do controlo é o dourado-latão computado no mesmo âmbito. */
+/**
+ * O fundo computado do controlo, o dourado-latão computado junto dele e o mesmo
+ * token lido no `:root`. O do `:root` é lido também **sem** o token, para o guarda
+ * saber que a leitura não caiu na cor herdada (um token vazio ou inválido é
+ * ignorado pelo `style.color` e a prova ficava com a cor do pai, sem erro).
+ */
 async function fundoEDourado(page: Page, dourado: NonNullable<Ecra["dourado"]>) {
   return page
     .getByRole(dourado.papel, { name: dourado.nome, exact: true })
     .first()
     .evaluate((no) => {
-      const prova = document.createElement("span");
-      prova.style.color = "var(--cor-dourado-latao)";
-      no.parentElement?.append(prova);
-      const dourado = getComputedStyle(prova).color;
-      prova.remove();
+      const ler = (onde: Element, cor: string | null): string => {
+        const prova = document.createElement("span");
+        if (cor !== null) prova.style.color = cor;
+        onde.append(prova);
+        const lido = getComputedStyle(prova).color;
+        prova.remove();
+        return lido;
+      };
+      const token = "var(--cor-dourado-latao)";
       return {
         fundo: getComputedStyle(no).backgroundColor,
-        dourado,
+        junto: no.parentElement === null ? "" : ler(no.parentElement, token),
+        naRaiz: ler(document.documentElement, token),
+        semToken: ler(document.documentElement, null),
         variante: no.getAttribute("data-variante"),
       };
     });
@@ -96,13 +107,25 @@ for (const { largura, altura, toque } of MEDIDAS) {
           await expect(page.locator('[data-variante="dourado"]')).toHaveCount(0);
         } else {
           expect(alcancaveis, `[${ecra.nome}] exatamente um dourado`).toHaveLength(1);
+          expect(
+            alcancaveis[0]?.descricao,
+            `[${ecra.nome}] o dourado alcançável é «${ecra.dourado.nome}» e não outro`,
+          ).toContain(`«${ecra.dourado.nome}`);
+          await expect(
+            page.locator('[data-variante="dourado"]'),
+            `[${ecra.nome}] uma só variante dourada no DOM`,
+          ).toHaveCount(1);
+
           const cores = await fundoEDourado(page, ecra.dourado);
-          expect(cores.dourado, "guarda: li o token do dourado").not.toBe("");
+          expect(cores.naRaiz, "guarda: o token do dourado resolve no :root").not.toBe(
+            cores.semToken,
+          );
+          expect(cores.junto, "o dourado junto do controlo é o do :root").toBe(cores.naRaiz);
           expect(cores.variante, `[${ecra.nome}] «${ecra.dourado.nome}» é a variante dourada`).toBe(
             "dourado",
           );
           expect(cores.fundo, `[${ecra.nome}] «${ecra.dourado.nome}» está pintado de dourado`).toBe(
-            cores.dourado,
+            cores.naRaiz,
           );
         }
       });

@@ -185,9 +185,7 @@ test.describe("a moldura, a 390 × 844", () => {
     expect(medida.barra).toBeCloseTo(medida.token, 1);
   });
 
-  test("a barra flutua, o <main> desconta a ocupação e o foco do ativo é dourado (R-03, 3.1)", async ({
-    page,
-  }) => {
+  test("a barra flutua e o <main> desconta a ocupação (R-03, 3.1)", async ({ page }) => {
     await page.goto("/gestao");
     await expect(navegacao(page)).toBeVisible();
 
@@ -227,21 +225,10 @@ test.describe("a moldura, a 390 × 844", () => {
     // A cápsula do ativo distingue-se da barra pelo preenchimento.
     expect(medidas.fundoDoAtivo).not.toBe(medidas.fundoDaBarra);
 
-    // O anel de foco do separador ativo é dourado sobre a barra (contraste 7,73).
-    await page.keyboard.press("Tab"); // o salto
-    await page.keyboard.press("Tab"); // «Início», o ativo
-    await expect(navegacao(page).getByRole("link", { name: "Início" })).toBeFocused();
-    const anel = await navegacao(page)
-      .getByRole("link", { name: "Início" })
-      .evaluate((no) => {
-        const sonda = document.createElement("div");
-        sonda.style.color = "var(--cor-foco)";
-        no.parentElement?.appendChild(sonda);
-        const dourado = getComputedStyle(sonda).color;
-        sonda.remove();
-        return { outline: getComputedStyle(no).outlineColor, dourado };
-      });
-    expect(anel.outline).toBe(anel.dourado);
+    // R-03, Tarefa 9: o anel de foco do separador ativo saiu daqui. Comparava o
+    // `outline-color` com o `--cor-foco` do próprio nó e passava com qualquer cor.
+    // O contraste a sério (≥ 3:1 contra o fundo efetivo, em todas as paragens do
+    // `Tab`, a barra incluída) está em `gestao-alvos-e-foco.spec.ts`.
   });
 
   test("o foco da ligação de salto tem anel visível, da cor do foco do papel (R-03, 3.1, critério 9.6)", async ({
