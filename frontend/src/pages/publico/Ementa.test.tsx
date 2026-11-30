@@ -7,7 +7,7 @@
  * export function Ementa(): ReactElement
  * ```
  *
- * Desenha a `<section id="ementa">` inteira: o `<h2>`, a barra fixa com os
+ * Desenha a `<section id="ementa">` inteira: o `<h1>`, a barra fixa com os
  * chips e a lupa, a linha de contagem e os cartões creme. Vai buscar os
  * dados sozinha a `obterEmenta()` — a ementa aparece sem um toque (secção
  * 1) — com um prazo de 10 s (5.4).
@@ -50,6 +50,7 @@ import {
   contagemDeResultados,
 } from "../../testes/ementa";
 import { instalarDeslocamento, instalarMatchMedia } from "../../testes/jsdom-da-ementa";
+import { irPara } from "../../testes/rota";
 import type { DeslocamentoFalso, MediaFalsa } from "../../testes/jsdom-da-ementa";
 import { Ementa } from "./Ementa";
 
@@ -307,13 +308,13 @@ describe("pronta", () => {
     );
 
     expect(semNome).toHaveLength(0);
-    expect(screen.getByRole("heading", { name: "Cafés", level: 3 })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Cafés", level: 2 })).toBeInTheDocument();
   });
 
   it("o título de cada categoria quebra palavras longas (a 200% de texto não empurra o cartão)", async () => {
     await desenharComEmenta();
 
-    const titulos = screen.getAllByRole("heading", { level: 3 });
+    const titulos = screen.getAllByRole("heading", { level: 2 });
 
     expect(titulos.length).toBeGreaterThan(0);
     for (const titulo of titulos) expect(titulo.className).toMatch(/\bbreak-words\b/);
@@ -354,14 +355,25 @@ describe("pronta", () => {
     ).not.toContain("J&amp;amp;B");
   });
 
-  it("o título da secção é um `h2` e pode receber foco por código", async () => {
+  // P-01 (ADR 0025): a ementa é uma página, o título dela é o `<h1>`.
+  it("o título da página é o `h1`, tem o id certo e pode receber foco por código", async () => {
     await desenharComEmenta();
 
-    const titulo = screen.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 2 });
+    const titulo = screen.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 1 });
+    expect(titulo.id).toBe("titulo-ementa");
     expect(
       titulo.getAttribute("tabindex"),
       "é para aqui que o foco vai depois de uma tentativa bem sucedida (5.3)",
     ).toBe("-1");
+    expect(document.getElementById("ementa")?.getAttribute("aria-labelledby")).toBe(titulo.id);
+  });
+
+  it("as categorias são `h2` e não há nenhum `h3`", async () => {
+    await desenharComEmenta();
+
+    expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole("heading", { level: 3 })).toEqual([]);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 });
 
@@ -715,7 +727,7 @@ describe("tentar outra vez", () => {
     expect(botao).not.toHaveAttribute("aria-busy", "true");
   });
 
-  it("quando a tentativa corre bem, o foco passa para o `h2`", async () => {
+  it("quando a tentativa corre bem, o foco passa para o `h1`", async () => {
     const pedidos = clienteFalso();
     render(<Ementa />);
 
@@ -738,7 +750,7 @@ describe("tentar outra vez", () => {
       expect(
         document.activeElement,
         "a pessoa ouve onde aterrou em vez de ficar no vazio (5.3)",
-      ).toBe(screen.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 2 }));
+      ).toBe(screen.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 1 }));
     });
   });
 });
@@ -802,14 +814,14 @@ describe("as categorias no estilo B", () => {
     }
   });
 
-  it("o `<h3>` é `font-seccao` e o primeiro filho da secção, para a âncora assentar no título", async () => {
+  it("o `<h2>` da categoria é `font-seccao` e o primeiro filho da secção, para a âncora assentar no título", async () => {
     const { container } = await desenharComEmenta();
     const seccoes = [...cartoes(container)];
 
     expect(seccoes.length, "guarda: não há secções de categoria").toBeGreaterThan(0);
     for (const seccao of seccoes) {
       const primeiro = seccao.firstElementChild;
-      expect(primeiro?.tagName, `#${seccao.id}`).toBe("H3");
+      expect(primeiro?.tagName, `#${seccao.id}`).toBe("H2");
       expect(primeiro).toHaveClass("font-seccao", "text-seccao", "text-texto", "break-words");
       expect(primeiro).not.toHaveClass("font-titulo");
       expect(
@@ -1173,5 +1185,65 @@ describe("a pesquisa sem resultados", () => {
     await waitFor(() => {
       expect(cartoes(container)).toHaveLength(CARTOES_ESPERADOS);
     });
+  });
+});
+
+// P-01 (ADR 0025): a ementa passa a ser uma de duas páginas no DOM; escondida,
+// não pode medir nem ouvir o scroll.
+describe("visivel", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("com `visivel={false}` não liga o ouvinte de scroll; por omissão liga", async () => {
+    pedir.mockResolvedValue(EMENTA_DE_TESTE);
+    const ouvir = vi.spyOn(window, "addEventListener");
+    const escondida = render(<Ementa visivel={false} />);
+    await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
+    expect(ouvir.mock.calls.filter(([tipo]) => tipo === "scroll")).toEqual([]);
+    escondida.unmount();
+    ouvir.mockClear();
+
+    render(<Ementa />);
+    await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
+    // Controlo positivo: o mesmo espião vê o `scroll` quando a ementa está visível.
+    expect(ouvir.mock.calls.filter(([tipo]) => tipo === "scroll").length).toBeGreaterThan(0);
+  });
+});
+
+describe("salto ao fragmento quando a ementa chega", () => {
+  const original = Element.prototype.scrollIntoView;
+  let salto: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    salto = vi.fn();
+    Element.prototype.scrollIntoView = salto as unknown as typeof Element.prototype.scrollIntoView;
+  });
+
+  afterEach(() => {
+    Element.prototype.scrollIntoView = original;
+    irPara("/");
+  });
+
+  it("#ementa-cafes: uma vez, `block: start`, na secção das categorias", async () => {
+    irPara("/ementa#ementa-cafes");
+    await desenharComEmenta();
+
+    expect(salto).toHaveBeenCalledTimes(1);
+    expect(salto).toHaveBeenCalledWith({ block: "start" });
+    const alvo = salto.mock.contexts[0] as HTMLElement;
+    expect(alvo.id).toBe("ementa-cafes");
+    expect(alvo.tagName).toBe("SECTION");
+  });
+
+  it.each(["#ementa-nao-existe", "#eventos", ""])("%j: não salta", async (hash) => {
+    irPara("/ementa" + hash);
+    await desenharComEmenta();
+
+    expect(salto).not.toHaveBeenCalled();
+    expect(
+      document.getElementById("ementa-cafes"),
+      "guarda: a ementa chegou e o destino existia",
+    ).not.toBeNull();
   });
 });

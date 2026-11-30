@@ -75,7 +75,8 @@ const SELETOR_DO_CHIP_ATIVO = '[aria-current="true"]';
 const ID_DA_BARRA = "barra-da-ementa";
 
 /** O título da secção, que recebe o foco depois de uma tentativa feliz. */
-const ID_DO_TITULO = "titulo-ementa";
+export const ID_DO_TITULO_DA_EMENTA = "titulo-ementa";
+const ID_DO_TITULO = ID_DO_TITULO_DA_EMENTA;
 
 /** Todo o texto visível desta página (secção 9), num sítio só. */
 const TEXTOS = {
@@ -230,7 +231,7 @@ function IconeDeFechar(): ReactElement {
  * Uma categoria (R-02.md 3.5): o título por cima e um cartão papel por
  * produto. A secção não tem superfície, raio nem borda — saiu o cartão creme.
  *
- * O `<h3>` é o primeiro filho da secção e não tem margem em cima: o
+ * O `<h2>` é o primeiro filho da secção e não tem margem em cima: o
  * scroll-spy mede `section[id^="ementa-"]` e a âncora assenta no topo da
  * secção. Uma margem ou outro elemento antes do título e o salto parava
  * abaixo dele.
@@ -241,9 +242,9 @@ function CartaoDeCategoria({ categoria }: { categoria: CategoriaPublica }): Reac
   return (
     <li>
       <section id={ancora} aria-labelledby={`titulo-${ancora}`}>
-        <h3 id={`titulo-${ancora}`} className="break-words font-seccao text-seccao text-texto">
+        <h2 id={`titulo-${ancora}`} className="break-words font-seccao text-seccao text-texto">
           {categoria.nome}
-        </h3>
+        </h2>
         <ul className="mt-2 flex flex-col gap-2">
           {categoria.produtos.map((produto) => (
             <LinhaDeProduto
@@ -293,7 +294,7 @@ function EsqueletoDeCartao(): ReactElement {
   );
 }
 
-export function Ementa(): ReactElement {
+export function Ementa({ visivel = true }: { visivel?: boolean }): ReactElement {
   const [estado, setEstado] = useState<EstadoDaEmenta>({ estado: "a-carregar" });
   const [tentativa, setTentativa] = useState(0);
   const [aTentar, setATentar] = useState(false);
@@ -394,12 +395,32 @@ export function Ementa(): ReactElement {
     };
   }, [tentativa]);
 
+  /**
+   * P-01 (ADR 0025): `/ementa#ementa-cafes` chega com a ementa ainda por
+   * pedir, por isso o browser não tem para onde saltar. Quando ela chega, uma
+   * vez só, salta-se à categoria; o `scroll-padding-top` do `html` assenta-a
+   * por baixo da barra. Um fragmento desconhecido não faz nada.
+   */
+  const saltou = useRef(false);
+  const estaPronta = estado.estado === "pronta";
+  useEffect(() => {
+    if (!estaPronta || saltou.current) return;
+    saltou.current = true;
+    const hash = window.location.hash;
+    if (!hash.startsWith("#ementa-")) return;
+    const alvo = document.getElementById(hash.slice(1));
+    if (alvo === null || seccaoRef.current?.contains(alvo) !== true) return;
+    alvo.scrollIntoView({ block: "start" });
+  }, [estaPronta]);
+
   const indice = estado.estado === "pronta" ? estado.indice : SEM_CATEGORIAS;
   const visiveis = useMemo(() => filtrarEmenta(indice, termo), [indice, termo]);
 
   const aPesquisar = termo.trim() !== "";
   const semResultados = estado.estado === "pronta" && aPesquisar && visiveis.length === 0;
   const comChips = estado.estado === "pronta" && !pesquisaAberta;
+  /** Escondida (P-01: há duas páginas no DOM), a ementa não mede nem ouve o scroll. */
+  const aOuvir = comChips && visivel;
 
   /**
    * A contagem vê-se quando há texto e há resultados — e só com a pesquisa
@@ -465,7 +486,7 @@ export function Ementa(): ReactElement {
    */
   useEffect(() => {
     const raiz = seccaoRef.current;
-    if (!comChips || raiz === null) return;
+    if (!aOuvir || raiz === null) return;
 
     let quadro = 0;
     let paragem = 0;
@@ -493,7 +514,7 @@ export function Ementa(): ReactElement {
       if (quadro !== 0) window.cancelAnimationFrame(quadro);
       window.clearTimeout(paragem);
     };
-  }, [comChips, manterOChipAtivoAVista]);
+  }, [aOuvir, manterOChipAtivoAVista]);
 
   /**
    * O toque num chip coloca-o em posição **imediatamente**, porque é a
@@ -507,7 +528,7 @@ export function Ementa(): ReactElement {
    */
   useEffect(() => {
     const lista = listaRef.current;
-    if (!comChips || lista === null) return;
+    if (!aOuvir || lista === null) return;
 
     const aoCarregar = (evento: Event): void => {
       const alvo = evento.target;
@@ -535,7 +556,7 @@ export function Ementa(): ReactElement {
       window.removeEventListener("pointercancel", aoLargar);
       aArrastar.current = false;
     };
-  }, [comChips]);
+  }, [aOuvir]);
 
   function abrirPesquisa(): void {
     posicaoGuardada.current = window.scrollY;
@@ -600,14 +621,14 @@ export function Ementa(): ReactElement {
       aria-busy={estado.estado === "a-carregar" || undefined}
       className="pb-8"
     >
-      <h2
+      <h1
         id={ID_DO_TITULO}
         ref={tituloRef}
         tabIndex={-1}
-        className="mx-auto max-w-coluna px-4 pb-3 pt-8 font-titulo text-titulo text-texto"
+        className="mx-auto max-w-coluna px-4 pb-3 pt-2 font-titulo text-titulo text-texto"
       >
         {TEXTOS.titulo}
-      </h2>
+      </h1>
 
       {/*
        * A barra existe a carregar (como esqueleto) e com a ementa pronta. No
