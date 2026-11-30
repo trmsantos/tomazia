@@ -453,6 +453,38 @@ test.describe("Q-03 e Q-04", () => {
     await medirOControlo(voltar(page), "«Voltar»");
   });
 
+  // P-01 (Task 15): o R-03 pôs o `:root` no creme e o `color-scheme` por âmbito.
+  // O «Ver o menu» é dourado no destaque do cartão de cima: o texto contra o
+  // dourado tem de dar 4,5 (1.4.3) e a borda contra o destaque 3 (1.4.11), lidos
+  // do que está pintado depois da junção, não dos tokens.
+  test("«Ver o menu»: o texto e a borda continuam a contrastar no destaque", async ({ page }) => {
+    await abrirAInicial(page);
+    const botao = verAEmenta(page);
+    await expect(botao, "guarda: não encontrei o «Ver o menu»").toHaveCount(1);
+    const cores = await botao.evaluate((el) => {
+      const estilo = getComputedStyle(el);
+      const pintura = window.__pintura;
+      if (pintura === undefined) throw new Error("os ajudantes de pintura não estão instalados");
+      return {
+        variante: el.getAttribute("data-variante"),
+        texto: estilo.color,
+        preenchimento: estilo.backgroundColor,
+        borda: estilo.borderTopColor,
+        espessura: Number.parseFloat(estilo.borderTopWidth),
+        destaque: pintura.medir(el).fundo,
+        dentroDoDestaque: el.closest(".superficie-destaque") !== null,
+      };
+    });
+    expect(cores.variante, "guarda: o «Ver o menu» é a variante dourada").toBe("dourado");
+    expect(cores.dentroDoDestaque, "guarda: o botão está no destaque").toBe(true);
+    expect(cores.destaque, "não consegui ler o fundo do destaque").not.toBeNull();
+    expect(cores.espessura, "o dourado tem borda").toBeGreaterThan(0);
+    const doTexto = contraste(cores.texto, cores.preenchimento);
+    expect(doTexto, `texto × dourado dá ${doTexto.toFixed(2)}`).toBeGreaterThanOrEqual(4.5);
+    const daBorda = contraste(cores.borda, cores.destaque ?? "");
+    expect(daBorda, `borda × destaque dá ${daBorda.toFixed(2)}`).toBeGreaterThanOrEqual(3);
+  });
+
   // P-01 (Task 15, ui-ux sugestão 1, Tomás 2026-11-30): o «Voltar» puxa-se 12 px
   // para a esquerda (`-ml-3`), para o texto ficar mais perto do início do `<h1>`.
   // O risco é o anel de foco (largura + afastamento) sair do ecrã a 360 px.

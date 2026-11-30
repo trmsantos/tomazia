@@ -305,7 +305,7 @@ export function Eventos(): ReactElement | null {
   /*
    * O pedido é desta secção e não do `App.tsx` (8.1): o `/info` subiu porque
    * dois ecrãs precisam do mesmo payload, e o `/eventos` é só daqui, como o
-   * `/ementa` é só da ementa. Parte **ao montar** e não ao chegar perto do
+   * `/menu` é só da ementa. Parte **ao montar** e não ao chegar perto do
    * ecrã — um pedido adiado punha a secção a aparecer por baixo do polegar de
    * quem está a ler a ementa.
    *

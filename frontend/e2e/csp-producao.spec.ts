@@ -152,7 +152,7 @@ test("com a CSP de produção, /menu abre sem violações e o «Ver o menu» tam
   await fingirAGaleria(page, SETE_FOTOS);
   await fingirEmentaFixa(page);
 
-  const resposta = await page.goto(`${BASE}/ementa`);
+  const resposta = await page.goto(`${BASE}/menu`);
   expect(resposta?.status(), "o fallback do SPA tem de servir /menu").toBe(200);
   expect(
     resposta?.headers()["content-security-policy"],

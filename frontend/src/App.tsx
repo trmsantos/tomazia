@@ -23,11 +23,11 @@ import { Rodape } from "./pages/publico/Rodape";
 import type { EstadoDaSeccao } from "./pages/publico/VisitaNos";
 
 /**
- * A página pública: duas páginas, `/` e `/ementa` (P-01, ADR 0025).
+ * A página pública: duas páginas, `/` e `/menu` (P-01, ADR 0025).
  *
  * A inicial é o cartão de cima, os eventos, a galeria e o Visita-nos; a ementa
  * tem página própria e está a um toque ("Ver o menu"). Quem abre o código da
- * mesa chega à inicial e toca uma vez; quem chega por `/ementa` vê só a ementa.
+ * mesa chega à inicial e toca uma vez; quem chega por `/menu` vê só a ementa.
  * O WiFi, a outra coisa que se procura, está a um toque no cabeçalho.
  *
  * A hierarquia é `h1` → `h2` → `h3`, sem saltos, em cada página: na inicial o
@@ -269,7 +269,7 @@ function App(): ReactElement {
 
   /*
    * Quem veio da inicial por um toque recua com `history.back()` (a posição
-   * volta com a entrada). Quem entrou direto em `/ementa`, ou veio por um chip
+   * volta com a entrada). Quem entrou direto em `/menu`, ou veio por um chip
    * (entrada de fragmento sem estado nosso), não tem inicial para onde recuar:
    * `navegar("/")`, com a posição que a inicial deixou.
    */
@@ -282,7 +282,7 @@ function App(): ReactElement {
       history.back();
       /*
        * Há `back()` que não gera `popstate`. O caso real: recarregar
-       * `/ementa` e tocar em "Voltar". O `de` sobreviveu ao reload, mas a
+       * `/menu` e tocar em "Voltar". O `de` sobreviveu ao reload, mas a
        * entrada da inicial é do documento de antes, e o `back()` vai buscá-la
        * à rede em vez de a repor aqui. Com a rede lenta o temporizador
        * dispara antes de o documento novo chegar: a inicial pisca (a do
@@ -346,7 +346,7 @@ function App(): ReactElement {
       {/*
        * Fora do `<main>`, dentro do invólucro: é o `contentinfo` da página
        * (R-02, 3.9). O `mt-auto` (o invólucro é uma coluna flex) empurra-o
-       * para o fundo da janela quando a página é curta: a `/ementa` com uma
+       * para o fundo da janela quando a página é curta: a `/menu` com uma
        * pesquisa de poucos resultados, vazia ou com erro. Sem ele o rodapé
        * ficava a meio do ecrã, com creme por baixo. O `hidden` dos `<main>`
        * continua a esconder: nem o `flex` nem o `mt-auto` mexem no `display`
