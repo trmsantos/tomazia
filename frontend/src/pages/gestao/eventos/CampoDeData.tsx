@@ -6,7 +6,8 @@ import { juntar } from "../../../components/ui/juntar";
 /**
  * Uma data, em `<input type="date">` nativo (F4-03, 7.1): no telemóvel abre o seletor do
  * sistema e o valor é sempre `AAAA-MM-DD`, qualquer que seja o modo como o aparelho o mostra.
- * A irmã do `CampoDeHora` da F4-05a, com as mesmas classes (`bg-fundo`, `min-h-toque`).
+ * A irmã do `CampoDeHora` da F4-05a, com as mesmas classes (`bg-controlo`, `rounded-campo`,
+ * `min-h-toque`: R-03, 3.8).
  *
  * **Vazia ≠ incompleta** (regra 10): um `<input type="date">` com a data escrita só a meio tem
  * `value === ""` e `validity.badInput === true`. Quem escreve avisa se `incompleto`. O React só
@@ -64,7 +65,7 @@ export function CampoDeData({
         onChange={aAlterar}
         onInput={aAlterar}
         className={juntar(
-          "min-h-toque w-full min-w-0 rounded-pequeno border bg-fundo px-3 py-2 text-corpo text-texto",
+          "min-h-toque w-full min-w-0 rounded-campo border bg-controlo px-3 py-2 text-corpo text-texto",
           erro !== undefined ? "border-erro" : "border-contorno",
           parado && "opacity-desativado cursor-not-allowed",
         )}

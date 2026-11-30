@@ -200,8 +200,12 @@ function diaCivil({ ano, mes, dia }: PartesEmLisboa): number {
   return Date.UTC(ano, mes - 1, dia);
 }
 
-/** `Quinta-feira` a partir de `quinta-feira`: a maiúscula é da linha. */
-function comMaiuscula(palavra: string): string {
+/**
+ * `Quinta-feira` a partir de `quinta-feira`: a maiúscula é da linha.
+ *
+ * Exportada no R-03 (Tarefa 12): a gestão escreve as suas datas com a mesma.
+ */
+export function comMaiuscula(palavra: string): string {
   return palavra.charAt(0).toUpperCase() + palavra.slice(1);
 }
 
@@ -211,12 +215,14 @@ function horaEMinuto({ hora, minuto }: PartesEmLisboa): string {
 }
 
 /**
- * O nome do dia da semana, calculado e não pedido.
+ * O nome do dia da semana, em minúsculas e por extenso (`quinta-feira`),
+ * calculado e não pedido.
  *
  * A partir do ano, do mês e do dia já lidos em Lisboa: é aritmética de
- * calendário, sem fuso e sem locale (5.4).
+ * calendário, sem fuso e sem locale (5.4). Exportada no R-03 (Tarefa 12): a
+ * data de hoje e a data da gestão usam esta, e não uma cópia da conta.
  */
-function nomeDoDia(partes: PartesEmLisboa): string {
+export function diaDaSemanaEmLisboa(partes: PartesEmLisboa): (typeof DIAS_DA_SEMANA)[number] {
   return daTabela(DIAS_DA_SEMANA, new Date(diaCivil(partes)).getUTCDay(), "dia da semana");
 }
 
@@ -268,12 +274,13 @@ export function formatarDataDoEvento(inicio: string, agora: Date): DataDoEvento 
   let grande: string;
   if (d === 0) grande = "Hoje";
   else if (d === 1) grande = "Amanhã";
-  else if (!foraDaJanela) grande = comMaiuscula(nomeDoDia(doEvento));
+  else if (!foraDaJanela) grande = comMaiuscula(diaDaSemanaEmLisboa(doEvento));
   else grande = porExtenso(doEvento, deHoje.ano);
 
   let pequena: string;
   if (d === 0 && jaComecou) pequena = `Começou às ${hora}`;
-  else if (foraDaJanela) pequena = `${comMaiuscula(nomeDoDia(doEvento))}, a partir das ${hora}`;
+  else if (foraDaJanela)
+    pequena = `${comMaiuscula(diaDaSemanaEmLisboa(doEvento))}, a partir das ${hora}`;
   else pequena = `A partir das ${hora}`;
 
   return { grande, pequena };

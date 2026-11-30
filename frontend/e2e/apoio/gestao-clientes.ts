@@ -251,6 +251,8 @@ export type OpcoesDeAbertura = Parameters<typeof fingirApiDeClientes>[1] & {
   antesDeAbrir?: (pagina: Page) => Promise<void>;
   /** Esperar pelo título do ecrã (por omissão sim). */
   esperar?: boolean;
+  /** O instante do `page.clock` (por omissão `AGORA`). R-03, Tarefa 12: a data de hoje do Início. */
+  relogio?: Date;
 };
 
 async function preparar(
@@ -260,7 +262,7 @@ async function preparar(
   const sessao = await fingirApiDeSessao(page, { sessaoAberta: true });
   const servidor = await fingirApiDeClientes(page, { ...opcoes, sessao });
   await opcoes.antesDeAbrir?.(page);
-  await page.clock.install({ time: AGORA });
+  await page.clock.install({ time: opcoes.relogio ?? AGORA });
   return { servidor, sessao };
 }
 

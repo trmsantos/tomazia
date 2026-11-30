@@ -22,9 +22,21 @@ export type PropriedadesDoCartao = {
 };
 
 const CLASSES = {
-  papel: "superficie-papel rounded-cartao border-b border-contorno-superficie p-4",
-  destaque: "superficie-destaque cartao-destaque relative overflow-hidden rounded-grande px-4 py-6",
+  papel: "superficie-papel rounded-cartao border-b border-contorno-superficie",
+  destaque: "superficie-destaque cartao-destaque relative overflow-hidden rounded-grande",
 } as const;
+
+const ESPACAMENTO = { papel: "p-4", destaque: "px-4 py-6" } as const;
+
+/**
+ * As classes de cada tom, **sem o espaçamento** (R-03, D5). Para os sítios
+ * onde o cartão é uma `<section aria-labelledby>`, um `<ul>` ou um `<div>`
+ * com `lg:w-3/5`, que o `Cartao` não aceita: assim não há cópias das
+ * classes, e quem as usa põe o espaçamento que o sítio pede.
+ */
+export function classesDeCartao(tom: "papel" | "destaque"): string {
+  return CLASSES[tom];
+}
 
 export function Cartao({
   tom = "papel",
@@ -33,7 +45,10 @@ export function Cartao({
   children,
 }: PropriedadesDoCartao): ReactElement {
   return (
-    <Elemento aria-hidden={escondido ? "true" : undefined} className={CLASSES[tom]}>
+    <Elemento
+      aria-hidden={escondido ? "true" : undefined}
+      className={`${classesDeCartao(tom)} ${ESPACAMENTO[tom]}`}
+    >
       {children}
     </Elemento>
   );

@@ -3,7 +3,9 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { AvisoTemporario } from "../../../components/ui/AvisoTemporario";
 import { Botao } from "../../../components/ui/Botao";
+import { classesDeCartao, Cartao } from "../../../components/ui/Cartao";
 import { EstadoVazio } from "../../../components/ui/EstadoVazio";
+import { Esqueleto as Barra, RegiaoEmCarga } from "../../../components/ui/Esqueleto";
 import { Folha } from "../../../components/ui/Folha";
 import { ErroDaApi } from "../../../lib/api/cliente";
 import {
@@ -15,6 +17,7 @@ import { executar as executarPedido } from "../ementa/pedidos";
 import { CampoDaGestao } from "../ementa/CampoDaGestao";
 import { definirGuardaDeSaida, eCliqueSimples, navegarComGuarda } from "../navegacao";
 import { armarPrazo } from "../prazo";
+import { TituloDoDestino } from "../TituloDoDestino";
 import { useSessaoDaGestao } from "../SessaoDaGestao";
 import { EditorDoHorario, idDaHora, idDoDia } from "./EditorDoHorario";
 import {
@@ -57,8 +60,8 @@ type Fase =
   | { estado: "pronta" }
   | { estado: "erro"; semResposta: boolean; aTentar: boolean };
 
-const CAMADA =
-  "superficie-painel flex flex-col gap-4 rounded-cartao border border-contorno-superficie p-4";
+// R-03 3.9: a secção é o cartão papel (era o painel com contorno).
+const CAMADA = `${classesDeCartao("papel")} flex flex-col gap-4 p-4`;
 const SEM_ERROS: ErrosDoHorario = { porDia: {}, porPeriodo: {} };
 const TECLADO_DO_TELEFONE = { inputMode: "tel" } as const;
 const ID_DO_ERRO_DO_HORARIO = "erro-do-horario";
@@ -99,14 +102,6 @@ function temEspacoNasPontas(valor: string): boolean {
   return valor !== valor.trim();
 }
 
-function Titulo(): ReactElement {
-  return (
-    <h1 tabIndex={-1} className="pb-3 pt-8 font-titulo text-titulo text-texto">
-      {TEXTOS.titulo}
-    </h1>
-  );
-}
-
 function VoltarAMais(): ReactElement {
   return (
     <a
@@ -125,18 +120,18 @@ function VoltarAMais(): ReactElement {
 
 function Esqueleto(): ReactElement {
   return (
-    <div className="flex flex-col gap-4">
-      {[2, 7, 4].map((barras) => (
-        <div key={barras} aria-busy="true" className={CAMADA}>
-          {Array.from({ length: barras }, (_, n) => (
-            <div
-              key={n}
-              className={`h-4 rounded-pequeno bg-fio-interno ${n % 2 === 0 ? "w-3/4" : "w-1/2"}`}
-            />
-          ))}
-        </div>
+    <RegiaoEmCarga ocupada className="flex flex-col gap-4">
+      {[2, 1].map((barras) => (
+        <Cartao key={barras} escondido>
+          <div className="flex flex-col gap-3">
+            <Barra largura="1/3" altura="seccao" />
+            {Array.from({ length: barras }, (_, n) => (
+              <Barra key={n} largura={n % 2 === 0 ? "3/4" : "1/2"} altura="corpo" />
+            ))}
+          </div>
+        </Cartao>
       ))}
-    </div>
+    </RegiaoEmCarga>
   );
 }
 
@@ -221,7 +216,7 @@ export function DefinicoesGestao(): ReactElement {
 
   return (
     <>
-      <Titulo />
+      <TituloDoDestino>{TEXTOS.titulo}</TituloDoDestino>
       <div className="flex flex-col gap-4">
         <VoltarAMais />
         {corpo}
@@ -242,7 +237,7 @@ function Painel({
   const id = useId();
   return (
     <section aria-labelledby={id} className={CAMADA}>
-      <h2 id={id} className="text-seccao font-forte text-texto">
+      <h2 id={id} className="font-seccao text-seccao text-texto">
         {titulo}
       </h2>
       <p className="text-nota text-texto-suave">{ondeAparece}</p>

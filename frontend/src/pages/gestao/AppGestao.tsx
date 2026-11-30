@@ -185,7 +185,7 @@ export default function AppGestao(): ReactElement {
       </MolduraDaGestao>
     );
   } else {
-    ecra = <AAbrirAGestao />;
+    ecra = <AAbrirAGestao comBarra />;
   }
 
   return <ContextoDaSessao.Provider value={sessao}>{ecra}</ContextoDaSessao.Provider>;

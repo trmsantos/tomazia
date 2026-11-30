@@ -2,6 +2,8 @@ import type { ReactElement } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Botao } from "../../../components/ui/Botao";
+import { classesDeCartao } from "../../../components/ui/Cartao";
+import { Esqueleto, RegiaoEmCarga } from "../../../components/ui/Esqueleto";
 import { EstadoVazio } from "../../../components/ui/EstadoVazio";
 import { ErroDaApi } from "../../../lib/api/cliente";
 import {
@@ -409,17 +411,19 @@ export function FotosAprovadas({
   if (estado.estado === "a-carregar") {
     // O esqueleto não tem texto: três linhas de miniatura e duas barras ao lado (spec 3.1).
     corpo = (
-      <div aria-busy="true" className="flex flex-col">
+      <RegiaoEmCarga ocupada className="flex flex-col">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="flex gap-3 py-4">
-            <div className="self-start aspect-foto w-miniatura shrink-0 rounded-pequeno bg-fio-interno lg:w-miniatura-grande" />
+          <div key={i} aria-hidden="true" className="flex gap-3 py-4">
+            <div className="w-miniatura flex-none self-start lg:w-miniatura-grande">
+              <Esqueleto largura="full" forma="foto" />
+            </div>
             <div className="flex flex-1 flex-col gap-2 pt-1">
-              <div className="h-4 w-3/4 rounded-pequeno bg-fio-interno" />
-              <div className="h-4 w-1/2 rounded-pequeno bg-fio-interno" />
+              <Esqueleto largura="3/4" altura="corpo" />
+              <Esqueleto largura="1/2" altura="nota" />
             </div>
           </div>
         ))}
-      </div>
+      </RegiaoEmCarga>
     );
   } else if (estado.estado === "erro") {
     corpo = (
@@ -538,13 +542,13 @@ export function FotosAprovadas({
     <>
       <section
         aria-labelledby={idDoTitulo}
-        className="mt-4 flex flex-col gap-3 border-t border-fio-interno pt-6"
+        className={`${classesDeCartao("papel")} flex flex-col gap-3 p-4`}
       >
         <h2
           id={idDoTitulo}
           ref={titulo}
           tabIndex={-1}
-          className="text-seccao font-forte text-texto"
+          className="font-seccao text-seccao text-texto"
         >
           {tituloDaSecao}
         </h2>

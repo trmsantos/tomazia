@@ -20,9 +20,7 @@ import {
   fingirOInfo,
   folhaDoWifi,
   ligacaoDeSalto,
-  medirDourados,
   medirToken,
-  provaDoMedidor,
   recusarACopia,
   tituloDaEmenta,
 } from "./apoio/cabecalho";
@@ -33,6 +31,7 @@ import {
   esperarQueAPaginaPare,
   noFimDaPagina,
 } from "./apoio/ementa";
+import { medirDourados, medirNaFolha, provaDoMedidor } from "./apoio/dourados";
 import { focarPorTeclado } from "./apoio/foco";
 import { botaoDeEnviarFoto, botaoEnviarUmaFoto, fingirAGaleria } from "./apoio/galeria";
 import { aMesmaCor, corDoToken } from "./apoio/visita-nos";
@@ -707,57 +706,10 @@ test.describe("a Folha do WiFi", () => {
       expect(utilizaveis, `[${ecra}] dourados utilizáveis: ${descritos}`).toHaveLength(0);
     }
 
-    /**
-     * R-02, D2 (regra 10): numa Folha, só se mede com ela parada e com o
-     * principal inteiro na janela. A meio do `folha-sobe` (`translateY`) ou
-     * com o botão abaixo da dobra, um dourado dava "não alcançável" e o teste
-     * passava sem razão. O `toBeVisible` não chega: mede a caixa, não a
-     * janela. Depois da medição, o controlo positivo: o fundo do principal é
-     * o bordo-noite lido no âmbito da Folha, o que prova que o botão estava lá
-     * para ser medido e que não é dourado.
-     */
-    async function medirNaFolha(ecra: string, principal: Locator): Promise<void> {
-      const pendentes = await page.evaluate(async () => {
-        const finitas = document
-          .getAnimations()
-          .filter((animacao) => animacao.effect?.getComputedTiming().iterations !== Infinity);
-        await Promise.all(finitas.map((animacao) => animacao.finished));
-        return document.getAnimations().filter((animacao) => animacao.playState === "running")
-          .length;
-      });
-      expect(pendentes, `[${ecra}] guarda: ainda há animações a correr`).toBe(0);
-
-      await principal.scrollIntoViewIfNeeded();
-      await expect(
-        principal,
-        `[${ecra}] o principal tem de estar inteiro na janela`,
-      ).toBeInViewport({ ratio: 1 });
-
-      await medirAqui(ecra);
-
-      const cores = await principal.evaluate((botao) => {
-        const ambito = botao.closest("dialog[open] > div");
-        if (ambito === null) return null;
-        const prova = document.createElement("span");
-        prova.style.color = "var(--cor-bordo-noite)";
-        ambito.append(prova);
-        const bordoNoite = getComputedStyle(prova).color;
-        prova.remove();
-        return { fundo: getComputedStyle(botao).backgroundColor, bordoNoite };
-      });
-      expect(
-        cores,
-        `[${ecra}] guarda: o principal não está dentro do painel da Folha`,
-      ).not.toBeNull();
-      expect(cores?.fundo, `[${ecra}] o principal devia ser bordo-noite cheio no papel (D2)`).toBe(
-        cores?.bordoNoite,
-      );
-    }
-
     await medirAqui("página");
 
     await abrirAFolha(page);
-    await medirNaFolha("Folha do WiFi", botaoDeCopiar(page));
+    await medirNaFolha(page, "Folha do WiFi", botaoDeCopiar(page), medirAqui);
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog[open]")).toHaveCount(0);
 
@@ -769,7 +721,7 @@ test.describe("a Folha do WiFi", () => {
     await expect(
       page.getByRole("dialog").getByRole("heading", { name: TEXTOS_DA_GALERIA.folhaTitulo }),
     ).toBeVisible();
-    await medirNaFolha("Folha de enviar foto", botaoDeEnviarFoto(page));
+    await medirNaFolha(page, "Folha de enviar foto", botaoDeEnviarFoto(page), medirAqui);
   });
 
   // R-02 (Task 11): no papel o `--cor-foco` é o bordo-tomazia, não o dourado

@@ -174,7 +174,7 @@ describe("Botão", () => {
     expect(botao).toHaveAttribute("aria-label", "Fechar");
   });
 
-  it("as cinco variantes pegam pelos papéis da tabela da especificação", () => {
+  it("as seis variantes pegam pelos papéis da tabela da especificação", () => {
     // Secção 7.1: principal = bg-acao/text-sobre-acao; secundário = só
     // contorno; discreto = só texto suave; perigo = bg-perigo. Nenhuma
     // escreve uma cor da paleta — é a classe `.superficie-creme` que troca
@@ -195,6 +195,24 @@ describe("Botão", () => {
     const perigo = screen.getByRole("button").className;
     expect(perigo).toContain("bg-perigo");
     expect(perigo).toContain("text-sobre-perigo");
+
+    // R-03, Tarefa 12: perigo-discreto = só texto perigo.
+    rerender(<Botao variante="perigo-discreto">Sair</Botao>);
+    expect(screen.getByRole("button").className).toContain("text-perigo");
+  });
+
+  // R-03, Tarefa 12 (decisão 4 do Tomás, 2026-11-30): o «Sair» do Mais é texto `perigo`, sem
+  // fundo — o discreto com a cor do perigo. É a sexta variante.
+  it("o perigo-discreto é só texto `perigo`: sem fundo, contorno transparente, a caixa de todos", () => {
+    render(<Botao variante="perigo-discreto">Sair</Botao>);
+    const botao = screen.getByRole("button", { name: "Sair" });
+    const classes = botao.className.split(/\s+/);
+    expect(classes).toContain("text-perigo");
+    expect(classes).toContain("border-transparent");
+    expect(classes.filter((c) => c.startsWith("bg-"))).toEqual([]);
+    expect(classes).not.toContain("text-texto-suave");
+    expect(botao.getAttribute("data-variante")).toBe("perigo-discreto");
+    expect(botao.className).toBe(classesDeBotao("perigo-discreto"));
   });
 
   it("o dourado leva a borda e o raio do botão, e o data-variante diz qual é", () => {
@@ -214,10 +232,18 @@ describe("Botão", () => {
     expect(botao.getAttribute("data-variante")).toBe("dourado");
   });
 
-  it("as cinco variantes têm a mesma caixa e nenhuma usa rounded-pequeno", () => {
+  it("as seis variantes têm a mesma caixa e nenhuma usa rounded-pequeno", () => {
     // R-01 / ADR 0023: o border-medio está na base, para Rejeitar e Aprovar
     // lado a lado terem a mesma altura.
-    const variantes = ["principal", "dourado", "secundario", "discreto", "perigo"] as const;
+    const variantes = [
+      "principal",
+      "dourado",
+      "secundario",
+      "discreto",
+      "perigo",
+      // R-03, Tarefa 12 (decisão 4)
+      "perigo-discreto",
+    ] as const;
     for (const variante of variantes) {
       const { unmount } = render(<Botao variante={variante}>X</Botao>);
       const classes = screen.getByRole("button").className.split(/\s+/);

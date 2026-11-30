@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 
+import { classesDeCartao } from "../../../components/ui/Cartao";
 import { Interruptor } from "../../../components/ui/Interruptor";
 import { BotaoDoPreco, EdicaoDoPreco } from "./PrecoNaLinha";
 import { TEXTOS } from "./textos";
@@ -58,7 +59,7 @@ export function LinhaDoProdutoGestao({
   registar: Registar;
 }): ReactElement {
   return (
-    <li className="flex flex-col gap-2 border-t border-fio-interno py-3 first:border-t-0 first:pt-0">
+    <li className={`${classesDeCartao("papel")} flex flex-col gap-2 p-4`}>
       <div className="flex items-start justify-between gap-3">
         {aEditarPreco ? (
           <span className="min-w-0 flex-1 break-words py-2 text-corpo font-forte text-texto">

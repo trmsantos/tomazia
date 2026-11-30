@@ -36,8 +36,8 @@ export function BotaoDoPreco({
       aria-expanded="false"
       onClick={aoAbrir}
       className={
-        "min-h-toque min-w-preco-gestao shrink-0 rounded-pequeno border border-contorno px-3 " +
-        "text-corpo font-preco tabular-nums text-texto"
+        "min-h-toque min-w-preco-gestao shrink-0 rounded-botao border-medio border-contorno " +
+        "bg-controlo px-3 text-corpo font-preco text-texto"
       }
     >
       {texto === "" ? "—" : texto}

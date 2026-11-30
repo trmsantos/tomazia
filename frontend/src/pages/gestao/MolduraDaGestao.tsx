@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 
+import { CLASSES_DA_BARRA_DA_GESTAO, CLASSES_DO_CONTEUDO_DA_GESTAO } from "../AberturaDaGestao";
 import { juntar } from "../../components/ui/juntar";
 import { DESTINOS, eCliqueSimples, estaAtivo, estaExatamente, navegarComGuarda } from "./navegacao";
 
@@ -14,13 +15,12 @@ import { DESTINOS, eCliqueSimples, estaAtivo, estaExatamente, navegarComGuarda }
  * desktop, onde o menu está à esquerda e à frente do conteúdo, e a ordem do DOM
  * é a ordem visual para quem usa teclado (5.4).
  *
- * Na coluna lateral o ativo desce um degrau abaixo do painel, e fá-lo pelo
- * âmbito (`ativo-na-coluna-da-gestao`) e não por um nome da paleta: um componente só
- * escreve papéis (`cores-so-nos-tokens.test.ts`).
+ * No telemóvel a `<nav>` é a barra flutuante escura (R-03, 3.1); as classes
+ * vêm de `AberturaDaGestao`, que as partilha com o esqueleto.
  *
- * O ativo distingue-se sem cor — peso, barra de 2 px por cima e `aria-current` —
- * e **nunca é dourado**: o dourado tem três usos (ação principal, chip ativo,
- * foco) e «onde estou» não é nenhum deles.
+ * O ativo é a cápsula `bg-texto text-fundo` com `aria-current` — forma,
+ * preenchimento e peso, não só cor — e **nunca é dourado**: o dourado é a ação
+ * do ecrã e o foco, e «onde estou» não é nenhum deles.
  *
  * O `<main>` é o mesmo nó em todos os destinos; só o conteúdo muda. Não escreve
  * o `<h1>`: é cada destino que o faz.
@@ -44,8 +44,8 @@ export function MolduraDaGestao({
       <a
         href="#conteudo"
         className={
-          "superficie-painel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
-          "items-center rounded-pequeno px-6 font-corpo font-forte text-corpo text-texto " +
+          "superficie-papel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
+          "items-center rounded-botao border-medio border-contorno px-6 font-corpo font-forte text-corpo text-texto " +
           "focus:translate-y-2"
         }
       >
@@ -53,17 +53,11 @@ export function MolduraDaGestao({
       </a>
 
       <div className="lg:grid lg:grid-cols-gestao">
-        <nav
-          aria-label={TEXTOS.navegacao}
-          className={juntar(
-            "superficie-painel fixed inset-x-0 bottom-0 z-20 h-barra-gestao border-t border-contorno-superficie",
-            "lg:sticky lg:inset-x-auto lg:bottom-auto lg:top-0 lg:z-auto lg:h-screen lg:border-r lg:border-t-0 lg:p-4",
-          )}
-        >
+        <nav aria-label={TEXTOS.navegacao} className={CLASSES_DA_BARRA_DA_GESTAO}>
           <p className="hidden pb-4 pl-3 font-titulo text-titulo text-texto lg:block">
             Bar da Tomazia
           </p>
-          <ul className="grid h-full grid-cols-5 lg:flex lg:h-auto lg:flex-col lg:gap-1">
+          <ul className="grid h-full grid-cols-5 gap-1 lg:flex lg:h-auto lg:flex-col lg:gap-1">
             {DESTINOS.map((destino) => {
               const ativo = estaAtivo(destino, caminho);
               // Numa subrota (`/gestao/mais/definicoes`) o destino continua ativo,
@@ -84,12 +78,10 @@ export function MolduraDaGestao({
                       if (!exato) navegarComGuarda(destino.caminho);
                     }}
                     className={juntar(
-                      "flex h-full flex-col items-center justify-center gap-1 border-t-marca text-nota",
+                      "flex h-full flex-col items-center justify-center gap-1 rounded-botao py-1 text-nota",
                       "transition-transform duration-curta ease-curva active:translate-y-premido",
-                      "lg:h-auto lg:min-h-toque lg:flex-row lg:justify-start lg:gap-3 lg:rounded-pequeno lg:border-t-0 lg:px-3 lg:text-corpo",
-                      ativo
-                        ? "border-texto font-forte text-texto ativo-na-coluna-da-gestao"
-                        : "border-transparent text-texto-suave",
+                      "lg:h-auto lg:min-h-toque lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-corpo",
+                      ativo ? "bg-texto font-forte text-fundo" : "text-texto-suave",
                     )}
                   >
                     {destino.icone}
@@ -101,13 +93,30 @@ export function MolduraDaGestao({
           </ul>
         </nav>
 
-        <main
-          id="conteudo"
-          tabIndex={-1}
-          className="folga-da-barra-da-gestao mx-auto w-full max-w-coluna px-4 lg:px-8 lg:pb-8"
-        >
-          {children}
-        </main>
+        <div className="min-w-0">
+          {/*
+           * O cabeçalho do telemóvel (R-03, 3.1): só o logótipo, decorativo, e
+           * não fixo. Não é um `<header>`: um `banner` vazio era ruído para o
+           * leitor de ecrã. A partir de 1024 o nome do bar está na coluna.
+           */}
+          <div aria-hidden="true" className="px-4 pt-4 lg:hidden">
+            <div className="mx-auto max-w-coluna">
+              <img
+                src="/marca/logo-88.webp"
+                srcSet="/marca/logo-44.webp 1x, /marca/logo-88.webp 2x, /marca/logo-132.webp 3x"
+                alt=""
+                width={44}
+                height={44}
+                decoding="async"
+                className="block shrink-0"
+              />
+            </div>
+          </div>
+
+          <main id="conteudo" tabIndex={-1} className={CLASSES_DO_CONTEUDO_DA_GESTAO}>
+            {children}
+          </main>
+        </div>
       </div>
     </>
   );

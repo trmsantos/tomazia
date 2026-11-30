@@ -83,6 +83,38 @@ describe("carregar", () => {
     expect(screen.queryByText(TEXTOS.carregarTitulo)).toBeNull();
   });
 
+  // R-03, D3.4: dois cartões papel escondidos, com o esqueleto da primitiva (nada de `bg-fio-interno`).
+  it("R-03 D3.4: o esqueleto são dois cartões papel escondidos com barras bg-esqueleto", async () => {
+    obterFalso.mockReturnValue(new Promise(() => undefined));
+    await abrirDefinicoes();
+    const regiao = document.querySelector('[aria-busy="true"]');
+    expect(regiao).not.toBeNull();
+    expect(regiao?.querySelector(".bg-fio-interno")).toBeNull();
+    expect(regiao?.querySelector(".superficie-painel")).toBeNull();
+    expect(regiao?.querySelectorAll('[aria-hidden="true"].superficie-papel')).toHaveLength(2);
+    expect(regiao?.querySelectorAll(".bg-esqueleto").length).toBeGreaterThan(4);
+  });
+
+  it("R-03 3.9: as secções são cartões papel (flex gap-4 p-4) com <h2> font-seccao, sem painel", async () => {
+    await abrirDefinicoes();
+    for (const titulo of [TEXTOS.painelWifi, TEXTOS.painelHorario, TEXTOS.painelContactos]) {
+      const h2 = screen.getByRole("heading", { level: 2, name: titulo });
+      expect(h2).toHaveClass("font-seccao", "text-seccao", "text-texto");
+      expect(h2).not.toHaveClass("font-forte");
+      const seccao = h2.closest("section");
+      expect(seccao).toHaveClass(
+        "superficie-papel",
+        "rounded-cartao",
+        "flex",
+        "flex-col",
+        "gap-4",
+        "p-4",
+      );
+      expect(seccao).not.toHaveClass("superficie-painel");
+      expect(seccao).not.toHaveClass("border");
+    }
+  });
+
   it("200: os campos aparecem preenchidos tal e qual, espaços incluídos", async () => {
     await abrirDefinicoes();
     const d = definicoesConfiguradas();

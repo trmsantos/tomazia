@@ -14,8 +14,10 @@ import { ErroDaApi } from "../lib/api/cliente";
 import type { components } from "../lib/api/gerado/esquema";
 
 export const TEXTOS_DA_GESTAO = {
+  // R-03, Tarefa 12, ronda 1: já não está no Entrar; fica para os testes provarem que não volta.
   nomeDoBar: "Bar da Tomazia",
-  tituloDoLogin: "Entrar na gestão",
+  // R-03, Tarefa 12 (decisão 1 do Tomás, 2026-11-30): era «Entrar na gestão».
+  tituloDoLogin: "Gestão do Bar da Tomazia",
   etiquetaUtilizador: "Utilizador (obrigatório)",
   etiquetaPassword: "Password (obrigatória)",
   erroUtilizadorVazio: "Escreve o utilizador.",
@@ -26,6 +28,7 @@ export const TEXTOS_DA_GESTAO = {
   servidor:
     "Não consegui entrar. O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
 
+  // R-03, D3.5: já não existe no ecrã; fica para os testes provarem que não volta.
   aAbrir: "A abrir a gestão…",
   erroDaGuardaTitulo: "Não consegui abrir a gestão.",
   erroDaGuardaSemResposta: "Verifica a ligação e tenta outra vez.",

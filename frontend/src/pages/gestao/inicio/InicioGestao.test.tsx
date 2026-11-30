@@ -7,9 +7,11 @@
  *
  * **Deixa passar:** o primeiro bloco acima da dobra, os 44 px, o anel de foco e o axe (e2e).
  */
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { classesDeBotao } from "../../../components/ui/Botao";
+import { classesDeCartao } from "../../../components/ui/Cartao";
 import { eventosDoResumo, resumoDeTeste, resumoVazio } from "../../../testes/clientes-dados";
 import {
   MENSAGEM_DO_BACKEND,
@@ -43,6 +45,7 @@ import {
   type RespostaResumo,
 } from "../../../testes/inicio-gestao";
 import { eventoDeTeste } from "../../../testes/gestao";
+import { TituloDoDestino } from "../TituloDoDestino";
 
 vi.mock("../../../lib/api/gestao-resumo", () => ({ obterResumo: vi.fn() }));
 
@@ -94,21 +97,108 @@ describe("a ordem e a estrutura (4.1, critério 1)", () => {
     expect(resumoFalso).toHaveBeenCalledTimes(1);
   });
 
-  it("sem painéis, sem creme e sem sombra: o Início é texto sobre o bordô", async () => {
+  // R-03, 3.4: o Início é cartões (destaque + dois papéis), não texto sobre o bordô.
+  it("o cartão das fotos é o destaque e os outros dois são papel; nenhum é painel nem leva sombra", async () => {
     await abrirInicio();
+    const [a, b, c] = seccoes() as [HTMLElement, HTMLElement, HTMLElement];
+    expect(a.className).toContain(classesDeCartao("destaque"));
+    expect(a.className).toMatch(/flex flex-col items-start gap-3 px-4 py-6/);
+    for (const r of [b, c]) {
+      expect(r.className).toContain(classesDeCartao("papel"));
+      expect(r.className).toMatch(/flex flex-col items-start gap-3 p-4/);
+    }
     for (const r of seccoes()) {
-      expect(r.className).not.toMatch(/superficie-painel|bg-creme|shadow/);
+      expect(r.className).not.toMatch(/superficie-painel|shadow|border-t|mt-6/);
     }
   });
 
-  it("os blocos separam-se por um fio (`border-t border-fio-interno`), o primeiro sem fio", async () => {
+  // R-03, 3.4: saem os `mt-6 border-t pt-6`; o espaço entre cartões é `gap-4`.
+  it("os cartões separam-se por `gap-4` e não por fios", async () => {
     await abrirInicio();
-    const [a, b, c] = seccoes() as [HTMLElement, HTMLElement, HTMLElement];
-    expect(a.className).not.toMatch(/border-t/);
-    for (const r of [b, c]) {
-      expect(r.className).toMatch(/border-t/);
-      expect(r.className).toMatch(/border-fio-interno/);
+    const contentor = (seccoes()[0] as HTMLElement).parentElement as HTMLElement;
+    expect(contentor.className).toMatch(/flex flex-col gap-4/);
+  });
+
+  // R-03, 3.4: o `<h2>` passa de `font-titulo` a `font-seccao`.
+  it("os três <h2> são `font-seccao text-seccao text-texto`", async () => {
+    await abrirInicio();
+    for (const h of h2s()) {
+      expect(h.className).toMatch(/font-seccao text-seccao text-texto/);
+      expect(h.className).not.toMatch(/font-titulo/);
     }
+  });
+
+  // R-03, D5: o `<h1>` é o `TituloDoDestino`, não uma cópia.
+  it("o <h1> vem do `TituloDoDestino`", async () => {
+    const { unmount } = render(<TituloDoDestino>x</TituloDoDestino>);
+    const titulo = screen.getByRole("heading", { level: 1 });
+    const classes = titulo.className;
+    unmount();
+    await abrirInicio();
+    expect(h1().className).toBe(classes);
+  });
+
+  // R-03, 3.4: a lista divide-se por `divide-fio-interno`.
+  it("a lista dos eventos divide-se por `divide-fio-interno`", async () => {
+    await abrirInicio();
+    const lista = within(seccao(T.eventosTitulo)).getByRole("list");
+    expect(lista.className).toMatch(/w-full divide-y divide-fio-interno/);
+  });
+});
+
+// R-03, Tarefa 12 (decisão 2 do Tomás, 2026-11-30): a data de hoje no cabeçalho, como na
+// maqueta («Quinta, 26 de novembro»), lida em Lisboa. O relógio está preso no AGORA dos testes
+// (segunda-feira, 2/11/2026, 10:00 em Lisboa). A meia-noite está em `data-de-hoje.test.ts`.
+describe("a data de hoje no cabeçalho (R-03, Tarefa 12, decisão 2)", () => {
+  it("«Segunda, 2 de novembro» a seguir ao <h1> e fora dele (o <h1> continua «Início»)", async () => {
+    await abrirInicio();
+    const data = screen.getByText("Segunda, 2 de novembro", { exact: true });
+    expect(h1()).toHaveTextContent(/^Início$/);
+    expect(h1()).not.toContainElement(data);
+    expect(h1().compareDocumentPosition(data) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      data.compareDocumentPosition(seccoes()[0] as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(data.className).toMatch(/text-nota text-texto-suave/);
+    // Na mesma linha do <h1>: o cabeçalho é uma fila com o título à esquerda e a data à direita.
+    expect(h1().parentElement).toBe(data.parentElement);
+    expect(data.parentElement?.className).toMatch(/flex/);
+    expect(data.parentElement?.className).toMatch(/justify-between/);
+  });
+
+  it("é a data de Lisboa, e não a de UTC: às 23:30 UTC de 14 de julho já é quarta, 15", async () => {
+    prepararApi(resumoDeTeste());
+    vi.setSystemTime(new Date("2026-07-14T23:30:00Z"));
+    await abrirInicio();
+    expect(screen.getByText("Quarta, 15 de julho", { exact: true })).toBeInTheDocument();
+    expect(screen.queryByText(/14 de julho/)).toBeNull();
+  });
+
+  // O `AppGestao` põe o foco no <h1> ao chegar; o cabeçalho com a data não o pode trocar por um
+  // nó novo quando o resumo chega, senão o foco caía para o <body>.
+  it("o <h1> é o mesmo nó a carregar e pronto: o foco que lá estava fica", async () => {
+    const resposta = pendente<RespostaResumo>();
+    resumoFalso.mockReturnValueOnce(resposta.promessa);
+    await abrirInicio();
+    const antes = h1();
+    antes.focus();
+    expect(antes).toHaveFocus();
+
+    resposta.resolver(resumoDeTeste());
+    await assentar();
+    expect(h1()).toBe(antes);
+    expect(antes).toHaveFocus();
+  });
+
+  it("a carregar não há data (nada de números); quando o resumo chega, aparece", async () => {
+    const resposta = pendente<RespostaResumo>();
+    resumoFalso.mockReturnValueOnce(resposta.promessa);
+    await abrirInicio();
+    expect(screen.queryByText("Segunda, 2 de novembro")).toBeNull();
+
+    resposta.resolver(resumoDeTeste());
+    await assentar();
+    expect(screen.getByText("Segunda, 2 de novembro", { exact: true })).toBeInTheDocument();
   });
 });
 
@@ -127,10 +217,12 @@ describe("fotos à espera (4.2, critério 2)", () => {
     expect(ligacaoDasFotos() !== null).toBe(temBotao);
   });
 
-  it("com 0 fotos NÃO há botão principal nenhum (nenhum `bg-acao`) em toda a página", async () => {
+  // R-03, D1/3.4: o dourado conta-se por `data-variante`; o destaque fica sem botão.
+  it("com 0 fotos NÃO há dourado nenhum em toda a página, mas o cartão de destaque fica", async () => {
     prepararApi(resumoDeTeste({ fotos_pendentes: 0 }));
     await abrirInicio();
-    expect(document.querySelector('[class*="bg-acao"]')).toBeNull();
+    expect(document.querySelector('[data-variante="dourado"]')).toBeNull();
+    expect(seccao(T.fotosTitulo).className).toContain(classesDeCartao("destaque"));
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
@@ -141,15 +233,15 @@ describe("fotos à espera (4.2, critério 2)", () => {
     expect(s.querySelector(".text-erro")).toBeNull();
   });
 
-  it("«Ir para a fila de fotos» é uma ligação (<a href=/gestao/galeria>) com o aspeto do Botao principal e `min-h-toque`; o ÚNICO dourado", async () => {
+  // R-03, 3.4 e foco 5: a ligação veste `classesDeBotao("dourado")` e declara a variante.
+  it("«Ir para a fila de fotos» é uma ligação (<a href=/gestao/galeria>) com o aspeto do Botao dourado (`classesDeBotao`) e `data-variante`; o ÚNICO dourado", async () => {
     await abrirInicio();
     const l = ligacaoDasFotos() as HTMLElement;
     expect(l.tagName).toBe("A");
     expect(l).toHaveAttribute("href", "/gestao/galeria");
-    expect(l.className).toMatch(/bg-acao/);
-    expect(l.className).toMatch(/min-h-toque/);
-    expect(l.className).toMatch(/px-6/);
-    expect(document.querySelectorAll('[class*="bg-acao"]')).toHaveLength(1);
+    expect(l).toHaveAttribute("data-variante", "dourado");
+    expect(l.className).toBe(classesDeBotao("dourado"));
+    expect(document.querySelectorAll('[data-variante="dourado"]')).toHaveLength(1);
   });
 
   it("tocar leva a /gestao/galeria pelo `navegar` (muda o endereço, sem recarregar)", async () => {
@@ -283,23 +375,37 @@ describe("próximos eventos (4.3, critério 3)", () => {
   });
 });
 
-describe("novos registos (4.3)", () => {
-  it.each([
-    [0, T.registos0],
-    [1, T.registos1],
-    [2, T.registosN(2)],
-    [37, T.registosN(37)],
-  ])("%i: «%s»", async (n, frase) => {
+describe("novos registos (4.3; R-03, Tarefa 12, decisão 2)", () => {
+  // R-03, Tarefa 12 (decisão 2 do Tomás, 2026-11-30): o número grande, como na maqueta, e por
+  // baixo a janela «nos últimos 7 dias». O número é o `novos_registos` do resumo, tal e qual.
+  it.each([0, 1, 2, 37])("%i: o número grande e «nos últimos 7 dias»", async (n) => {
     prepararApi(resumoDeTeste({ novos_registos: n }));
     await abrirInicio();
-    expect(seccao(T.registosTitulo)).toHaveTextContent(frase);
+    const regiao = seccao(T.registosTitulo);
+    const numero = within(regiao).getByText(String(n), { exact: true });
+    expect(numero.className).toMatch(/font-titulo text-destaque text-texto/);
+    expect(numero.className).not.toMatch(/font-(normal|medio|forte)/);
+    expect(regiao).toHaveTextContent(`${String(n)} ${T.registosJanela}`);
+    // O número e a janela leem-se juntos: «5 nos últimos 7 dias».
+    expect(numero.parentElement).toHaveTextContent(
+      new RegExp(`^${String(n)} ${T.registosJanela}$`),
+    );
   });
 
-  it("o zero é uma frase de facto: não diz «ainda», nem «formulário», nem «tenta outra vez»", async () => {
+  it("o número vem depois do <h2> (o título da região lê-se primeiro)", async () => {
+    prepararApi(resumoDeTeste({ novos_registos: 5 }));
+    await abrirInicio();
+    const regiao = seccao(T.registosTitulo);
+    const h2 = within(regiao).getByRole("heading", { level: 2 });
+    const numero = within(regiao).getByText("5", { exact: true });
+    expect(h2.compareDocumentPosition(numero) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("o zero é um número de facto: não diz «ainda», nem «formulário», nem «tenta outra vez»", async () => {
     prepararApi(resumoVazio());
     await abrirInicio();
     const texto = seccao(T.registosTitulo).textContent ?? "";
-    expect(texto).toContain(T.registos0);
+    expect(texto).toContain(`0 ${T.registosJanela}`);
     expect(texto).not.toMatch(/ainda|formul[áa]rio|tenta|existe|erro/i);
   });
 
@@ -345,11 +451,12 @@ describe("a carregar (4.4, critério 4)", () => {
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(document.body.textContent).not.toMatch(/\d/);
     expect(screen.queryByText(T.fotos0)).toBeNull();
-    expect(screen.queryByText(T.registos0)).toBeNull();
+    expect(screen.queryByText(T.registosJanela)).toBeNull();
     expect(screen.queryByText(T.erroTitulo)).toBeNull();
   });
 
-  it("barras `w-1/2` (uma por <h2>) e `w-3/4` (uma por corpo), em `bg-fio-interno`", async () => {
+  // R-03, D3.4: o esqueleto é `bg-esqueleto` em cartões (um destaque e dois papéis).
+  it("barras `w-1/2` (uma por <h2>) e `w-3/4` (uma por corpo), em `bg-esqueleto`, num destaque e dois papéis", async () => {
     resumoFalso.mockReturnValue(pendente<never>().promessa);
     await abrirInicio();
     const html = esqueletos()
@@ -357,7 +464,11 @@ describe("a carregar (4.4, critério 4)", () => {
       .join("");
     expect((html.match(/w-1\/2/g) ?? []).length).toBeGreaterThanOrEqual(3);
     expect((html.match(/w-3\/4/g) ?? []).length).toBeGreaterThanOrEqual(3);
-    expect(html).toMatch(/bg-fio-interno/);
+    expect(html).toMatch(/bg-esqueleto/);
+    expect(html).not.toMatch(/bg-fio-interno/);
+    expect((html.match(/superficie-destaque/g) ?? []).length).toBe(1);
+    expect((html.match(/superficie-papel/g) ?? []).length).toBe(2);
+    expect(html).toMatch(/min-h-toque/);
   });
 
   it("quando o resumo chega, o esqueleto sai e aparecem as três secções", async () => {
@@ -398,13 +509,15 @@ describe("erro (4.4, critério 4): NUNCA zeros", () => {
       expect(seccoes()).toHaveLength(0);
       expect(h2s()).toHaveLength(0);
       expect(screen.queryAllByRole("link")).toHaveLength(0);
-      for (const frase of [T.fotos0, T.registos0, T.eventosVazio]) {
+      for (const frase of [T.fotos0, T.registosJanela, T.eventosVazio]) {
         expect(
           screen.queryByText(frase),
           `«${frase}» é «não há nada»: não pode existir num erro`,
         ).toBeNull();
       }
       expect(document.body.textContent).not.toMatch(/\bHá \d|Houve \d/);
+      // R-03, Tarefa 12: nem a data de hoje nem o número grande; no erro não há algarismos.
+      expect(document.body.textContent).not.toMatch(/\d/);
       expect(document.body.textContent).not.toContain(MENSAGEM_DO_BACKEND);
       expect(h1()).toHaveTextContent(T.titulo);
     },

@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { useId } from "react";
 
 import { Botao } from "../../../components/ui/Botao";
+import { classesDeCartao } from "../../../components/ui/Cartao";
 import { enderecoDaImagem, type FotoPendente } from "../../../lib/api/gestao-fotos";
 import { quandoFoiEnviada } from "./quando-foi-enviada";
 import { TEXTOS, altDaFoto } from "./textos";
@@ -71,8 +72,8 @@ export function FotoEmModeracao({
   const quando = quandoFoiEnviada(foto.criada_em, agora);
 
   return (
-    <div className="flex flex-col gap-3 lg:w-3/5">
-      <div className="flex aspect-foto w-full items-center justify-center overflow-hidden rounded-cartao border border-fio-interno bg-fundo">
+    <div className={`${classesDeCartao("papel")} flex flex-col gap-3 p-4 lg:w-3/5`}>
+      <div className="flex aspect-foto w-full items-center justify-center overflow-hidden rounded-pequeno border border-fio-interno bg-fundo">
         {fase === "sem-ligacao" && (
           <div className="flex flex-col items-center gap-3 p-4 text-center">
             <p className="text-corpo text-texto">{TEXTOS.fotoSemLigacao}</p>
@@ -129,7 +130,7 @@ export function FotoEmModeracao({
         <div className="col-span-3 [&>button]:min-h-grande">
           <Botao
             larguraTotal
-            variante="principal"
+            variante="dourado"
             descritoPor={idDaLinhaDaFoto}
             desativado={aprovarInerte}
             aTrabalhar={aAprovar}

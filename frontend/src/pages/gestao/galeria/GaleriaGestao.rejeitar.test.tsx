@@ -122,14 +122,28 @@ describe("a folha «Tem a certeza?»", () => {
     expect(confirmar().className).toMatch(/bg-perigo/);
     expect(cancelar().className).not.toMatch(/bg-perigo/);
     for (const b of within(f).getAllByRole("button")) {
-      expect(b.className, "o dourado confirmava uma destruição").not.toMatch(/bg-acao/);
+      // R-03: `bg-acao` é agora o principal bordo-noite; o dourado mede-se por `data-variante`.
+      expect(b, "o dourado confirmava uma destruição").not.toHaveAttribute(
+        "data-variante",
+        "dourado",
+      );
+      expect(b.className).not.toMatch(/bg-dourada/);
     }
   });
 
   it("na página, o «Rejeitar» não é vermelho nem dourado (contorno) e o «Aprovar» é o dourado", async () => {
     await abrirGaleria();
-    expect(botaoRejeitar().className).not.toMatch(/bg-perigo|bg-acao/);
-    expect(botaoAprovar().className).toMatch(/bg-acao/);
+    // R-03: o «Aprovar» é o dourado do ecrã, medido por `data-variante` e não pelo `bg-acao`
+    // (o `--cor-acao` do painel e do destaque deixou de ser dourado, D1).
+    expect(botaoRejeitar().className).not.toMatch(/bg-perigo|bg-dourada/);
+    expect(botaoRejeitar()).not.toHaveAttribute("data-variante", "dourado");
+    expect(botaoAprovar()).toHaveAttribute("data-variante", "dourado");
+    expect(botaoAprovar().closest("div")?.className).toMatch(/min-h-grande/);
+    expect(botaoRejeitar().closest("div")?.className).toMatch(/min-h-grande/);
+    expect(
+      document.querySelectorAll('[data-variante="dourado"]'),
+      "um só dourado no ecrã",
+    ).toHaveLength(1);
   });
 
   it("«Cancelar»: ZERO pedidos, a folha fecha, a foto fica, sem aviso", async () => {

@@ -306,23 +306,27 @@
    */
   --altura-etiqueta: calc(var(--texto-corpo) * var(--entrelinha-corpo) + 2 * var(--espaco-1));
 
-  /* A altura da barra de navegação da gestão no telemóvel (F4-01, 5.2): dois
-     `--espaco-2` de folga, o ícone de 24 px, `--espaco-1` entre ele e o rótulo,
-     o rótulo de 14 px a 21 px de entrelinha e o fio de cima. Um token e não um
-     literal: o `<main>` desconta-a, o Aviso temporário assenta por cima dela e
-     as duas contas têm de dar o mesmo número. O teste ponta a ponta mede a
-     altura real da barra contra este valor: se a entrelinha do rótulo não der
-     21 px, corrige-se o token, não o teste. */
+  /* A altura da barra flutuante da gestão no telemóvel (R-03, secção 2; era a
+     barra fixa da F4-01, 5.2): o `p-2` da barra, o `py-1` da ligação, o ícone
+     de 24 px, o `gap-1` entre ele e o rótulo e o rótulo de 14 px a 21 px de
+     entrelinha (73 px). Sem o fio: a barra flutuante não o tem. O teste ponta
+     a ponta mede a altura real da barra contra este valor: se a entrelinha do
+     rótulo não der 21 px, corrige-se o token, não o teste. */
   --altura-barra-gestao: calc(
-    2 * var(--espaco-2) + 24px + var(--espaco-1) + 21px + var(--contorno-fino)
+    2 * var(--espaco-2) + 2 * var(--espaco-1) + 24px + var(--espaco-1) + 21px
   );
+
+  /* A folga da barra flutuante aos lados e em baixo (R-03, secção 2). */
+  --folga-barra-gestao: var(--espaco-3);
+
+  /* O que a barra flutuante tapa em baixo: a altura mais a folga (85 px). É
+     daqui que o `<main>`, o Aviso temporário e a barra de guardar das
+     Definições descontam, e não da altura: as três contas dão o mesmo
+     número. */
+  --ocupacao-barra-gestao: calc(var(--altura-barra-gestao) + var(--folga-barra-gestao));
 
   /* A coluna lateral da gestão a partir de 1024 px (F4-01, 5.3). */
   --largura-menu-gestao: 240px;
-
-  /* A barra de 2 px que marca o destino ativo na barra inferior da gestão
-     (F4-01, 5.2): o estado ativo não é só cor. */
-  --espessura-marca-ativa: 2px;
 
   /* Interruptor: carril 48 × 28 com o manípulo de 24 e --espaco-1 de folga.
      O 28 e o 20 não são passos da escala de espaçamento (não há 28 px nos sete
@@ -351,8 +355,11 @@
  * significa. É o que torna a armadilha do dourado sobre creme impossível por
  * distração: para a cometer é preciso escrever `dourado-latao` à mão, e isso é
  * uma linha que salta num diff (e que `cores-so-nos-tokens.test.ts` recusa).
+ *
+ * R-03, D2: até ao R-02 o `:root` era o escuro e partilhava este bloco. O
+ * `:root` passou a creme (o bloco de `.superficie-creme`, mais abaixo), por
+ * isso o escuro declara aqui **todos** os papéis, como o painel.
  */
-:root,
 .superficie-escura {
   --cor-fundo-local: var(--cor-bordo-noite);
   --cor-texto: var(--cor-creme-papel);
@@ -372,7 +379,17 @@
    * Verificado no browser antes de escrever isto.
    */
   --cor-fio-interno: color-mix(in srgb, var(--cor-creme-sombra) 55%, var(--cor-fundo-local));
+  /*
+   * O esqueleto nos escuros (R-03, D3): o creme-sombra a 30 % sobre o fundo
+   * local, 2,01 contra o bordô noite (1,98 no painel, 1,89 no destaque).
+   * Repetido em cada âmbito, pela armadilha do `--cor-fio-interno` acima:
+   * herdado do `:root` creme, chegava resolvido contra o creme e dava 5,10
+   * contra o bordo-tomazia, mais forte que o texto suave.
+   */
+  --cor-esqueleto: color-mix(in srgb, var(--cor-creme-sombra) 30%, var(--cor-fundo-local));
   --cor-foco: var(--cor-dourado-latao);
+  /* O escuro mantém a ação dourada (R-03, D1.3): na gestão é só a barra de
+     navegação, que não tem botões; no público, o Visualizador e o rodapé. */
   --cor-acao: var(--cor-dourado-latao);
   --cor-texto-sobre-acao: var(--cor-bordo-noite);
   /*
@@ -411,12 +428,13 @@
 }
 
 /*
- * O painel é o escuro com fundo vinho: a Folha e o Aviso. Até ao R-01
- * declarava só o fundo e o fio, e o resto herdava-se da página, que era
- * sempre escura. No R-02 a página passa a creme, e uma Folha aberta lá
- * herdava o creme: ação e borda dourada bordo-noite, controlos papel, tudo
- * sobre o vinho. Por isso **declara todos os papéis** (R-01 / ADR 0023), com
- * os valores do escuro, como o papel e o destaque.
+ * O painel é o escuro com fundo vinho: o Aviso (e a Folha até ao R-03, que
+ * a passou ao papel, D1). Até ao R-01 declarava só o fundo e o fio, e o
+ * resto herdava-se da página, que era sempre escura. No R-02 a página passa
+ * a creme, e uma Folha aberta lá herdava o creme: ação e borda dourada
+ * bordo-noite, controlos papel, tudo sobre o vinho. Por isso **declara todos
+ * os papéis** (R-01 / ADR 0023), com os valores do escuro, como o papel e o
+ * destaque — menos a ação, que é creme-papel desde o R-03 (D1.2).
  */
 .superficie-painel {
   --cor-fundo-local: var(--cor-bordo-vinho);
@@ -430,9 +448,14 @@
      3,33, que ainda passava — mas por acaso, e no dia em que a paleta mexer
      ninguém dava por isso. */
   --cor-fio-interno: color-mix(in srgb, var(--cor-creme-sombra) 55%, var(--cor-fundo-local));
+  /* Repetido de propósito (R-03, D3): ver a nota de `--cor-esqueleto` no escuro. */
+  --cor-esqueleto: color-mix(in srgb, var(--cor-creme-sombra) 30%, var(--cor-fundo-local));
   --cor-pontilhado: var(--cor-creme-sombra);
   --cor-foco: var(--cor-dourado-latao);
-  --cor-acao: var(--cor-dourado-latao);
+  /* Creme-papel e não dourado (R-03, D1.2): o painel fica só com o Aviso
+     temporário, que não tem principal, e um principal ou um Chip ativo que
+     um dia lá apareça sai creme (11,70) e não um segundo dourado. */
+  --cor-acao: var(--cor-creme-papel);
   --cor-texto-sobre-acao: var(--cor-bordo-noite);
   --cor-acao-dourada: var(--cor-dourado-latao);
   --cor-texto-sobre-dourada: var(--cor-bordo-noite);
@@ -445,6 +468,9 @@
 }
 
 /*
+ * O creme, e desde o R-03 também o `:root` (D2): a página da gestão e a
+ * pública são creme, e o `<body>` pinta-se daqui.
+ *
  * O creme é onde tudo troca. **Três** linhas e não uma, porque no creme elas
  * divergem todas:
  *
@@ -462,6 +488,7 @@
  *    campo tira a calma ao cartão. Fica a meio caminho, derivada dos mesmos
  *    dois tokens: 3,49 contra o creme.
  */
+:root,
 .superficie-creme {
   --cor-fundo-local: var(--cor-creme-papel);
   --cor-texto: var(--cor-bordo-noite);
@@ -478,13 +505,11 @@
    * contra o papel — é decorativo e `aria-hidden`, por isso a 1.4.11 não se
    * aplica, mas lê-se como forma.
    *
-   * Só no creme e no papel, e **repetido em cada um**, pela armadilha do
-   * `--cor-fio-interno`: um `var(--cor-fundo-local)` congela onde é
-   * declarado. Os escuros não o declaram, e o `bg-esqueleto` do Tailwind cai
-   * para o `--cor-fio-interno` deles (`var(--cor-esqueleto,
-   * var(--cor-fio-interno))`). Atenção à herança: um painel ou um destaque
-   * dentro do creme herda daqui o valor já resolvido contra o creme; hoje
-   * não há esqueleto nenhum num desses âmbitos.
+   * **Repetido em cada âmbito** (R-03, D3: era só no creme e no papel), pela
+   * armadilha do `--cor-fio-interno`: um `var(--cor-fundo-local)` congela
+   * onde é declarado, e um painel ou um destaque dentro do creme herdava
+   * daqui o valor já resolvido contra o creme. Os escuros declaram o seu
+   * (creme-sombra a 30 %), e o `bg-esqueleto` do Tailwind já não tem recurso.
    */
   --cor-esqueleto: color-mix(in srgb, var(--cor-bordo-tomazia) 35%, var(--cor-fundo-local));
   --cor-foco: var(--cor-bordo-tomazia);
@@ -493,6 +518,10 @@
      bordo-tomazia fica para o texto suave, a marca e os contornos. */
   --cor-acao: var(--cor-bordo-noite);
   --cor-texto-sobre-acao: var(--cor-creme-papel);
+  /* Herdadas do `:root` até ao R-02, quando o `:root` era o escuro; com o
+     `:root` creme, o bloco declara-as (R-03, D2). */
+  --cor-acao-dourada: var(--cor-dourado-latao);
+  --cor-texto-sobre-dourada: var(--cor-bordo-noite);
   --cor-contorno-dourada: var(--cor-bordo-noite);
   --cor-fundo-controlo: var(--cor-papel);
   --cor-perigo: var(--cor-erro-creme);
@@ -560,9 +589,15 @@
   --cor-contorno: var(--cor-creme-sombra);
   --cor-contorno-superficie: var(--cor-creme-sombra);
   --cor-fio-interno: color-mix(in srgb, var(--cor-creme-sombra) 55%, var(--cor-fundo-local));
+  /* Repetido de propósito (R-03, D3): ver a nota de `--cor-esqueleto` no escuro. */
+  --cor-esqueleto: color-mix(in srgb, var(--cor-creme-sombra) 30%, var(--cor-fundo-local));
   --cor-pontilhado: var(--cor-creme-sombra);
   --cor-foco: var(--cor-creme-papel);
-  --cor-acao: var(--cor-dourado-latao);
+  /* Creme-papel e não dourado (R-03, D1.2): o destaque é o cartão de fotos do
+     Início, a faixa do Entrar e o bloco da data, e nenhum tem principal. Um
+     que lá apareça sai creme (9,95) e não um segundo dourado; o "Entrar" é o
+     Botão `dourado`, que não usa este papel. */
+  --cor-acao: var(--cor-creme-papel);
   --cor-texto-sobre-acao: var(--cor-bordo-noite);
   --cor-acao-dourada: var(--cor-dourado-latao);
   --cor-texto-sobre-dourada: var(--cor-bordo-noite);

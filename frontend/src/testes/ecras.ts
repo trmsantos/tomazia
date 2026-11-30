@@ -182,6 +182,8 @@ export const FICHEIROS_DA_F4_04 = [
 export const FICHEIROS_DA_F4_05B = [
   "src/pages/gestao/inicio/InicioGestao.tsx",
   "src/pages/gestao/inicio/textos.ts",
+  // R-03, Tarefa 12: a data de hoje no cabeçalho do Início.
+  "src/pages/gestao/inicio/data-de-hoje.ts",
   "src/pages/gestao/clientes/ClientesGestao.tsx",
   "src/pages/gestao/clientes/LinhaDoCliente.tsx",
   "src/pages/gestao/clientes/FolhaEliminarCliente.tsx",

@@ -11,10 +11,12 @@
  *    de ser verdade sete vezes seguidas por acaso. Usa `outline` e não o
  *    `ring-*` do Tailwind: acompanha o `border-radius`, não precisa das
  *    variáveis `--tw-ring-*` e não traz um `#fff` por omissão.
- *  - **`color-scheme: dark`.** Sem isto o Chrome pinta o preenchimento
- *    automático com a caixa azul-clara por cima do bordô, e no
- *    `/gestao/entrar` o texto da password deixa de se ler. É um defeito que
- *    só aparece a quem tem a password guardada — provavelmente só o dono.
+ *  - **`color-scheme` por âmbito** (R-03, D2). Era `dark` no `:root`, para
+ *    o Chrome não pintar o preenchimento automático azul-claro sobre o
+ *    bordô. Com o `:root` creme passa a `light` nos claros e `dark` nos
+ *    escuros: os ícones do `<input type="date">`/`time` e a seta do
+ *    `<select>` desenham-se pelo `color-scheme`, e com o `dark` herdado
+ *    ficavam creme sobre o papel das Folhas (≈ 1,2) e desapareciam.
  */
 import { join } from "node:path";
 
@@ -53,11 +55,45 @@ describe("src/styles/global.css", () => {
     expect(global()).not.toMatch(/outline:\s*(none|0)\b/);
   });
 
-  it("põe o esquema escuro e a cor de realce, para o autofill não ficar ilegível", () => {
+  it("o color-scheme é por âmbito: light no :root, no creme e no papel; dark nos três escuros", () => {
+    // R-03, D2: era `color-scheme: dark` no `:root`. Com o `:root` creme, o
+    // `dark` herdado desenhava os ícones dos campos de data e hora e a seta
+    // do `<select>` em creme sobre o papel das Folhas. A cor computada (o
+    // que chega mesmo ao campo) prova-se em `e2e/componentes.spec.ts`.
     const texto = global();
+    // Cada bloco mais interior, sem comentários: o seletor é o texto entre
+    // a chaveta anterior e a que abre o bloco (o `@layer base {` fica fora).
+    const semComentarios = texto.replace(/\/\*[\s\S]*?\*\//g, "");
+    const esquemaDe = (seletor: string): string[] => {
+      const valores: string[] = [];
+      for (const bloco of semComentarios.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        const seletores = (bloco[1] ?? "").split(",").map((um) => um.trim());
+        if (!seletores.includes(seletor)) continue;
+        const declaracao = /color-scheme:\s*([a-z]+)/.exec(bloco[2] ?? "");
+        if (declaracao?.[1] !== undefined) valores.push(declaracao[1]);
+      }
+      return valores;
+    };
+    expect(
+      [...semComentarios.matchAll(/color-scheme:/g)].length,
+      "guarda: não encontrei nenhum color-scheme no global.css — falha de leitura",
+    ).toBeGreaterThan(0);
 
-    expect(texto).toMatch(/color-scheme:\s*dark/);
-    expect(texto).toMatch(/accent-color:\s*var\(--cor-creme-papel\)/);
+    const esperados: Record<string, string> = {
+      ":root": "light",
+      ".superficie-creme": "light",
+      ".superficie-papel": "light",
+      ".superficie-escura": "dark",
+      ".superficie-painel": "dark",
+      ".superficie-destaque": "dark",
+    };
+    for (const [seletor, esquema] of Object.entries(esperados)) {
+      expect(esquemaDe(seletor), `${seletor}: um só color-scheme, ${esquema}`).toEqual([esquema]);
+    }
+  });
+
+  it("a cor de realce fica creme-papel (R-03, D2: não há caixa nativa visível)", () => {
+    expect(global()).toMatch(/accent-color:\s*var\(--cor-creme-papel\)/);
   });
 
   it("respeita prefers-reduced-motion", () => {
@@ -413,5 +449,54 @@ describe("os três tokens da barra fixa", () => {
       "--alvo-toque",
     );
     expect(barra).toContain("--contorno-fino");
+  });
+});
+
+/**
+ * R-03, secção 2 — a barra flutuante da gestão.
+ *
+ * **Prova:** que a barra se conta em três tokens (altura, folga e ocupação),
+ * que o que a barra tapa em baixo é a **ocupação** (o `<main>`, o Aviso e a
+ * barra de guardar descontam-na) e que saem a barra de 2 px do ativo e o
+ * ativo da coluna, que a cápsula substitui (3.1).
+ *
+ * **Deixa passar:** o valor computado (73 px e 85 px). Esse mede-se em
+ * `e2e/gestao.spec.ts`, contra o `<nav>` desenhado.
+ */
+describe("R-03, secção 2: a barra flutuante da gestão", () => {
+  it("a altura é a conta da barra sem fio, e a ocupação soma-lhe a folga", () => {
+    const raiz = blocosDosTokens().get(":root");
+    expect(raiz, "não consegui ler o :root do tokens.css").toBeDefined();
+    const altura = raiz?.get("--altura-barra-gestao") ?? "";
+    const folga = raiz?.get("--folga-barra-gestao") ?? "";
+    const ocupacao = raiz?.get("--ocupacao-barra-gestao") ?? "";
+
+    // O `p-2` da barra, o `py-1` da ligação, o ícone, o `gap-1` e o rótulo.
+    expect(altura.replace(/\s+/g, "")).toBe(
+      "calc(2*var(--espaco-2)+2*var(--espaco-1)+24px+var(--espaco-1)+21px)",
+    );
+    expect(altura, "a barra flutuante não tem fio").not.toContain("--contorno-fino");
+    expect(folga).toBe("var(--espaco-3)");
+    expect(ocupacao).toBe("calc(var(--altura-barra-gestao) + var(--folga-barra-gestao))");
+    expect(raiz?.has("--espessura-marca-ativa"), "a barra de 2 px do ativo sai").toBe(false);
+  });
+
+  it("o <main>, o Aviso e a barra descontam a ocupação, e o ativo da coluna sai", () => {
+    const texto = global().replace(/\/\*[\s\S]*?\*\//g, "");
+
+    expect(texto).toMatch(
+      /\.folga-da-barra-da-gestao\s*\{\s*padding-bottom:\s*calc\(\s*var\(--ocupacao-barra-gestao\)\s*\+\s*env\(safe-area-inset-bottom,\s*0px\)\s*\+\s*var\(--espaco-4\)\s*\)/,
+    );
+    expect(texto).toMatch(
+      /\.aviso-sobre-a-barra-da-gestao > div\s*\{\s*bottom:\s*var\(--ocupacao-barra-gestao\)/,
+    );
+    expect(texto).toMatch(
+      /\.barra-flutuante-da-gestao\s*\{\s*bottom:\s*calc\(\s*var\(--folga-barra-gestao\)\s*\+\s*env\(safe-area-inset-bottom,\s*0px\)\s*\)/,
+    );
+    expect(texto).toMatch(
+      /@screen lg\s*\{\s*\.barra-flutuante-da-gestao\s*\{\s*bottom:\s*auto;?\s*\}/,
+    );
+    expect(texto).not.toContain("ativo-na-coluna-da-gestao");
+    expect(texto).not.toContain("--altura-barra-gestao) + env");
   });
 });

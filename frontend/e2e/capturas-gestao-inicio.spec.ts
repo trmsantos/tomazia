@@ -27,7 +27,10 @@ test.describe("telemóvel, 390 × 844", () => {
     await abrirInicio(page, { fotosPendentes: 3, novosRegistos: 2 });
     await expect(page.getByText(T.fotosN(3))).toBeVisible();
     await expect(page.getByRole("link", { name: T.irParaAFila })).toBeVisible();
-    await expect(page.getByText(T.registosN(2))).toBeVisible();
+    // R-03, Tarefa 12 (decisão 2): o número grande no lugar da frase.
+    await expect(page.getByRole("region", { name: T.registosTitulo })).toContainText(
+      `2 ${T.registosJanela}`,
+    );
     await expect(page.locator("main li")).toHaveCount(3);
     await axeSemViolacoesGraves(page, "inicio-390");
     await alvosDe44(page, "inicio-390");
@@ -40,7 +43,9 @@ test.describe("telemóvel, 390 × 844", () => {
     await abrirInicio(page, { fotosPendentes: 0, eventos: [], novosRegistos: 0 });
     await expect(page.getByText(T.fotos0)).toBeVisible();
     await expect(page.getByText(T.eventosVazio)).toBeVisible();
-    await expect(page.getByText(T.registos0)).toBeVisible();
+    await expect(page.getByRole("region", { name: T.registosTitulo })).toContainText(
+      `0 ${T.registosJanela}`,
+    );
     await expect(page.getByRole("link", { name: T.irParaAFila })).toHaveCount(0);
     await axeSemViolacoesGraves(page, "inicio-sem-fotos-390");
     await alvosDe44(page, "inicio-sem-fotos-390");

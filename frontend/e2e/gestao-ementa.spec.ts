@@ -9,6 +9,7 @@ import {
 } from "../src/testes/gestao";
 import { fingirApiDeEmenta, pedidosDe, type ServidorDeEmenta } from "./apoio/gestao-ementa";
 import { fingirApiDeSessao } from "./apoio/gestao";
+import { medirDourados, medirNaFolha, provaDoMedidor } from "./apoio/dourados";
 
 /**
  * F4-02 — a ementa na gestão no browser, a 390 × 844 com toque (e a 1024 × 768
@@ -393,6 +394,18 @@ test.describe("adicionar e editar produto", () => {
     expect(pedidosDe(servidor, "PATCH").map((p) => p.corpo)).toEqual([{ nome: "Tinto da casa" }]);
   });
 
+  // R-03, Tarefa 8: a seta do <select> da Folha do produto desenha-se escura sobre o papel; o
+  // `color-scheme` é o que a decide (o browser não expõe a cor da seta).
+  test("o <select> da Folha do produto tem color-scheme light", async ({ page }) => {
+    await abrir(page);
+    await page.getByRole("button", { name: VINHO, exact: true }).tap();
+    const folha = page.getByRole("dialog", { name: T.tituloEditar });
+    const esquema = await folha
+      .getByLabel(T.etiquetaCategoria)
+      .evaluate((el) => ({ tag: el.tagName, esquema: getComputedStyle(el).colorScheme }));
+    expect(esquema).toEqual({ tag: "SELECT", esquema: "light" });
+  });
+
   test("editar a categoria: aparece no fim da outra", async ({ page }) => {
     const servidor = await abrir(page);
     await page.getByRole("button", { name: VINHO, exact: true }).tap();
@@ -420,6 +433,45 @@ test.describe("pesquisa e estados", () => {
     await expect(page.getByRole("button", { name: "Café duplo", exact: true })).toBeVisible();
     await page.getByLabel(T.pesquisa).fill("zzzz");
     await expect(page.getByText(T.semResultados)).toBeVisible();
+  });
+
+  // R-03, Tarefa 12 (decisão 6 do Tomás, 2026-11-30): a lupa da ementa pública dentro do campo,
+  // decorativa. O nome do campo não muda, a lupa fica dentro da caixa, à esquerda, centrada na
+  // altura, e o texto escrito começa depois dela (não a tapa nem é tapado). O axe continua limpo.
+  test("a lupa no campo de pesquisa: dentro da caixa, à esquerda, antes do texto; o nome não muda", async ({
+    page,
+  }) => {
+    await abrir(page, "/gestao/ementa");
+    const campo = page.getByRole("textbox", { name: T.pesquisa, exact: true });
+    await expect(campo).toBeVisible();
+    const lupa = page.locator("main svg").filter({ has: page.locator('circle[r="6"]') });
+    await expect(lupa, "uma lupa só na ementa da gestão").toHaveCount(1);
+    await expect(lupa).toHaveAttribute("aria-hidden", "true");
+
+    await campo.fill("Café");
+    const c = await campo.boundingBox();
+    const l = await lupa.boundingBox();
+    const inicioDoTexto = await campo.evaluate(
+      (no) =>
+        parseFloat(getComputedStyle(no).paddingLeft) +
+        parseFloat(getComputedStyle(no).borderLeftWidth),
+    );
+    expect(c, "guarda: o campo tem caixa").not.toBeNull();
+    expect(l, "guarda: a lupa tem caixa").not.toBeNull();
+    if (c === null || l === null) return;
+    expect(l.width, "a lupa tem 24 px").toBeCloseTo(24, 0);
+    expect(l.x, "dentro do campo, à esquerda").toBeGreaterThan(c.x);
+    expect(l.y).toBeGreaterThanOrEqual(c.y);
+    expect(l.y + l.height).toBeLessThanOrEqual(c.y + c.height);
+    expect(Math.abs(l.y + l.height / 2 - (c.y + c.height / 2)), "centrada na altura").toBeLessThan(
+      1.5,
+    );
+    expect(l.x + l.width, "o texto começa depois da lupa").toBeLessThanOrEqual(c.x + inicioDoTexto);
+    // Tocar na lupa leva ao campo (não apanha o toque).
+    await campo.blur();
+    await page.mouse.click(l.x + l.width / 2, l.y + l.height / 2);
+    await expect(campo).toBeFocused();
+    await semViolacoesGraves(page, "ementa com a lupa");
   });
 
   test("regra 10 no GET: abortar é erro (nunca vazio); [] é vazio (nunca erro)", async ({
@@ -570,5 +622,208 @@ test.describe("acessibilidade (Q-03) e alvos (Q-04), a 390 × 844", () => {
     await expect(
       page.locator("li", { hasText: VINHO }).getByRole("switch", { name: T.etiquetaDisponivel }),
     ).toBeFocused();
+  });
+});
+
+/**
+ * R-03, 3.6 — a ementa no estilo B, medida pelo que está pintado. Os controlos da
+ * F4-02 (D4) não mudam e têm os testes acima.
+ */
+test.describe("estilo B (R-03)", () => {
+  async function semDourado(page: Page, ecra: string): Promise<void> {
+    await provaDoMedidor(page);
+    const medicao = await medirDourados(page);
+    expect(medicao.vistos, `[${ecra}] o medidor leu algo`).toBeGreaterThan(0);
+    expect(
+      medicao.dourados.filter((d) => d.alcancavel).map((d) => d.descricao),
+      `[${ecra}] a ementa não tem dourado (R-03.md 3.6)`,
+    ).toEqual([]);
+  }
+
+  test("nenhum dourado: lista, edição do preço, modo ordenar e Folha", async ({ page }) => {
+    await abrir(page);
+    await semDourado(page, "lista");
+    await page.getByRole("button", { name: nomeDoPreco(VINHO, "6,50 €") }).tap();
+    await semDourado(page, "preço em edição");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: T.ordenar }).tap();
+    await semDourado(page, "ordenar");
+    await page.getByRole("button", { name: T.cancelar }).tap();
+    await page.getByRole("button", { name: T.adicionarProduto }).tap();
+    const folha = page.getByRole("dialog");
+    await expect(folha).toBeVisible();
+    await medirNaFolha(
+      page,
+      "Folha",
+      folha.getByRole("button", { name: T.guardarProduto, exact: true }),
+      (ecra) => semDourado(page, ecra),
+    );
+  });
+
+  test("o chip ativo é uma cápsula bordo-noite, o inativo uma cápsula com borda, e a categoria não é um cartão", async ({
+    page,
+  }) => {
+    await abrir(page);
+    const nav = page.getByRole("navigation", { name: T.navegacaoDeCategorias });
+    const lidos = await nav.getByRole("link").evaluateAll((ligacoes) => {
+      const bordo = (() => {
+        const p = document.createElement("span");
+        p.style.color = "var(--cor-bordo-noite)";
+        document.body.append(p);
+        const c = getComputedStyle(p).color;
+        p.remove();
+        return c;
+      })();
+      return {
+        bordo,
+        chips: ligacoes.map((l) => {
+          const e = getComputedStyle(l);
+          return {
+            ativo: l.getAttribute("aria-current") === "true",
+            raio: Number.parseFloat(e.borderTopLeftRadius),
+            borda: Number.parseFloat(e.borderTopWidth),
+            fundo: e.backgroundColor,
+          };
+        }),
+      };
+    });
+    expect(lidos.chips.length).toBeGreaterThan(1);
+    for (const chip of lidos.chips) {
+      expect(chip.raio, "cápsula").toBeGreaterThan(20);
+      expect(chip.borda, "borda nos dois estados").toBeGreaterThan(0);
+    }
+    const ativos = lidos.chips.filter((c) => c.ativo);
+    expect(ativos).toHaveLength(1);
+    expect(ativos[0]?.fundo).toBe(lidos.bordo);
+
+    const categoria = page.locator("section[aria-labelledby]").first();
+    const fundo = await categoria.evaluate((no) => getComputedStyle(no).backgroundColor);
+    expect(fundo, "a categoria não é um cartão").toBe("rgba(0, 0, 0, 0)");
+    const produto = page.locator("li", { hasText: VINHO }).first();
+    const fundoDoProduto = await produto.evaluate((no) => getComputedStyle(no).backgroundColor);
+    expect(fundoDoProduto, "o produto é um cartão de papel").not.toBe("rgba(0, 0, 0, 0)");
+  });
+
+  test("a barra de ordenar fica colada ao topo e inteira acima da barra flutuante, a 390 e a 360", async ({
+    page,
+  }) => {
+    for (const largura of [390, 360]) {
+      await page.setViewportSize({ width: largura, height: 844 });
+      // Doze produtos: a lista tem de passar a janela, para a barra ter onde colar.
+      const longa: CategoriaGestao[] = [
+        {
+          id: 1,
+          nome: "Garrafeira",
+          slug: "garrafeira",
+          visivel: true,
+          produtos: Array.from({ length: 12 }, (_, n) =>
+            produtoDeTeste({
+              id: n + 1,
+              categoria_id: 1,
+              nome: `Vinho ${String(n + 1)}`,
+              preco_cent: 500 + n,
+            }),
+          ),
+        },
+      ];
+      await abrir(page, "/gestao/ementa?categoria=garrafeira", { categorias: longa });
+      await page.getByRole("button", { name: T.ordenar }).tap();
+      // A página tem de rolar mesmo: sem isso a barra nunca chega a colar e o teste não prova nada.
+      const rolagem = await page.evaluate(() => ({
+        total: document.documentElement.scrollHeight,
+        janela: window.innerHeight,
+      }));
+      expect(rolagem.total, `${largura}: a lista é mais alta do que a janela`).toBeGreaterThan(
+        rolagem.janela + 200,
+      );
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              window.scrollTo(0, document.documentElement.scrollHeight);
+              return (
+                window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
+              );
+            }),
+          { message: "a página rolou até ao fim" },
+        )
+        .toBe(true);
+      expect(await page.evaluate(() => window.scrollY), `${largura}: rolou`).toBeGreaterThan(0);
+      // Um frame estável: dois requestAnimationFrame antes de medir.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolver) => {
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                resolver();
+              });
+            });
+          }),
+      );
+      const barraDeOrdenar = page
+        .locator("section[aria-labelledby]")
+        .first()
+        .locator(".sticky")
+        .first();
+      const topoDoSticky = await barraDeOrdenar.evaluate((no) =>
+        Number.parseFloat(getComputedStyle(no).top),
+      );
+      const barra = await barraDeOrdenar.boundingBox();
+      const flutuante = await page.getByRole("navigation", { name: "Gestão" }).boundingBox();
+      expect(barra, `${largura}: a barra de ordenar`).not.toBeNull();
+      expect(flutuante, `${largura}: a barra flutuante`).not.toBeNull();
+      expect(barra?.y ?? -1, `${largura}: colada ao topo (top do sticky)`).toBeCloseTo(
+        topoDoSticky,
+        0,
+      );
+      expect(
+        (barra?.y ?? 0) + (barra?.height ?? 0),
+        `${largura}: acima da barra flutuante`,
+      ).toBeLessThanOrEqual(flutuante?.y ?? 0);
+      // E o fim da lista não fica tapado pela barra flutuante.
+      const ultimo = await page
+        .getByRole("button", { name: /^Mover .* para o fim$/ })
+        .last()
+        .boundingBox();
+      expect(
+        (ultimo?.y ?? 0) + (ultimo?.height ?? 0),
+        `${largura}: fim da lista`,
+      ).toBeLessThanOrEqual(flutuante?.y ?? 0);
+    }
+  });
+
+  test("a carregar: o esqueleto é feito pela primitiva, sem texto, com a região ocupada", async ({
+    page,
+  }) => {
+    await abrir(page, "/gestao/ementa", { atrasoMs: 1500, esperarLista: false });
+    const regiao = page.locator('main [aria-busy="true"]');
+    await expect(regiao).toBeVisible();
+    expect((await regiao.innerText()).trim()).toBe("");
+    await expect(regiao.locator(".bg-esqueleto")).not.toHaveCount(0);
+    await expect(regiao.locator(".bg-fio-interno")).toHaveCount(0);
+    await expect(regiao.locator(".min-w-preco-gestao")).toHaveCount(3);
+    await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+  });
+
+  test.describe("a 1024 × 768", () => {
+    test.use({ viewport: { width: 1024, height: 768 }, isMobile: false, hasTouch: false });
+
+    test("os alvos continuam de 44 px e a página não rola na horizontal", async ({ page }) => {
+      await abrir(page);
+      for (const alvo of [
+        page.getByRole("button", { name: nomeDoPreco(VINHO, "6,50 €") }),
+        page.getByRole("button", { name: VINHO, exact: true }),
+        page.getByRole("button", { name: T.ordenar }),
+        page.getByRole("button", { name: T.adicionarProduto }),
+      ]) {
+        const caixa = await alvo.boundingBox();
+        expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      const rola = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(rola).toBe(false);
+    });
   });
 });

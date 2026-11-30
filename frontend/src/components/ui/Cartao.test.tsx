@@ -9,7 +9,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { Cartao } from "./Cartao";
+import { Cartao, classesDeCartao } from "./Cartao";
 
 function classesDe(elemento: HTMLElement): string[] {
   return elemento.className.split(/\s+/).filter((classe) => classe.length > 0);
@@ -88,5 +88,34 @@ describe("Cartao", () => {
 
     expect(escondido?.getAttribute("aria-hidden")).toBe("true");
     expect(visivel?.hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  // R-03, D5: as classes do cartão sem o espaçamento, para os sítios onde o
+  // cartão é uma <section aria-labelledby>, um <ul> ou um <div> com lg:w-3/5,
+  // que o `Cartao` não aceita. Exatamente estas, sem mais nem menos.
+  it("R-03, D5: classesDeCartao devolve as classes de cada tom, sem o espaçamento", () => {
+    expect(classesDeCartao("papel")).toBe(
+      "superficie-papel rounded-cartao border-b border-contorno-superficie",
+    );
+    expect(classesDeCartao("destaque")).toBe(
+      "superficie-destaque cartao-destaque relative overflow-hidden rounded-grande",
+    );
+  });
+
+  it("R-03, D5: o Cartao é classesDeCartao mais o espaçamento, sem mudança de resultado", () => {
+    const { container } = render(
+      <>
+        <Cartao>a</Cartao>
+        <Cartao tom="destaque">b</Cartao>
+      </>,
+    );
+    const [papel, destaque] = [...container.children];
+
+    expect(papel?.getAttribute("class")).toBe(
+      "superficie-papel rounded-cartao border-b border-contorno-superficie p-4",
+    );
+    expect(destaque?.getAttribute("class")).toBe(
+      "superficie-destaque cartao-destaque relative overflow-hidden rounded-grande px-4 py-6",
+    );
   });
 });

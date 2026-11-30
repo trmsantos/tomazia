@@ -56,7 +56,7 @@ export const SELETOR_INTERATIVO =
 /**
  * As cinco superfícies do redesign B (R-01 / ADR 0023, secção 5 de
  * `docs/ecras/R-01.md`). O corpo da página não leva classe nenhuma: é o
- * `:root`, que tem os papéis do escuro.
+ * `:root`, que tem os papéis do creme (R-03, D2: eram os do escuro).
  */
 export const SUPERFICIES = ["escura", "painel", "creme", "papel", "destaque"] as const;
 

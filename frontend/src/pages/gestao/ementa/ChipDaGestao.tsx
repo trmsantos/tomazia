@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactElement, ReactNode, Ref } from "react";
 
+import { classesDeChip } from "../../../components/ui/Chip";
 import { juntar } from "../../../components/ui/juntar";
 
 /**
@@ -47,13 +48,7 @@ export function ChipDaGestao({
         if (parado) return;
         aoTocar();
       }}
-      className={juntar(
-        "inline-flex items-center justify-center whitespace-nowrap",
-        "min-h-toque min-w-toque px-4 rounded-pequeno",
-        "text-nota font-forte",
-        ativo ? "bg-acao text-sobre-acao" : "border border-contorno text-texto",
-        parado && "opacity-desativado cursor-not-allowed",
-      )}
+      className={juntar(classesDeChip(ativo), parado && "opacity-desativado cursor-not-allowed")}
     >
       {children}
     </a>

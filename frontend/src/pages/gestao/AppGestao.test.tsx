@@ -24,6 +24,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { classesDeCartao } from "../../components/ui/Cartao";
 import { entrar, quemSouEu, sair } from "../../lib/api/auth";
 import { obterDefinicoes } from "../../lib/api/gestao-definicoes";
 import { obterEmentaGestao } from "../../lib/api/gestao-ementa";
@@ -161,15 +162,21 @@ function pendente<T2>() {
 }
 
 describe("a guarda: a abrir", () => {
-  it("enquanto o /auth/eu não responde: «A abrir a gestão…» em role=status, sem moldura", async () => {
+  it("enquanto o /auth/eu não responde: o esqueleto da moldura, sem texto, sem role=status e sem ligações (R-03, D3.5)", async () => {
     quemSouEuFalso.mockReturnValue(new Promise(() => undefined));
     await abrir("/gestao/ementa");
 
-    const estado = screen.getByRole("status");
-    expect(estado).toHaveTextContent(T.nomeDoBar);
-    expect(estado).toHaveTextContent(T.aAbrir);
+    // R-03: saem «A abrir a gestão…» e o role=status; entra um <main aria-busy>.
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(T.aAbrir)).toBeNull();
+    const regiao = document.querySelector("main[aria-busy='true']");
+    expect(regiao, "a região em carga").not.toBeNull();
+    expect(regiao?.textContent).toBe("");
     expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("link")).toBeNull();
+    // A barra do esqueleto está lá, mas fora da árvore de acessibilidade.
+    expect(document.querySelector('[aria-hidden="true"].barra-flutuante-da-gestao')).not.toBeNull();
     expect(quemSouEuFalso).toHaveBeenCalledTimes(1);
   });
 
@@ -603,6 +610,56 @@ describe("Mais e «Sair» (7.2 a 7.4)", () => {
     expect(h1()).toHaveTextContent("Mais");
     expect(screen.getByRole("button", { name: T.sair })).toBeInTheDocument();
     expect(screen.queryByText(T.vazioTitulo)).toBeNull();
+  });
+
+  // R-03, 3.5: a lista do Mais é um cartão de papel agrupado, sem painel.
+  // R-03, Tarefa 12 (decisão 4): a ordem passou a Clientes, Definições.
+  it("«Mais» é um cartão de papel agrupado (sem painel), com Clientes, Definições e, fora dele, «Sair»", async () => {
+    await abrir("/gestao/mais");
+    const lista = within(screen.getByRole("main")).getByRole("list");
+    expect(lista.className).toContain(classesDeCartao("papel"));
+    expect(lista.className).toMatch(/w-full divide-y divide-fio-interno/);
+    expect(lista.className).not.toMatch(/superficie-painel|overflow-hidden/);
+    const ligacoes = within(lista).getAllByRole("link");
+    // R-03, Tarefa 12 (decisão 4 do Tomás): Clientes antes de Definições, como na maqueta.
+    expect(ligacoes.map((l) => l.getAttribute("href"))).toEqual([
+      "/gestao/mais/clientes",
+      "/gestao/mais/definicoes",
+    ]);
+    expect(lista).not.toContainElement(screen.getByRole("button", { name: T.sair }));
+  });
+
+  // R-03, Tarefa 12 (decisão 4 do Tomás, 2026-11-30): «Sair» em texto `perigo`, sem fundo e sem
+  // contorno visível, com os 44 px. O nome acessível, o `aria-busy`/`aria-disabled` a trabalhar e
+  // o comportamento ficam (são os testes de baixo).
+  it("«Sair» é o botão de texto `perigo-discreto`: `text-perigo`, sem fundo, 44 px", async () => {
+    await abrir("/gestao/mais");
+    const botao = screen.getByRole("button", { name: T.sair });
+    expect(botao).toHaveAttribute("data-variante", "perigo-discreto");
+    const classes = botao.className.split(/\s+/);
+    expect(classes).toContain("text-perigo");
+    expect(classes).toContain("border-transparent");
+    expect(classes).toContain("min-h-toque");
+    expect(classes.filter((c) => c.startsWith("bg-"))).toEqual([]);
+    expect(classes).not.toContain("border-contorno");
+  });
+
+  // R-03, Tarefa 12, ronda 1 (ui-ux): o «Sair» centrado, como na maqueta, num invólucro
+  // `flex justify-center` que ocupa a largura; o botão fica com a largura do texto.
+  it("«Sair» está centrado: o invólucro é `flex w-full justify-center` e o botão não é `w-full`", async () => {
+    await abrir("/gestao/mais");
+    const botao = screen.getByRole("button", { name: T.sair });
+    const involucro = botao.parentElement as HTMLElement;
+    expect(involucro.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["flex", "w-full", "justify-center"]),
+    );
+    expect(botao.className.split(/\s+/)).not.toContain("w-full");
+  });
+
+  // R-03, D5: o `<h1>` de «Mais» vem do `TituloDoDestino`.
+  it("o <h1> de «Mais» tem as classes do `TituloDoDestino`", async () => {
+    await abrir("/gestao/mais");
+    expect(h1().className).toBe("pb-3 pt-4 font-titulo text-titulo text-texto lg:pt-8");
   });
 
   it("sem «Sair» fora de «Mais»", async () => {

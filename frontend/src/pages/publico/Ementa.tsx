@@ -6,6 +6,7 @@ import { Cartao } from "../../components/ui/Cartao";
 import { Esqueleto } from "../../components/ui/Esqueleto";
 import { Chip } from "../../components/ui/Chip";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
+import { IconeDeLupa } from "../../components/ui/IconeDeLupa";
 import { LinhaDeProduto } from "../../components/ui/LinhaDeProduto";
 import { ErroDaApi } from "../../lib/api/cliente";
 import { obterEmenta } from "../../lib/api/publico";
@@ -188,24 +189,6 @@ function revelarChip(lista: HTMLElement, chip: Element): void {
 
   if (Math.abs(destino - lista.scrollLeft) < 1) return;
   lista.scrollTo({ left: Math.max(0, destino), behavior: deslizeSuave() ? "smooth" : "auto" });
-}
-
-/** A lupa. Um ícone nesta página inteira, por isso vai inline e sem pacote. */
-function IconeDeLupa(): ReactElement {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="h-6 w-6"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-    >
-      <circle cx="11" cy="11" r="6" />
-      <path d="M15.5 15.5 L20 20" />
-    </svg>
-  );
 }
 
 /** O fechar da pesquisa. */
