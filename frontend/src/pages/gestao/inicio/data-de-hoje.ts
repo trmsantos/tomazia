@@ -1,4 +1,9 @@
-import { DIAS_DA_SEMANA, MESES, partesEmLisboa } from "../../../lib/formato/data-do-evento";
+import {
+  MESES,
+  comMaiuscula,
+  diaDaSemanaEmLisboa,
+  partesEmLisboa,
+} from "../../../lib/formato/data-do-evento";
 import { TEXTOS } from "./textos";
 
 /**
@@ -12,12 +17,10 @@ import { TEXTOS } from "./textos";
  */
 export function dataDeHoje(agora: Date): string {
   const hoje = partesEmLisboa(agora);
-  const diaDaSemana =
-    DIAS_DA_SEMANA[new Date(Date.UTC(hoje.ano, hoje.mes - 1, hoje.dia)).getUTCDay()];
   const mes = MESES[hoje.mes - 1];
-  if (diaDaSemana === undefined || mes === undefined) {
-    throw new Error("Não consegui escrever a data de hoje: o dia ou o mês não estão na tabela.");
+  if (mes === undefined) {
+    throw new Error("Não consegui escrever a data de hoje: o mês não está na tabela.");
   }
-  const curto = diaDaSemana.replace(/-feira$/, "");
-  return TEXTOS.dataDeHoje(curto.charAt(0).toUpperCase() + curto.slice(1), hoje.dia, mes);
+  const curto = diaDaSemanaEmLisboa(hoje).replace(/-feira$/, "");
+  return TEXTOS.dataDeHoje(comMaiuscula(curto), hoje.dia, mes);
 }

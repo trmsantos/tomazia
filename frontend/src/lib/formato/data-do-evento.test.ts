@@ -43,8 +43,11 @@ import {
   DIAS_DA_SEMANA,
   MESES,
   MESES_CURTOS,
+  comMaiuscula as comMaiusculaDoFormato,
+  diaDaSemanaEmLisboa,
   diaEMesDoEvento,
   formatarDataDoEvento,
+  partesEmLisboa,
 } from "./data-do-evento";
 
 /** 2 de novembro de 2026, segunda-feira, 10:00 em Lisboa (UTC+0 em novembro). */
@@ -619,5 +622,24 @@ describe("R-02: o dia e o mês do bloco da data", () => {
       expect(lancado, "a chamada tinha de falhar").toBeInstanceOf(modulo.ErroSemLisboa);
       expect((lancado as Error).cause).toBeInstanceOf(RangeError);
     });
+  });
+});
+
+// R-03, Tarefa 12, ronda 1: o dia da semana e a maiúscula saem daqui para a gestão (a data de
+// hoje do Início e a data absoluta dos eventos), em vez de cada uma refazer a conta.
+describe("diaDaSemanaEmLisboa e comMaiuscula (exportadas no R-03)", () => {
+  it("o dia da semana é o de Lisboa, por extenso e em minúsculas", () => {
+    expect(diaDaSemanaEmLisboa(partesEmLisboa(new Date("2026-07-14T22:59:59Z")))).toBe(
+      "terça-feira",
+    );
+    expect(diaDaSemanaEmLisboa(partesEmLisboa(new Date("2026-07-14T23:00:00Z")))).toBe(
+      "quarta-feira",
+    );
+    expect(diaDaSemanaEmLisboa(partesEmLisboa(new Date("2026-12-05T12:00:00Z")))).toBe("sábado");
+  });
+
+  it("comMaiuscula só muda a primeira letra", () => {
+    expect(comMaiusculaDoFormato("quinta-feira")).toBe("Quinta-feira");
+    expect(comMaiusculaDoFormato("sábado")).toBe("Sábado");
   });
 });
