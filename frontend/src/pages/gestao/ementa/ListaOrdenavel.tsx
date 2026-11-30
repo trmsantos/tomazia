@@ -2,6 +2,7 @@ import type { PointerEvent as EventoDePonteiro, ReactElement } from "react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Botao } from "../../../components/ui/Botao";
+import { classesDeCartao } from "../../../components/ui/Cartao";
 import { juntar } from "../../../components/ui/juntar";
 import { type Movimento, moverNaLista } from "./estado-da-ementa";
 import { jaEmPrimeiro, jaEmUltimo, posicao, TEXTOS } from "./textos";
@@ -302,7 +303,7 @@ export function ListaOrdenavel({
       <p role="status" className="sr-only">
         {anuncio}
       </p>
-      <ul ref={lista} className="flex flex-col">
+      <ul ref={lista} className={`${classesDeCartao("papel")} flex flex-col px-4`}>
         {itens.map((item, indice) => (
           <li
             key={item.id}
@@ -321,7 +322,7 @@ export function ListaOrdenavel({
                 }}
                 className={
                   "touch-none flex min-h-toque min-w-toque shrink-0 cursor-grab items-center " +
-                  "justify-center rounded-pequeno text-texto-suave"
+                  "justify-center rounded-botao text-texto-suave"
                 }
               >
                 <Pega />
