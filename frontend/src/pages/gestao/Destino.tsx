@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { Botao } from "../../components/ui/Botao";
+import { classesDeCartao } from "../../components/ui/Cartao";
 import { sair } from "../../lib/api/auth";
 import { ErroDaApi } from "../../lib/api/cliente";
 import { ClientesGestao } from "./clientes/ClientesGestao";
@@ -14,6 +15,7 @@ import { GaleriaGestao } from "./galeria/GaleriaGestao";
 import { InicioGestao } from "./inicio/InicioGestao";
 import { eCliqueSimples, navegar } from "./navegacao";
 import { armarPrazo } from "./prazo";
+import { TituloDoDestino } from "./TituloDoDestino";
 
 /**
  * O conteúdo de cada destino (F4-01, secções 6 e 7). Todos os destinos têm já o seu ecrã (o
@@ -28,14 +30,6 @@ const TEXTOS = {
   saiuServidor:
     "Não consegui sair, por isso a sessão continua aberta. O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
 } as const;
-
-function Titulo({ children }: { children: string }): ReactElement {
-  return (
-    <h1 tabIndex={-1} className="pb-3 pt-8 font-titulo text-titulo text-texto">
-      {children}
-    </h1>
-  );
-}
 
 /**
  * «Sair» (7.2 a 7.4). Secundário, do tamanho do texto, sem confirmação e sem
@@ -91,11 +85,11 @@ function Mais(): ReactElement {
 
   return (
     <>
-      <Titulo>Mais</Titulo>
+      <TituloDoDestino>Mais</TituloDoDestino>
       <div className="flex flex-col items-start gap-4">
         {/* A lista de «Mais»: Definições (F4-05a) e Clientes (F4-05b); a F4-05c junta-lhe «Conta»
             e o «Sair» passa então para lá. Uma linha inteira é a ligação. */}
-        <ul className="superficie-painel w-full divide-y divide-fio-interno rounded-cartao border border-contorno-superficie">
+        <ul className={`${classesDeCartao("papel")} w-full divide-y divide-fio-interno`}>
           <li>
             <a
               href="/gestao/mais/definicoes"

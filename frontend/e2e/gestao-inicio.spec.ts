@@ -87,7 +87,7 @@ test.describe("as três secções (critérios 1 a 3)", () => {
 
   test("com fotos há UM dourado na página; sem fotos, nenhum", async ({ page }) => {
     await abrirInicio(page);
-    await expect(page.locator('main [class*="bg-acao"]')).toHaveCount(1);
+    await expect(page.locator('main [data-variante="dourado"]')).toHaveCount(1);
   });
 
   test("0 fotos, 0 eventos, 0 registos: as três frases de zero, sem botão dourado", async ({
@@ -98,7 +98,7 @@ test.describe("as três secções (critérios 1 a 3)", () => {
     await expect(page.getByText(T.eventosVazio)).toBeVisible();
     await expect(page.getByText(T.registos0)).toBeVisible();
     await expect(page.getByRole("link", { name: T.irParaAFila })).toHaveCount(0);
-    await expect(page.locator('main [class*="bg-acao"]')).toHaveCount(0);
+    await expect(page.locator('main [data-variante="dourado"]')).toHaveCount(0);
     // A ligação dos eventos é o caminho para criar um; a dos clientes está sempre.
     await expect(page.getByRole("link", { name: T.verOsEventos })).toBeVisible();
     await expect(page.getByRole("link", { name: T.verOsClientes })).toBeVisible();
@@ -222,6 +222,27 @@ test.describe("estados (critério 4)", () => {
     const esqueleto = page.locator('main [aria-busy="true"]');
     await expect(esqueleto.first()).toBeVisible();
     expect((await esqueleto.first().innerText()).trim()).toBe("");
+    // D3.1: o esqueleto do destaque resolve contra o bordo-tomazia, não contra o creme.
+    const barra = page
+      .locator('main [aria-busy="true"] .superficie-destaque .bg-esqueleto')
+      .first();
+    const razao = await barra.evaluate((el) => {
+      const canal = (c: string): number[] => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      const lum = ([r, g, b]: number[]): number => {
+        const f = (v: number): number => {
+          const x = v / 255;
+          return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * f(r ?? 0) + 0.7152 * f(g ?? 0) + 0.0722 * f(b ?? 0);
+      };
+      const fundo = getComputedStyle(el.closest(".superficie-destaque") as Element).backgroundColor;
+      const a = lum(canal(getComputedStyle(el).backgroundColor));
+      const b = lum(canal(fundo));
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    expect(razao, "o esqueleto do destaque é mais leve que o fio interno (< 2,5)").toBeLessThan(
+      2.5,
+    );
     await expect(page.getByRole("link", { name: T.verOsEventos })).toHaveCount(0);
   });
 

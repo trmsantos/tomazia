@@ -7,9 +7,12 @@
  *
  * **Deixa passar:** o primeiro bloco acima da dobra, os 44 px, o anel de foco e o axe (e2e).
  */
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { classesDeBotao } from "../../../components/ui/Botao";
+import { TituloDoDestino } from "../TituloDoDestino";
+import { classesDeCartao } from "../../../components/ui/Cartao";
 import { eventosDoResumo, resumoDeTeste, resumoVazio } from "../../../testes/clientes-dados";
 import {
   MENSAGEM_DO_BACKEND,
@@ -94,21 +97,47 @@ describe("a ordem e a estrutura (4.1, critério 1)", () => {
     expect(resumoFalso).toHaveBeenCalledTimes(1);
   });
 
-  it("sem painéis, sem creme e sem sombra: o Início é texto sobre o bordô", async () => {
+  it("o cartão das fotos é o destaque e os outros dois são papel; nenhum é painel nem leva sombra", async () => {
     await abrirInicio();
+    const [a, b, c] = seccoes() as [HTMLElement, HTMLElement, HTMLElement];
+    expect(a.className).toContain(classesDeCartao("destaque"));
+    expect(a.className).toMatch(/flex flex-col items-start gap-3 px-4 py-6/);
+    for (const r of [b, c]) {
+      expect(r.className).toContain(classesDeCartao("papel"));
+      expect(r.className).toMatch(/flex flex-col items-start gap-3 p-4/);
+    }
     for (const r of seccoes()) {
-      expect(r.className).not.toMatch(/superficie-painel|bg-creme|shadow/);
+      expect(r.className).not.toMatch(/superficie-painel|shadow|border-t|mt-6/);
     }
   });
 
-  it("os blocos separam-se por um fio (`border-t border-fio-interno`), o primeiro sem fio", async () => {
+  it("os cartões separam-se por `gap-4` e não por fios", async () => {
     await abrirInicio();
-    const [a, b, c] = seccoes() as [HTMLElement, HTMLElement, HTMLElement];
-    expect(a.className).not.toMatch(/border-t/);
-    for (const r of [b, c]) {
-      expect(r.className).toMatch(/border-t/);
-      expect(r.className).toMatch(/border-fio-interno/);
+    const contentor = (seccoes()[0] as HTMLElement).parentElement as HTMLElement;
+    expect(contentor.className).toMatch(/flex flex-col gap-4/);
+  });
+
+  it("os três <h2> são `font-seccao text-seccao text-texto`", async () => {
+    await abrirInicio();
+    for (const h of h2s()) {
+      expect(h.className).toMatch(/font-seccao/);
+      expect(h.className).not.toMatch(/font-titulo/);
     }
+  });
+
+  it("o <h1> vem do `TituloDoDestino`", async () => {
+    const { unmount } = render(<TituloDoDestino>x</TituloDoDestino>);
+    const titulo = screen.getByRole("heading", { level: 1 });
+    const classes = titulo.className;
+    unmount();
+    await abrirInicio();
+    expect(h1().className).toBe(classes);
+  });
+
+  it("a lista dos eventos divide-se por `divide-fio-interno`", async () => {
+    await abrirInicio();
+    const lista = within(seccao(T.eventosTitulo)).getByRole("list");
+    expect(lista.className).toMatch(/w-full divide-y divide-fio-interno/);
   });
 });
 
@@ -127,10 +156,11 @@ describe("fotos à espera (4.2, critério 2)", () => {
     expect(ligacaoDasFotos() !== null).toBe(temBotao);
   });
 
-  it("com 0 fotos NÃO há botão principal nenhum (nenhum `bg-acao`) em toda a página", async () => {
+  it("com 0 fotos NÃO há dourado nenhum em toda a página, mas o cartão de destaque fica", async () => {
     prepararApi(resumoDeTeste({ fotos_pendentes: 0 }));
     await abrirInicio();
-    expect(document.querySelector('[class*="bg-acao"]')).toBeNull();
+    expect(document.querySelector('[data-variante="dourado"]')).toBeNull();
+    expect(seccao(T.fotosTitulo).className).toContain(classesDeCartao("destaque"));
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 
@@ -141,15 +171,14 @@ describe("fotos à espera (4.2, critério 2)", () => {
     expect(s.querySelector(".text-erro")).toBeNull();
   });
 
-  it("«Ir para a fila de fotos» é uma ligação (<a href=/gestao/galeria>) com o aspeto do Botao principal e `min-h-toque`; o ÚNICO dourado", async () => {
+  it("«Ir para a fila de fotos» é uma ligação (<a href=/gestao/galeria>) com o aspeto do Botao dourado (`classesDeBotao`) e `data-variante`; o ÚNICO dourado", async () => {
     await abrirInicio();
     const l = ligacaoDasFotos() as HTMLElement;
     expect(l.tagName).toBe("A");
     expect(l).toHaveAttribute("href", "/gestao/galeria");
-    expect(l.className).toMatch(/bg-acao/);
-    expect(l.className).toMatch(/min-h-toque/);
-    expect(l.className).toMatch(/px-6/);
-    expect(document.querySelectorAll('[class*="bg-acao"]')).toHaveLength(1);
+    expect(l).toHaveAttribute("data-variante", "dourado");
+    expect(l.className).toBe(classesDeBotao("dourado"));
+    expect(document.querySelectorAll('[data-variante="dourado"]')).toHaveLength(1);
   });
 
   it("tocar leva a /gestao/galeria pelo `navegar` (muda o endereço, sem recarregar)", async () => {
@@ -349,7 +378,7 @@ describe("a carregar (4.4, critério 4)", () => {
     expect(screen.queryByText(T.erroTitulo)).toBeNull();
   });
 
-  it("barras `w-1/2` (uma por <h2>) e `w-3/4` (uma por corpo), em `bg-fio-interno`", async () => {
+  it("barras `w-1/2` (uma por <h2>) e `w-3/4` (uma por corpo), em `bg-esqueleto`, num destaque e dois papéis", async () => {
     resumoFalso.mockReturnValue(pendente<never>().promessa);
     await abrirInicio();
     const html = esqueletos()
@@ -357,7 +386,11 @@ describe("a carregar (4.4, critério 4)", () => {
       .join("");
     expect((html.match(/w-1\/2/g) ?? []).length).toBeGreaterThanOrEqual(3);
     expect((html.match(/w-3\/4/g) ?? []).length).toBeGreaterThanOrEqual(3);
-    expect(html).toMatch(/bg-fio-interno/);
+    expect(html).toMatch(/bg-esqueleto/);
+    expect(html).not.toMatch(/bg-fio-interno/);
+    expect((html.match(/superficie-destaque/g) ?? []).length).toBe(1);
+    expect((html.match(/superficie-papel/g) ?? []).length).toBe(2);
+    expect(html).toMatch(/min-h-toque/);
   });
 
   it("quando o resumo chega, o esqueleto sai e aparecem as três secções", async () => {

@@ -24,6 +24,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { classesDeCartao } from "../../components/ui/Cartao";
 import { entrar, quemSouEu, sair } from "../../lib/api/auth";
 import { obterDefinicoes } from "../../lib/api/gestao-definicoes";
 import { obterEmentaGestao } from "../../lib/api/gestao-ementa";
@@ -609,6 +610,25 @@ describe("Mais e «Sair» (7.2 a 7.4)", () => {
     expect(h1()).toHaveTextContent("Mais");
     expect(screen.getByRole("button", { name: T.sair })).toBeInTheDocument();
     expect(screen.queryByText(T.vazioTitulo)).toBeNull();
+  });
+
+  it("«Mais» é um cartão de papel agrupado (sem painel), com Definições, Clientes e, fora dele, «Sair»", async () => {
+    await abrir("/gestao/mais");
+    const lista = within(screen.getByRole("main")).getByRole("list");
+    expect(lista.className).toContain(classesDeCartao("papel"));
+    expect(lista.className).toMatch(/w-full divide-y divide-fio-interno/);
+    expect(lista.className).not.toMatch(/superficie-painel|overflow-hidden/);
+    const ligacoes = within(lista).getAllByRole("link");
+    expect(ligacoes.map((l) => l.getAttribute("href"))).toEqual([
+      "/gestao/mais/definicoes",
+      "/gestao/mais/clientes",
+    ]);
+    expect(lista).not.toContainElement(screen.getByRole("button", { name: T.sair }));
+  });
+
+  it("o <h1> de «Mais» tem as classes do `TituloDoDestino`", async () => {
+    await abrir("/gestao/mais");
+    expect(h1().className).toBe("pb-3 pt-4 font-titulo text-titulo text-texto lg:pt-8");
   });
 
   it("sem «Sair» fora de «Mais»", async () => {
