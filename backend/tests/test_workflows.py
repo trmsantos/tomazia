@@ -626,3 +626,197 @@ def test_saude_health_json_com_falha_real_nao_repete(
     resultado, pedidos = _correr_passo_health(tmp_path, [resposta, _bom()])
     assert resultado.returncode != 0
     assert pedidos == 1, "uma falha real nunca se repete"
+
+
+# --- Porteiro: CI cancelado porque uma corrida mais recente o substituiu -----
+#
+# Corre-se o `run:` real do guarda, com `jq` verdadeiro e um `gh` falso que
+# responde por URL. Nada toca na rede.
+
+_SHA_ANTIGO = "1" * 40
+_SHA_NOVO = "2" * 40
+
+
+def _gh_falso_da_api(*, propria: str | None, lista: str | None) -> str:
+    """Um `gh` que responde `propria` ao URL da corrida e `lista` ao da lista.
+
+    `None` numa das duas = `gh` sai com 1 (a API falhou).
+    """
+    return (
+        "#!/usr/bin/env python3\n"
+        "import sys\n"
+        f"propria = {propria!r}\n"
+        f"lista = {lista!r}\n"
+        "url = sys.argv[-1]\n"
+        "resposta = lista if '/workflows/ci.yml/runs' in url else propria\n"
+        "if resposta is None:\n"
+        "    sys.stderr.write('HTTP 500\\n')\n"
+        "    sys.exit(1)\n"
+        "sys.stdout.write(resposta)\n"
+    )
+
+
+def _correr_porteiro(
+    tmp_path: Path,
+    *,
+    conclusao: str,
+    propria: str | None,
+    lista: str | None,
+) -> tuple[subprocess.CompletedProcess[str], str]:
+    comando, ambiente_do_passo = _passo_do_guarda_do_porteiro()
+    nome_variavel = _nome_da_variavel_do_repositorio_de_origem(ambiente_do_passo)
+
+    pasta = tmp_path / "bin"
+    pasta.mkdir()
+    (pasta / "gh").write_text(
+        _gh_falso_da_api(propria=propria, lista=lista), encoding="utf-8"
+    )
+    (pasta / "gh").chmod(0o755)
+    guiao = tmp_path / "porteiro.sh"
+    guiao.write_text(comando, encoding="utf-8")
+    saida_gh = tmp_path / "github-output"
+    saida_gh.write_text("", encoding="utf-8")
+
+    resultado = subprocess.run(
+        ["bash", str(guiao)],
+        cwd=str(tmp_path),
+        env={
+            "PATH": f"{pasta}:{Path(shutil.which('jq') or '/usr/bin/jq').parent}:/usr/bin:/bin",
+            "HOME": str(tmp_path),
+            "GH_TOKEN": "falso",
+            "GITHUB_REPOSITORY": REPOSITORIO_BASE,
+            "GITHUB_OUTPUT": str(saida_gh),
+            "NOME_WORKFLOW": "CI",
+            "CONCLUSAO": conclusao,
+            "RAMO": "main",
+            "SHA": _SHA_ANTIGO,
+            "RUN_ID": "100",
+            nome_variavel: REPOSITORIO_BASE,
+        },
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    return resultado, saida_gh.read_text(encoding="utf-8")
+
+
+def _corrida(
+    run_number: int, sha: str, conclusao: str | None = "cancelled"
+) -> dict[str, Any]:
+    return {
+        "id": 1000 + run_number,
+        "run_number": run_number,
+        "head_sha": sha,
+        "status": "completed",
+        "conclusion": conclusao,
+    }
+
+
+def _propria_cancelada() -> str:
+    return json.dumps(_corrida(10, _SHA_ANTIGO) | {"id": 100})
+
+
+def _lista(*corridas: dict[str, Any]) -> str:
+    return json.dumps({"workflow_runs": list(corridas)})
+
+
+def test_porteiro_cancelado_e_substituido_da_notice_e_manda_saltar(
+    tmp_path: Path,
+) -> None:
+    resultado, saida = _correr_porteiro(
+        tmp_path,
+        conclusao="cancelled",
+        propria=_propria_cancelada(),
+        lista=_lista(
+            _corrida(12, _SHA_NOVO, None),
+            _corrida(11, "3" * 40),
+            _corrida(10, _SHA_ANTIGO),
+        ),
+    )
+    texto = resultado.stdout + resultado.stderr
+    assert resultado.returncode == 0, texto
+    assert "::notice::" in texto
+    assert _SHA_NOVO in texto
+    assert "1012" in texto, "devia nomear a corrida MAIS recente"
+    assert "publicar=false" in saida
+    assert "publicar=true" not in saida
+
+
+@pytest.mark.parametrize(
+    "lista",
+    [
+        _lista(_corrida(10, _SHA_ANTIGO)),
+        _lista(_corrida(9, _SHA_NOVO), _corrida(10, _SHA_ANTIGO)),
+        _lista(_corrida(11, _SHA_ANTIGO), _corrida(10, _SHA_ANTIGO)),
+        _lista(),
+    ],
+    ids=["so-esta", "so-mais-antiga", "mais-recente-mesmo-sha", "lista-vazia"],
+)
+def test_porteiro_cancelado_sem_substituta_falha(tmp_path: Path, lista: str) -> None:
+    resultado, saida = _correr_porteiro(
+        tmp_path,
+        conclusao="cancelled",
+        propria=_propria_cancelada(),
+        lista=lista,
+    )
+    assert resultado.returncode != 0, resultado.stdout
+    assert "publicar=" not in saida
+
+
+@pytest.mark.parametrize("falha", ["propria", "lista", "lista-lixo"])
+def test_porteiro_cancelado_com_a_api_a_falhar_falha(
+    tmp_path: Path, falha: str
+) -> None:
+    resultado, saida = _correr_porteiro(
+        tmp_path,
+        conclusao="cancelled",
+        propria=None if falha == "propria" else _propria_cancelada(),
+        lista=(
+            "null"
+            if falha == "lista"
+            else "<html>não é JSON</html>"
+            if falha == "lista-lixo"
+            else _lista()
+        ),
+    )
+    assert resultado.returncode != 0, resultado.stdout
+    assert "::notice::" not in resultado.stdout
+    assert "publicar=" not in saida
+
+
+@pytest.mark.parametrize("conclusao", ["failure", "timed_out", "skipped", ""])
+def test_porteiro_outras_conclusoes_falham_sem_perguntar_pela_substituta(
+    tmp_path: Path, conclusao: str
+) -> None:
+    resultado, saida = _correr_porteiro(
+        tmp_path,
+        conclusao=conclusao,
+        propria=_propria_cancelada(),
+        lista=_lista(_corrida(12, _SHA_NOVO)),
+    )
+    assert resultado.returncode != 0
+    assert "publicar=" not in saida
+
+
+def test_porteiro_success_continua_a_publicar(tmp_path: Path) -> None:
+    resultado, saida = _correr_porteiro(
+        tmp_path,
+        conclusao="success",
+        propria=json.dumps(
+            {"head_sha": _SHA_ANTIGO, "conclusion": "success", "status": "completed"}
+        ),
+        lista=_lista(_corrida(12, _SHA_NOVO)),
+    )
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
+    assert "publicar=true" in saida
+    assert "publicar=false" not in saida
+
+
+def test_jobs_seguintes_ao_porteiro_so_correm_se_publicar_for_true() -> None:
+    jobs = _jobs(_carregar(CAMINHO_DEPLOY_YML))
+    assert "if" not in jobs["porteiro"], "o porteiro corre sempre"
+    for nome in ("montar", "publicar", "pedir", "verificar"):
+        assert jobs[nome].get("if") == "needs.porteiro.outputs.publicar == 'true'", nome
+        necessidades = jobs[nome]["needs"]
+        necessidades = [necessidades] if isinstance(necessidades, str) else necessidades
+        assert "porteiro" in necessidades, f"{nome} precisa de `porteiro` em needs"
