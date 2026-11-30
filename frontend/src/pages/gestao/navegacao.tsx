@@ -48,7 +48,7 @@ export const DESTINOS: readonly Destino[] = [
     ),
   },
   {
-    rotulo: "Ementa",
+    rotulo: "Menu",
     caminho: "/gestao/ementa",
     icone: (
       <Icone>

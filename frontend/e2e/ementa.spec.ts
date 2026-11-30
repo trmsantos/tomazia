@@ -201,7 +201,7 @@ async function provarOSalto(pagina: Page): Promise<void> {
     }
 
     const cartao = pagina.locator(`section[id="${href.slice(1)}"]`);
-    // P-01 (ADR 0025): com o `<h1> Ementa`, o título da categoria é `<h2>`.
+    // P-01 (ADR 0025): com o `<h1> Menu`, o título da categoria é `<h2>`.
     const titulo = cartao.getByRole("heading", { level: 2 });
     await expect(titulo, `${nome}: o título do cartão devia estar visível`).toBeVisible();
 

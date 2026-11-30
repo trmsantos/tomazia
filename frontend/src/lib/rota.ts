@@ -10,23 +10,35 @@ import { useMemo, useSyncExternalStore } from "react";
 export type Rota = { pagina: "inicial" } | { pagina: "ementa" };
 export type Pagina = Rota["pagina"];
 
-export const CAMINHO_DA_EMENTA = "/ementa";
+/**
+ * P-01, Menu (Tomás 2026-11-30): o endereço público é `/menu`. O nome interno
+ * (`ementa`, `CAMINHO_DA_EMENTA`) fica, como os ficheiros e o `/api/ementa`.
+ */
+export const CAMINHO_DA_EMENTA = "/menu";
+
+/** O endereço de antes da mudança para «menu»: ainda abre o menu, e o arranque troca-o. */
+const CAMINHOS_ANTIGOS: ReadonlySet<string> = new Set(["/ementa", "/ementa/"]);
 export const TITULO_DA_PAGINA: Readonly<Record<Pagina, string>> = {
   inicial: "Bar da Tomazia",
-  ementa: "Ementa · Bar da Tomazia",
+  ementa: "Menu · Bar da Tomazia",
 };
 
 /** O que o site guarda no `history.state`. Nunca dados da pessoa. */
 export type EstadoDoHistorico = { tomazia: 1; de?: Pagina; scrollY?: number };
 
 /** Os caminhos que o `aoClicarLigacaoInterna` trata; o resto é do browser. */
-const CAMINHOS_INTERNOS: ReadonlySet<string> = new Set(["/", "/ementa", "/ementa/"]);
+const CAMINHOS_INTERNOS: ReadonlySet<string> = new Set(["/", "/menu", "/menu/"]);
 
 /** Última posição de scroll guardada ao sair de cada página. */
 const posicoes = new Map<Pagina, number>();
 
+/**
+ * O `/ementa` antigo continua a dar o menu: o arranque troca-o por `/menu`
+ * (`corrigirAncoraAntiga`), mas um `popstate` para uma entrada guardada antes
+ * da mudança não passa por lá, e cair na inicial seria pior.
+ */
 export function rotaDe(pathname: string): Rota {
-  return pathname === "/ementa" || pathname === "/ementa/"
+  return pathname === "/menu" || pathname === "/menu/" || CAMINHOS_ANTIGOS.has(pathname)
     ? { pagina: "ementa" }
     : { pagina: "inicial" };
 }
@@ -49,12 +61,19 @@ export function lerEstado(valor: unknown): EstadoDoHistorico | null {
   return estado;
 }
 
-/** `/#ementa…` (endereços do site antigo da página única) -> o endereço novo, ou `null`. */
+/**
+ * `/#ementa…` (endereços do site antigo da página única) e `/ementa` (o
+ * endereço antes de «menu», Tomás 2026-11-30) -> o endereço novo, ou `null`.
+ * O fragmento do `/ementa` passa inteiro: os ids (`ementa-cafes`) não mudaram.
+ */
 export function ancoraAntigaPara(local: {
   pathname: string;
   search: string;
   hash: string;
 }): string | null {
+  if (CAMINHOS_ANTIGOS.has(local.pathname)) {
+    return CAMINHO_DA_EMENTA + local.search + local.hash;
+  }
   if (local.pathname !== "/") return null;
   if (local.hash === "#ementa" || local.hash === "#lista-da-ementa") {
     return CAMINHO_DA_EMENTA + local.search;
@@ -65,7 +84,7 @@ export function ancoraAntigaPara(local: {
   return null;
 }
 
-/** `replaceState`, nunca `pushState`: o recuar não pode voltar a `/#ementa`. */
+/** `replaceState`, nunca `pushState`: o recuar não pode voltar a `/#ementa` nem a `/ementa`. */
 export function corrigirAncoraAntiga(): void {
   const novo = ancoraAntigaPara(location);
   if (novo !== null) history.replaceState({ tomazia: 1 }, "", novo);

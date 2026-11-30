@@ -3,6 +3,14 @@
 - Data: 2026-11-30
 - Estado: aceite (Tomás, 2026-11-30)
 
+> **Nota de 2026-11-30:** o Tomás mudou «ementa» para «menu» no texto
+> visível, no público e na gestão. O botão é "Ver o menu", o `<h1>` é "Menu",
+> o `<title>` é "Menu · Bar da Tomazia" e o endereço passa de `/ementa` a
+> `/menu` (o `/ementa` e as âncoras `#ementa*` vão para `/menu` com
+> `replaceState`). Os nomes internos (ficheiros, componentes, `/api/ementa`,
+> tabelas, ids como `lista-da-ementa`) não mudam. Onde este ADR diz «ementa»
+> e `/ementa`, leia-se o texto visível «menu» e o endereço `/menu`.
+
 ## Contexto
 
 A especificação ("Ecrãs públicos", linhas 140-152) desenha uma página só, com

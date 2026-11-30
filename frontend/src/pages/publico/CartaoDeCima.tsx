@@ -13,14 +13,14 @@ import type { EstadoDoInfo } from "./Cabecalho";
  *
  * Tem o `<h1>` da página (D4): o texto «Bar da Tomazia», e não o logótipo do
  * cabeçalho, que passou a decorativo. Por baixo, a frase (D3), a cápsula do
- * estado do momento e a ação dourada da inicial, «Ver a ementa» (P-01, ADR
+ * estado do momento e a ação dourada da inicial, «Ver o menu» (P-01, ADR
  * 0025: a ementa tem página própria). É uma ligação de verdade, não um
  * botão, e existe sempre: não depende do `/info`.
  *
  * **A cápsula só existe quando há momento.** A carregar, com o `/info`
  * falhado, com `horario: null` ou sem Lisboa não há `<p>`: nunca «Fechado»
  * por omissão (F3-06a, regra 10). O lugar dela (`min-h-capsula`) está
- * sempre reservado, para o "Ver a ementa" e os eventos por baixo não
+ * sempre reservado, para o "Ver o menu" e os eventos por baixo não
  * descerem quando o `/info` chega.
  *
  * O estado diz-se pelas palavras, não pela cor, e não é região viva, como a
@@ -31,7 +31,7 @@ import type { EstadoDoInfo } from "./Cabecalho";
 const TEXTOS = {
   nome: "Bar da Tomazia",
   frase: "Estarreja · café e bar",
-  verAEmenta: "Ver a ementa",
+  verAEmenta: "Ver o menu",
 } as const;
 
 export const ID_DE_VER_A_EMENTA = "ver-a-ementa";

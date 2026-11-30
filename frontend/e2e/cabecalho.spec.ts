@@ -49,7 +49,7 @@ import { aMesmaCor, corDoToken } from "./apoio/visita-nos";
  * com o defeito lá dentro não é uma lista de verificação (14).
  *
  * **O que este ficheiro prova:** que a altura desenhada do cabeçalho é a do
- * token; que na primeira pintura de `/menu`, sem deslizar nada, o `<h1> Ementa` se vê
+ * token; que na primeira pintura de `/menu`, sem deslizar nada, o `<h1> Menu` se vê
  * inteiro (é a única prova do `pt-cabecalho` e tem de ser feita antes de
  * qualquer deslize, senão prova-se a si própria); que a aresta de cima da
  * barra de chips assenta na de baixo do cabeçalho; que depois de um salto o
@@ -118,13 +118,11 @@ test.describe("as duas camadas, a 390", () => {
    * **Prova:** o `pt-cabecalho` do `<main>`, e só esta asserção o prova.
    *
    * Um elemento fixo sai do fluxo e não ocupa lugar nenhum; sem a folga, o
-   * `<h1> Ementa` nasce por baixo do cabeçalho. **Nenhum teste de âncoras
+   * `<h1> Menu` nasce por baixo do cabeçalho. **Nenhum teste de âncoras
    * apanha isto**, porque todos eles deslizam a página antes de medir seja o
    * que for. O sintoma é a primeira pintura, e é só lá que se vê (2, 4.4).
    */
-  test("na primeira pintura, sem deslizar nada, o `<h1> Ementa` vê-se inteiro", async ({
-    page,
-  }) => {
+  test("na primeira pintura, sem deslizar nada, o `<h1> Menu` vê-se inteiro", async ({ page }) => {
     // P-01 (ADR 0025): a ementa vive em `/menu` e o título passou de `<h2>` a
     // `<h1>`; a prova (folga do `pt-cabecalho` na primeira pintura) é a mesma.
     await abrirAPaginaPublica(page);
@@ -137,7 +135,7 @@ test.describe("as duas camadas, a 390", () => {
 
     expect(
       titulo.y,
-      "o `<h1> Ementa` nasceu por baixo do cabeçalho: falta o `pt-cabecalho` no " +
+      "o `<h1> Menu` nasceu por baixo do cabeçalho: falta o `pt-cabecalho` no " +
         "`<main>` (secção 2). Todos os testes de âncora deslizam antes de medir e " +
         "nenhum deles vê isto.",
     ).toBeGreaterThanOrEqual(topo.y + topo.height - PIXEL);
@@ -346,7 +344,7 @@ test.describe("as duas camadas, a 390", () => {
       await chip.click();
       await esperarQueAPaginaPare(page);
 
-      // P-01 (ADR 0025): com o `<h1> Ementa` na página, as categorias passam
+      // P-01 (ADR 0025): com o `<h1> Menu` na página, as categorias passam
       // de `<h3>` a `<h2>`.
       const titulo = page.locator(`section[id="${href.slice(1)}"]`).getByRole("heading", {
         level: 2,

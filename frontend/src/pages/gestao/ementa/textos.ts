@@ -8,20 +8,20 @@ import { formatarPreco } from "../../../lib/formato/preco";
  * Português de Portugal, maiúscula só no início, sem emojis nem setas.
  */
 export const TEXTOS = {
-  titulo: "Ementa",
+  titulo: "Menu",
   pesquisa: "Pesquisar produto",
   navegacaoDeCategorias: "Categorias",
   umProdutoEncontrado: "1 produto encontrado.",
   semResultadosTitulo: "Não encontrei nada com esse nome.",
-  semResultadosLinha: "Tenta outra palavra ou limpa a pesquisa para veres a ementa toda.",
+  semResultadosLinha: "Tenta outra palavra ou limpa a pesquisa para veres o menu todo.",
   limparPesquisa: "Limpar pesquisa",
 
-  categoriaEscondida: "Esta categoria não aparece na ementa.",
+  categoriaEscondida: "Esta categoria não aparece no menu.",
   categoriaSemProdutos:
-    "Ainda não há produtos nesta categoria. Enquanto estiver vazia, não aparece na ementa.",
+    "Ainda não há produtos nesta categoria. Enquanto estiver vazia, não aparece no menu.",
   categoriaTodaIndisponivel:
-    "Todos os produtos desta categoria estão indisponíveis. Enquanto for assim, não aparece na ementa.",
-  produtoIndisponivel: "Não aparece na ementa.",
+    "Todos os produtos desta categoria estão indisponíveis. Enquanto for assim, não aparece no menu.",
+  produtoIndisponivel: "Não aparece no menu.",
 
   adicionarProduto: "Adicionar produto",
   etiquetaDoPreco: "Preço, em euros",
@@ -37,7 +37,7 @@ export const TEXTOS = {
   erroPrecoAlto: "O preço é demasiado alto.",
   erroPreco422: "O preço não é válido.",
 
-  avisoOferta: "Este produto fica como oferta na ementa.",
+  avisoOferta: "Este produto fica como oferta no menu.",
   alteracaoDesfeita: "Alteração desfeita.",
 
   ordenar: "Ordenar",
@@ -60,15 +60,15 @@ export const TEXTOS = {
   erro409:
     "A ordem não ficou guardada porque a lista mudou entretanto. Atualizei-a: confirma a ordem e tenta outra vez.",
   erroDesfazerOrdem409:
-    "Não consegui repor a ordem anterior: a ementa mudou entretanto. Já mostro a lista atual.",
+    "Não consegui repor a ordem anterior: o menu mudou entretanto. Já mostro a lista atual.",
   erroDesfazerSemResposta: "Não consegui desfazer. Verifica a ligação e tenta outra vez.",
   erroDesfazerOrdemServidor: "Não consegui desfazer. A ordem nova continua guardada.",
-  erro404Produto: "Este produto já não existe. Atualizei a ementa.",
-  erro404Categoria: "Esta categoria já não existe. Atualizei a ementa.",
+  erro404Produto: "Este produto já não existe. Atualizei o menu.",
+  erro404Categoria: "Esta categoria já não existe. Atualizei o menu.",
 
-  vazioTitulo: "Ainda não há ementa.",
+  vazioTitulo: "Ainda não há menu.",
   vazioLinha: "Ainda não há categorias para mostrar.",
-  erroDeCarregarTitulo: "Não consegui carregar a ementa.",
+  erroDeCarregarTitulo: "Não consegui carregar o menu.",
   erroDeCarregarSemResposta: "Verifica a ligação e tenta outra vez.",
   erroDeCarregarServidor: "O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
   tentarOutraVez: "Tentar outra vez",

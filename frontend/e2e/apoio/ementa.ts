@@ -191,7 +191,7 @@ export async function abrirAEmenta(
     `Não consegui abrir «${caminho}». Sem a página, estes testes não verificam nada.`,
   ).toBe(200);
 
-  // P-01 (ADR 0025): em `/menu` o título é o `<h1> Ementa`; em `/` o `<h1>`
+  // P-01 (ADR 0025): em `/menu` o título é o `<h1> Menu`; em `/` o `<h1>`
   // é o nome do bar.
   await expect(
     caminho === "/menu"

@@ -139,6 +139,8 @@ ou uma tabela de tentativas por IP.
 
 Duas páginas, `/` (inicial) e `/ementa`, num encaminhamento próprio sem biblioteca (ADR 0025). O QR code da mesa abre o site sem formulário; para onde aponta o que está impresso (`/` ou `/ementa`) decide-se na F5-01. Um caminho desconhecido abre a inicial. O cabeçalho e o rodapé são os mesmos nas duas páginas; a ligação de salto diz "Saltar para o conteúdo". Numa navegação dentro do site, o `<title>` muda (`Bar da Tomazia` na inicial, `Ementa · Bar da Tomazia` na ementa) e o foco vai para o `<h1>` da página nova, ou, ao voltar da ementa, para o "Ver a ementa". A inicial guarda a posição: o "Voltar" e o recuar do browser devolvem a pessoa ao mesmo sítio.
 
+> **Nota:** o Tomás mudou «ementa» para «menu» em 2026-11-30. No texto visível, no público e na gestão, diz-se "menu" ("Ver o menu", `<h1>` "Menu", `<title>` "Menu · Bar da Tomazia", o separador "Menu" da gestão), e o endereço passa a `/menu`; o `/ementa` e as âncoras `#ementa*` vão para `/menu` com `replaceState`. Os nomes internos (ficheiros, `GET /ementa` da API, tabelas, ids) não mudam. Onde esta secção diz "Ementa" ou `/ementa` como texto ou endereço, vale "Menu" e `/menu`.
+
 **Inicial (`/`), de cima para baixo:**
 
 1. Cabeçalho fixo: logótipo (a imagem do bar, tarefa F3-08, decorativo desde o R-02) e botão "WiFi", que abre uma folha com rede, password grande e "Copiar password".

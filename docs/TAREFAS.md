@@ -16,6 +16,8 @@ O estado de cada tarefa vê-se no GitHub (PR aberto ou merged), não neste fiche
 
 **Mudança decidida pelo Tomás em 2026-11-30** (desenho em `docs/superpowers/specs/2026-11-30-inicial-ementa-novidades-design.md`; ADR 0025, 0026 e 0027): a página pública divide-se em duas, `/` com as informações todas e `/ementa` à parte, aberta por "Ver a ementa" no cartão de cima; as novidades passam a um cartão na inicial, confirmadas por um código enviado por email; o Visita-nos ganha o mapa do Google, que só carrega ao tocar. Entram as tarefas P-01 a P-05, por esta ordem: **P-01 → P-05 → P-02 → P-03 → P-04** (a P-05 pode correr em paralelo com a P-02). A P-01 começa já, antes do R-03. **Onde as P-02 a P-05 entram face ao R-03, à F3-10, à F3-07 e à F3-11 é do Tomás**; até ele dizer outra coisa, ficam no fim do público, no lugar da F2-07 e da F3-06b, que substituem (lista 2 acima). A **F3-09 (Atalhos) cancela-se**: com a ementa fora da inicial, nada obriga a passar por ela.
 
+**Nota de 2026-11-30 (P-01, Task 15):** o Tomás mudou «ementa» para «menu» no texto visível do público e da gestão, e o endereço `/ementa` para `/menu` (o antigo redireciona). Onde as tarefas abaixo dizem "Ver a ementa", "Ementa" ou `/ementa` como texto ou endereço, vale "Ver o menu", "Menu" e `/menu`; os nomes internos não mudam.
+
 Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografia real do bar, sem vídeo (ADR 0020); a galeria é um slide passado com o dedo, sem avanço automático (ADR 0021); a localização é um link "Abrir no Google Maps" e, desde 2026-11-30, também um mapa do Google embutido que só carrega quando a pessoa toca em "Mostrar o mapa" (ADR 0026, tarefa P-05).
 
 ## Fase 0: segurança no site atual (manual)

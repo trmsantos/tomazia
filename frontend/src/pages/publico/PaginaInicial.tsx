@@ -10,7 +10,7 @@ import type { EstadoDaSeccao } from "./VisitaNos";
 export const ID_DO_CONTEUDO_DA_INICIAL = "conteudo";
 
 /**
- * A página `/` (P-01, ADR 0025): o cartão de cima com "Ver a ementa", os
+ * A página `/` (P-01, ADR 0025): o cartão de cima com "Ver o menu", os
  * eventos, a galeria e o Visita-nos. Sem a ementa, que é outra página.
  *
  * O `<main>` já desconta o cabeçalho (`pt-cabecalho`): nenhuma secção o volta

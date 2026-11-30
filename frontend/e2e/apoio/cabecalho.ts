@@ -135,7 +135,7 @@ export function botaoDeCopiar(pagina: Page) {
   return pagina.getByRole("button", { name: TEXTOS_DO_WIFI.copiar });
 }
 
-/** O `<h1> Ementa`, que é o que o `pt-cabecalho` do `<main>` protege. */
+/** O `<h1> Menu`, que é o que o `pt-cabecalho` do `<main>` protege. */
 export function tituloDaEmenta(pagina: Page) {
   // P-01 (ADR 0025): o título da ementa passou de `<h2>` a `<h1>`.
   return pagina.getByRole("heading", { name: TEXTOS_DA_EMENTA.titulo, level: 1 });

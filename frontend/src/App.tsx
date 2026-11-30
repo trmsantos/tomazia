@@ -26,13 +26,13 @@ import type { EstadoDaSeccao } from "./pages/publico/VisitaNos";
  * A página pública: duas páginas, `/` e `/ementa` (P-01, ADR 0025).
  *
  * A inicial é o cartão de cima, os eventos, a galeria e o Visita-nos; a ementa
- * tem página própria e está a um toque ("Ver a ementa"). Quem abre o código da
+ * tem página própria e está a um toque ("Ver o menu"). Quem abre o código da
  * mesa chega à inicial e toca uma vez; quem chega por `/ementa` vê só a ementa.
  * O WiFi, a outra coisa que se procura, está a um toque no cabeçalho.
  *
  * A hierarquia é `h1` → `h2` → `h3`, sem saltos, em cada página: na inicial o
  * `h1` é o nome do bar (cartão de cima, R-02 D4) e os `h2` são as secções; na
- * ementa o `h1` é "Ementa" e os `h2` são as categorias.
+ * ementa o `h1` é "Menu" e os `h2` são as categorias.
  *
  * Uma página só monta quando a pessoa lá chega pela primeira vez (a ementa não
  * se pede em `/`), e depois nunca desmonta: a que não está à vista fica no DOM
