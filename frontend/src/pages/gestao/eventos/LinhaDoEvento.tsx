@@ -85,8 +85,10 @@ function InterruptorDoEvento({
     };
   }, [nome, chave, registar]);
 
+  // R-03, Tarefa 12 (decisão 7): a largura toda, como o «Disponível» da ementa — o carril
+  // encosta-se à direita do cartão (era `w-1/2`, e ficava a meio).
   return (
-    <div ref={caixa} className="w-1/2 min-w-0">
+    <div ref={caixa} className="w-full min-w-0">
       <Interruptor
         etiqueta={TEXTOS.etiquetaPublicado}
         ligado={ligado}
@@ -165,7 +167,9 @@ export function LinhaDoEvento({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* R-03, Tarefa 12 (decisão 7): o interruptor numa linha sua, à direita; o «Duplicar» por
+          baixo, à esquerda. A ordem no DOM não muda. */}
+      <div className="flex flex-col items-start gap-2">
         {!noArquivo && (
           <InterruptorDoEvento
             chave={`interruptor-${String(evento.id)}`}

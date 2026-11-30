@@ -13,7 +13,7 @@
  *
  * **Deixa passar:** a cor computada e o layout (e2e `gestao-eventos.spec.ts`).
  */
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { diaEMesDoEvento, formatarDataDoEvento } from "../../../lib/formato/data-do-evento";
@@ -21,6 +21,7 @@ import { AGORA, evento } from "../../../testes/eventos";
 import { eventoDeTeste } from "../../../testes/gestao";
 import { CartaoDoEvento } from "../../publico/Eventos";
 import { LinhaDoEvento } from "./LinhaDoEvento";
+import { TEXTOS } from "./textos";
 
 const TITULO = "Fado ao vivo";
 
@@ -91,5 +92,61 @@ describe("o bloco da data da linha é o do cartão público (R-03, 3.8)", () => 
     expect(esbatido).toEqual(
       [...forma, "border-medio", "border-contorno-superficie", "text-texto-suave"].sort(),
     );
+  });
+});
+
+// R-03, Tarefa 12 (decisão 7 do Tomás, 2026-11-30): o interruptor «Publicado» alinhado à direita,
+// como o «Disponível» da ementa — a linha do interruptor ocupa a largura do cartão (a etiqueta à
+// esquerda, o carril encostado à direita) e o «Duplicar» vem por baixo, à esquerda. A ordem no DOM
+// (interruptor, depois «Duplicar») não muda. A posição pintada mede-se no e2e.
+describe("o interruptor «Publicado» à direita (R-03, Tarefa 12, decisão 7)", () => {
+  function linha(noArquivo: boolean): HTMLElement {
+    const { container } = render(
+      <ul>
+        <LinhaDoEvento
+          evento={eventoDeTeste({ id: 12, titulo: TITULO, inicio: "2026-11-05T22:00:00Z" })}
+          agora={AGORA}
+          noArquivo={noArquivo}
+          ligado
+          interruptorParado={false}
+          aDuplicar={false}
+          nota={null}
+          registar={() => () => undefined}
+          aoAbrir={() => undefined}
+          aoMudarPublicado={() => undefined}
+          aoDuplicar={() => undefined}
+        />
+      </ul>,
+    );
+    return container.querySelector("li") as HTMLElement;
+  }
+
+  it("a caixa do interruptor tem a largura toda (era `w-1/2`) e o «Duplicar» vem a seguir, por baixo", () => {
+    linha(false);
+    const interruptor = screen.getByRole("switch");
+    const etiqueta = interruptor.closest("label") as HTMLElement;
+    const caixa = etiqueta.parentElement as HTMLElement;
+    const acoes = caixa.parentElement as HTMLElement;
+    const duplicar = screen.getByRole("button", { name: TEXTOS.duplicarDe(TITULO) });
+
+    expect(etiqueta.className).toMatch(/\bw-full\b/);
+    expect(etiqueta.className).toMatch(/\bjustify-between\b/);
+    expect(caixa.className.split(/\s+/)).toContain("w-full");
+    expect(caixa.className).not.toMatch(/w-1\/2/);
+    expect(acoes.className.split(/\s+/)).toEqual(
+      expect.arrayContaining(["flex", "flex-col", "items-start"]),
+    );
+    expect(acoes.className).not.toMatch(/justify-between|flex-wrap/);
+    expect(acoes).toContainElement(duplicar);
+    expect(
+      interruptor.compareDocumentPosition(duplicar) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("no arquivo não há interruptor e o «Duplicar» fica sozinho, à esquerda", () => {
+    const li = linha(true);
+    expect(screen.queryByRole("switch")).toBeNull();
+    const duplicar = screen.getByRole("button", { name: TEXTOS.duplicarDe(TITULO) });
+    expect(li).toContainElement(duplicar);
   });
 });

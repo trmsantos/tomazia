@@ -823,6 +823,52 @@ for (const [largura, altura] of [
       expect(cores.fundo).toBe(cores.dourado);
     });
 
+    // R-03, Tarefa 12 (decisão 7 do Tomás, 2026-11-30): o carril do «Publicado» encosta-se à
+    // direita do cartão, como o «Disponível» da ementa (era a meio, numa caixa `w-1/2`); o
+    // «Duplicar» fica por baixo, encostado à esquerda. Medido pelas caixas pintadas.
+    test("o interruptor «Publicado» à direita do cartão e o «Duplicar» por baixo, à esquerda", async ({
+      page,
+    }) => {
+      await abrir(page);
+      const regiao = page.getByRole("region", { name: T.proximos });
+      const cartao = regiao
+        .locator("li")
+        .filter({ has: page.getByRole("switch") })
+        .first();
+      await expect(cartao).toBeVisible();
+      const carril = cartao.getByRole("switch");
+      const duplicar = cartao.getByRole("button", { name: /^Duplicar/ });
+      const [c, i, d] = await Promise.all([
+        cartao.boundingBox(),
+        carril.boundingBox(),
+        duplicar.boundingBox(),
+      ]);
+      const padding = await cartao.evaluate((no) => ({
+        esquerda:
+          parseFloat(getComputedStyle(no).paddingLeft) +
+          parseFloat(getComputedStyle(no).borderLeftWidth),
+        direita:
+          parseFloat(getComputedStyle(no).paddingRight) +
+          parseFloat(getComputedStyle(no).borderRightWidth),
+      }));
+      expect(c, "guarda: o cartão tem caixa").not.toBeNull();
+      expect(i, "guarda: o carril tem caixa").not.toBeNull();
+      expect(d, "guarda: o «Duplicar» tem caixa").not.toBeNull();
+      if (c === null || i === null || d === null) return;
+      expect(padding.direita, "guarda: o cartão tem margem interior").toBeGreaterThan(0);
+      expect(
+        Math.abs(i.x + i.width - (c.x + c.width - padding.direita)),
+        "o carril encosta à margem direita do cartão",
+      ).toBeLessThan(1);
+      expect(d.y, "o «Duplicar» vem por baixo do interruptor").toBeGreaterThanOrEqual(
+        i.y + i.height,
+      );
+      expect(
+        Math.abs(d.x - (c.x + padding.esquerda)),
+        "o «Duplicar» encosta à esquerda",
+      ).toBeLessThan(1);
+    });
+
     test("a Folha do evento: date e time em color-scheme light e nenhum dourado", async ({
       page,
     }) => {
