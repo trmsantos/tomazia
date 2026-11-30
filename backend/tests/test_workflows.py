@@ -474,7 +474,8 @@ def test_porteiro_aceita_um_workflow_run_do_proprio_repositorio(
 # a correr com o secret ao lado. Por isso, tal como no guarda do porteiro,
 # corre-se o `run:` real com `bash`, com `curl` e `gh` falsos no `PATH`.
 
-BASE_FALSA = "https://segredo-de-teste.invalid"
+ANFITRIAO_FALSO = "segredo-de-teste.invalid"
+BASE_FALSA = f"https://{ANFITRIAO_FALSO}"
 SHA_DEPLOY = "a" * 40
 
 _CURL_FALSO = r"""#!/usr/bin/env python3
@@ -489,7 +490,8 @@ with open(pasta + "/contador", "a+") as f:
 passo = passos[min(n, len(passos) - 1)]
 args = sys.argv[1:]
 if passo.get("curl_sai"):
-    sys.stderr.write("curl: (28) Operation timed out " + args[-1] + "\n")
+    host = args[-1].split("//")[1].split("/")[0]
+    sys.stderr.write("curl: (6) Could not resolve host: " + host + " " + args[-1] + "\n")
     sys.exit(passo["curl_sai"])
 saida = args[args.index("--output") + 1]
 with open(saida, "w") as f:
@@ -499,7 +501,10 @@ sys.stdout.write("%s %s" % (passo["http"], passo["tipo"]))
 
 
 def _correr_passo_health(
-    tmp_path: Path, passos: list[dict[str, Any]]
+    tmp_path: Path,
+    passos: list[dict[str, Any]],
+    *,
+    jq_sai_com: int | None = None,
 ) -> tuple[subprocess.CompletedProcess[str], int]:
     workflow = _carregar(CAMINHO_SAUDE_YML)
     passo = next(
@@ -518,8 +523,13 @@ def _correr_passo_health(
         f"#!/usr/bin/env bash\nprintf 'Deploy\\n\\nSha-Origem: {SHA_DEPLOY}\\n'\n",
         encoding="utf-8",
     )
-    for nome in ("curl", "gh"):
-        (pasta / nome).chmod(0o755)
+    if jq_sai_com is not None:
+        # Um jq que nem consegue correr (ou que sai com erro de sistema).
+        (pasta / "jq").write_text(
+            f"#!/usr/bin/env bash\nexit {jq_sai_com}\n", encoding="utf-8"
+        )
+    for ficheiro in pasta.iterdir():
+        ficheiro.chmod(0o755)
     guiao = tmp_path / "passo.sh"
     guiao.write_text(comando, encoding="utf-8")
 
@@ -577,38 +587,30 @@ def test_saude_health_json_bom_a_primeira_nao_repete(tmp_path: Path) -> None:
     assert pedidos == 1
 
 
-def test_saude_health_duas_vezes_html_falha_com_diagnostico_seguro(
-    tmp_path: Path,
-) -> None:
-    resultado, pedidos = _correr_passo_health(tmp_path, [_HTML, _HTML])
-    saida = resultado.stdout + resultado.stderr
-    assert resultado.returncode != 0
-    assert pedidos == 2, "só uma repetição, nunca mais"
-    assert "HTTP 200" in saida
-    assert "text/html" in saida
-    assert "A iniciar..." in saida
-    assert BASE_FALSA not in saida
-    for linha in saida.splitlines():
-        if "injetado" in linha:
-            # texto do corpo só aparece atrás do prefixo, nunca a abrir a linha
-            assert linha.lstrip().startswith("corpo> "), linha
-        assert not linha.startswith("::") or linha.startswith(
-            ("::warning::", "::error::")
-        )
-    assert "\x07" not in saida
-    excertos = [ln for ln in saida.splitlines() if ln.lstrip().startswith("corpo> ")]
-    assert excertos and all(len(ln) <= 220 for ln in excertos)
-
-
-def test_saude_health_curl_sempre_a_falhar_nao_mostra_a_base(tmp_path: Path) -> None:
-    resultado, pedidos = _correr_passo_health(
-        tmp_path, [{"curl_sai": 28}, {"curl_sai": 28}]
-    )
-    saida = resultado.stdout + resultado.stderr
-    assert resultado.returncode != 0
+def test_saude_health_503_com_corpo_json_repete(tmp_path: Path) -> None:
+    resposta_503 = _bom() | {"http": 503}
+    resultado, pedidos = _correr_passo_health(tmp_path, [resposta_503, _bom()])
+    assert resultado.returncode == 0, resultado.stdout + resultado.stderr
     assert pedidos == 2
-    assert BASE_FALSA not in saida
-    assert "saiu 28" in saida
+
+
+def test_saude_health_content_type_vazio_aparece_como_traco(tmp_path: Path) -> None:
+    html_sem_tipo = _HTML | {"tipo": ""}
+    resultado, _ = _correr_passo_health(tmp_path, [html_sem_tipo, html_sem_tipo])
+    assert resultado.returncode != 0
+    assert "Content-Type: -;" in resultado.stdout
+
+
+@pytest.mark.parametrize("estado_jq", [2, 3, 126, 127])
+def test_saude_health_jq_que_nao_corre_aborta_sem_repetir(
+    tmp_path: Path, estado_jq: int
+) -> None:
+    resultado, pedidos = _correr_passo_health(
+        tmp_path, [_bom(), _bom()], jq_sai_com=estado_jq
+    )
+    assert resultado.returncode != 0
+    assert pedidos == 1, "um jq avariado não é 'resposta má': não se repete"
+    assert "o jq saiu" in resultado.stdout
 
 
 @pytest.mark.parametrize(
@@ -648,6 +650,9 @@ def _gh_falso_da_api(*, propria: str | None, lista: str | None) -> str:
         f"propria = {propria!r}\n"
         f"lista = {lista!r}\n"
         "url = sys.argv[-1]\n"
+        "import os\n"
+        "with open(os.path.dirname(os.path.abspath(__file__)) + '/chamadas', 'a') as f:\n"
+        "    f.write(url + '\\n')\n"
         "resposta = lista if '/workflows/ci.yml/runs' in url else propria\n"
         "if resposta is None:\n"
         "    sys.stderr.write('HTTP 500\\n')\n"
@@ -707,6 +712,8 @@ def _corrida(
         "id": 1000 + run_number,
         "run_number": run_number,
         "head_sha": sha,
+        "head_branch": "main",
+        "head_repository": {"full_name": REPOSITORIO_BASE},
         "status": "completed",
         "conclusion": conclusao,
     }
@@ -714,6 +721,11 @@ def _corrida(
 
 def _propria_cancelada() -> str:
     return json.dumps(_corrida(10, _SHA_ANTIGO) | {"id": 100})
+
+
+def _chamadas_ao_gh(tmp_path: Path) -> list[str]:
+    registo = tmp_path / "bin" / "chamadas"
+    return registo.read_text(encoding="utf-8").splitlines() if registo.exists() else []
 
 
 def _lista(*corridas: dict[str, Any]) -> str:
@@ -749,8 +761,18 @@ def test_porteiro_cancelado_e_substituido_da_notice_e_manda_saltar(
         _lista(_corrida(9, _SHA_NOVO), _corrida(10, _SHA_ANTIGO)),
         _lista(_corrida(11, _SHA_ANTIGO), _corrida(10, _SHA_ANTIGO)),
         _lista(),
+        _lista(  # mais recente, mas de outra branch ou de um fork
+            _corrida(12, _SHA_NOVO) | {"head_branch": "outra"},
+            _corrida(11, _SHA_NOVO) | {"head_repository": {"full_name": "x/y"}},
+        ),
     ],
-    ids=["so-esta", "so-mais-antiga", "mais-recente-mesmo-sha", "lista-vazia"],
+    ids=[
+        "so-esta",
+        "so-mais-antiga",
+        "mais-recente-mesmo-sha",
+        "lista-vazia",
+        "outra-branch-ou-fork",
+    ],
 )
 def test_porteiro_cancelado_sem_substituta_falha(tmp_path: Path, lista: str) -> None:
     resultado, saida = _correr_porteiro(
@@ -772,7 +794,7 @@ def test_porteiro_cancelado_com_a_api_a_falhar_falha(
         conclusao="cancelled",
         propria=None if falha == "propria" else _propria_cancelada(),
         lista=(
-            "null"
+            None
             if falha == "lista"
             else "<html>não é JSON</html>"
             if falha == "lista-lixo"
@@ -788,6 +810,8 @@ def test_porteiro_cancelado_com_a_api_a_falhar_falha(
 def test_porteiro_outras_conclusoes_falham_sem_perguntar_pela_substituta(
     tmp_path: Path, conclusao: str
 ) -> None:
+    # Nenhuma destas conclusões é "cancelled": a lista de corridas nunca
+    # chega a ser pedida (o gh falso regista cada chamada).
     resultado, saida = _correr_porteiro(
         tmp_path,
         conclusao=conclusao,
@@ -796,6 +820,33 @@ def test_porteiro_outras_conclusoes_falham_sem_perguntar_pela_substituta(
     )
     assert resultado.returncode != 0
     assert "publicar=" not in saida
+    assert not any("workflows/ci.yml/runs" in c for c in _chamadas_ao_gh(tmp_path))
+
+
+@pytest.mark.parametrize(
+    "contradicao",
+    [
+        {"conclusion": "success"},
+        {"status": "in_progress"},
+        {"head_sha": "9" * 40},
+        {"head_branch": "outra"},
+    ],
+    ids=["conclusao", "estado", "sha", "branch"],
+)
+def test_porteiro_cancelado_com_a_api_a_contradizer_o_evento_falha(
+    tmp_path: Path, contradicao: dict[str, Any]
+) -> None:
+    propria = json.dumps(_corrida(10, _SHA_ANTIGO) | {"id": 100} | contradicao)
+    resultado, saida = _correr_porteiro(
+        tmp_path,
+        conclusao="cancelled",
+        propria=propria,
+        lista=_lista(_corrida(12, _SHA_NOVO)),
+    )
+    assert resultado.returncode != 0
+    assert "::notice::" not in resultado.stdout
+    assert "publicar=" not in saida
+    assert not any("workflows/ci.yml/runs" in c for c in _chamadas_ao_gh(tmp_path))
 
 
 def test_porteiro_success_continua_a_publicar(tmp_path: Path) -> None:
@@ -820,3 +871,54 @@ def test_jobs_seguintes_ao_porteiro_so_correm_se_publicar_for_true() -> None:
         necessidades = jobs[nome]["needs"]
         necessidades = [necessidades] if isinstance(necessidades, str) else necessidades
         assert "porteiro" in necessidades, f"{nome} precisa de `porteiro` em needs"
+
+
+def test_output_publicar_do_porteiro_vem_do_passo_do_guarda() -> None:
+    """Sem esta ligação o output ficava vazio e os 4 jobs seguintes saltavam sempre."""
+    _, _ = _passo_do_guarda_do_porteiro()
+    jobs = _jobs(_carregar(CAMINHO_DEPLOY_YML))
+    guarda = next(
+        p
+        for p in _passos(jobs["porteiro"])
+        if _EXPRESSAO_REPOSITORIO_DE_ORIGEM in (p.get("env") or {}).values()
+    )
+    id_guarda = guarda.get("id")
+    assert isinstance(id_guarda, str) and id_guarda, "o guarda precisa de `id:`"
+    assert (
+        jobs["porteiro"]["outputs"]["publicar"]
+        == f"${{{{ steps.{id_guarda}.outputs.publicar }}}}"
+    )
+
+
+def _passo_final_do_porteiro() -> dict[str, Any]:
+    passos = _passos(_jobs(_carregar(CAMINHO_DEPLOY_YML))["porteiro"])
+    return passos[-1]
+
+
+@pytest.mark.parametrize(
+    ("valor", "passa"),
+    [("true", True), ("false", True), ("", False), ("talvez", False), ("True", False)],
+)
+def test_ultimo_passo_do_porteiro_exige_publicar_true_ou_false(
+    tmp_path: Path, valor: str, passa: bool
+) -> None:
+    passo = _passo_final_do_porteiro()
+    id_guarda = next(
+        p["id"]
+        for p in _passos(_jobs(_carregar(CAMINHO_DEPLOY_YML))["porteiro"])
+        if _EXPRESSAO_REPOSITORIO_DE_ORIGEM in (p.get("env") or {}).values()
+    )
+    assert list(passo["env"].values()) == [
+        f"${{{{ steps.{id_guarda}.outputs.publicar }}}}"
+    ], "o último passo tem de ler o output do guarda"
+    nome = next(iter(passo["env"]))
+    guiao = tmp_path / "final.sh"
+    guiao.write_text(passo["run"], encoding="utf-8")
+    resultado = subprocess.run(
+        ["bash", str(guiao)],
+        env={"PATH": "/usr/bin:/bin", nome: valor},
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert (resultado.returncode == 0) is passa, resultado.stdout

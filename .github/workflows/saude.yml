@@ -72,6 +72,10 @@ jobs:
           set -euo pipefail
 
           base_url="${TOMAZIA_API_BASE_URL%/}"
+          # Só o anfitrião (sem esquema nem caminho): é o que o curl
+          # escreve em "Could not resolve host: ...".
+          anfitriao="${base_url#*://}"
+          anfitriao="${anfitriao%%/*}"
 
           # O Passenger pára a app quando está parada, e o primeiro pedido
           # apanha o arranque a frio: o Apache devolve então uma página
@@ -89,8 +93,8 @@ jobs:
           # Escreve o corpo em ${trabalho}/corpo e põe em `codigo_http`,
           # `tipo_conteudo` e `motivo` o que se viu. Sai 0 se a resposta é
           # um objeto JSON com 2xx; 1 se não for (vale uma nova tentativa).
-          # Um jq que nem consegue correr (3 = programa inválido, 126/127 =
-          # não existe) é outra coisa: aborta já, não é "resposta má".
+          # Um jq que nem consegue correr (2 = erro de sistema, 3 = programa inválido,
+          # 126/127 = não existe) é outra coisa: aborta já, não é "resposta má".
           tentar_health() {
             local meta estado_curl estado_jq
             codigo_http="-"
@@ -107,14 +111,20 @@ jobs:
             set -e
 
             if [ "${estado_curl}" -ne 0 ]; then
-              motivo="o curl falhou (saiu ${estado_curl}): $(head -n1 "${trabalho}/erro-curl" | tr -c '[:print:]' ' ' | head -c 200)"
-              motivo="${motivo//${base_url}/<base>}"
+              # O curl escreve o anfitrião ("Could not resolve host: x") e
+              # por vezes o URL inteiro: troca-se antes de cortar.
+              motivo="$(head -n1 "${trabalho}/erro-curl" | tr -c '[:print:]' ' ')"
+              motivo="${motivo//"${base_url}"/<base>}"
+              motivo="${motivo//"${anfitriao}"/<anfitriao>}"
+              motivo="o curl falhou (saiu ${estado_curl}): $(printf '%s' "${motivo}" | head -c 200)"
               return 1
             fi
 
             codigo_http="${meta%% *}"
             tipo_conteudo="${meta#* }"
             [ "${tipo_conteudo}" = "${meta}" ] && tipo_conteudo="-"
+            # Content-Type vazio (o curl escreve "200 ") aparece como "-".
+            [ -z "${tipo_conteudo}" ] && tipo_conteudo="-"
 
             case "${codigo_http}" in
               2??) ;;
@@ -131,7 +141,7 @@ jobs:
 
             case "${estado_jq}" in
               0) return 0 ;;
-              3 | 126 | 127)
+              2 | 3 | 126 | 127)
                 echo "::error::Não consegui validar o corpo de /api/health: o jq saiu ${estado_jq}. Não se dá por bom o que não se chegou a verificar."
                 exit 1
                 ;;
@@ -150,20 +160,25 @@ jobs:
           mostrar_diagnostico() {
             local titulo excerto
             set +e
+            # A troca do URL base e do anfitrião vem ANTES de cortar a
+            # 200 bytes, para um corte nunca deixar meio nome à vista.
             titulo="$(
-              LC_ALL=C tr '\r\n' '  ' <"${trabalho}/corpo" \
+              head -c 4096 "${trabalho}/corpo" | LC_ALL=C tr '\r\n' '  ' \
                 | sed -n 's/.*<[Tt][Ii][Tt][Ll][Ee][^>]*>\([^<]*\)<\/[Tt][Ii][Tt][Ll][Ee]>.*/\1/p' \
-                | LC_ALL=C tr -c '[:print:]' ' ' \
-                | head -c 200
+                | LC_ALL=C tr -c '[:print:]' ' '
             )"
             excerto="$(
-              head -c 200 "${trabalho}/corpo" \
+              head -c 4096 "${trabalho}/corpo" \
                 | LC_ALL=C tr -c '[:print:]' ' ' \
                 | LC_ALL=C tr -s ' '
             )"
             set -e
-            titulo="${titulo//${base_url}/<base>}"
-            excerto="${excerto//${base_url}/<base>}"
+            titulo="${titulo//"${base_url}"/<base>}"
+            titulo="${titulo//"${anfitriao}"/<anfitriao>}"
+            excerto="${excerto//"${base_url}"/<base>}"
+            excerto="${excerto//"${anfitriao}"/<anfitriao>}"
+            titulo="${titulo:0:200}"
+            excerto="${excerto:0:200}"
             echo "  HTTP ${codigo_http}; Content-Type: ${tipo_conteudo}; ${motivo}"
             if [ -n "${titulo}" ]; then
               echo "  titulo> ${titulo}"
