@@ -413,17 +413,18 @@ export function Eventos(): ReactElement | null {
       /*
        * Sem `aria-live`: a secção aparece uma vez, depois de a resposta
        * chegar, e nunca mais muda sozinha. Uma região viva anunciava a
-       * chegada dos eventos a quem está a ler a ementa, por cima do que
-       * estava a ler (3).
+       * chegada dos eventos a quem está a ler o cartão de cima da inicial,
+       * por cima do que estava a ler (3).
        */
       className="pb-8"
     >
       {/*
-       * As mesmas classes do `<h2> Ementa`, à letra: as duas secções alinham
-       * na mesma coluna de 640 px e os dois títulos têm de assentar na mesma
-       * linha vertical, senão a página lê-se como duas páginas coladas. O
-       * `pt-8` daqui mais o `pb-8` da ementa são os 64 px de respiro entre as
-       * duas, que é o maior da página pública e é intencional (3).
+       * As mesmas classes dos `<h2>` da Galeria e do Visita-nos, à letra: as
+       * secções da inicial alinham na mesma coluna de 640 px e os títulos têm
+       * de assentar na mesma linha vertical, senão a página lê-se como blocos
+       * colados. Desde a P-01 o menu é outra página (`/menu`) e quem vem
+       * antes dos eventos é o cartão de cima; o `pt-8` daqui é o respiro
+       * entre os dois, o mesmo que separa as outras secções (3).
        */}
       <h2
         id={ID_DO_TITULO}
@@ -437,9 +438,9 @@ export function Eventos(): ReactElement | null {
           <EstadoVazio tom="erro" titulo={avaria.titulo} linha={avaria.linha}>
             {/*
              * **Secundário.** Esta não é a ação principal de ecrã nenhum.
-             * Desde o R-02 a página pública está no creme e no papel e não
-             * tem dourado nenhum: o anel de foco é o `--cor-foco` do
-             * âmbito, um bordô.
+             * Desde o R-02 a página pública está no creme e no papel, e o
+             * único dourado é o «Ver o menu» do cartão de cima (P-01): o
+             * anel de foco é o `--cor-foco` do âmbito, um bordô.
              *
              * E o botão fica montado durante a tentativa, a dizer "A
              * tentar…": voltar ao estado "a carregar" fazia a secção
