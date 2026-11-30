@@ -202,12 +202,6 @@ function App(): ReactElement {
   }, [rota.pagina]);
 
   /*
-   * Os chips da ementa criam entradas de fragmento. Com `scrollRestoration`
-   * manual o recuar entre elas já não repõe a posição, por isso repõe-se aqui:
-   * só quando a página não mudou (numa mudança de página este ouvinte corre
-   * antes do render e a página ainda é a anterior).
-   */
-  /*
    * Os chips e o «Saltar para o conteúdo» são `<a href="#…">` que o browser
    * segue sozinho, e nada grava a posição da entrada de onde se sai. Com a
    * restauração manual, recuar para ela levava ao topo. Grava-se aqui, em
@@ -227,6 +221,17 @@ function App(): ReactElement {
     };
   }, []);
 
+  /*
+   * Os chips da ementa criam entradas de fragmento. Com `scrollRestoration`
+   * manual o recuar entre elas já não repõe a posição, por isso repõe-se aqui:
+   * só quando a página não mudou (numa mudança de página este ouvinte corre
+   * antes do render e a página ainda é a anterior).
+   *
+   * Corre também no `popstate` que o próprio toque num chip gera (o browser
+   * segue o `href="#…"` e dispara-o). Aí o browser já deslizou para a secção
+   * (ou está a deslizar) e o `scrollIntoView` pede o mesmo alvo outra vez:
+   * o duplo deslize é inofensivo, porque os dois acabam no mesmo sítio.
+   */
   useEffect(() => {
     function aoRecuar(): void {
       aVoltar.current = false;
@@ -242,9 +247,22 @@ function App(): ReactElement {
       // Os ids são slugs: não precisam de descodificação.
       document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "start" });
     }
+    /*
+     * A página sai (o `back()` carregou outro documento, ou vai para a cache
+     * de recuar e avançar): o recurso já não tem nada a fazer. Solta-se
+     * também a guarda, senão uma página reposta da cache ficava com o
+     * "Voltar" morto.
+     */
+    function aoSair(): void {
+      if (recurso.current !== null) window.clearTimeout(recurso.current);
+      recurso.current = null;
+      aVoltar.current = false;
+    }
     window.addEventListener("popstate", aoRecuar);
+    window.addEventListener("pagehide", aoSair);
     return () => {
       window.removeEventListener("popstate", aoRecuar);
+      window.removeEventListener("pagehide", aoSair);
       if (recurso.current !== null) window.clearTimeout(recurso.current);
     };
   }, []);
@@ -263,10 +281,15 @@ function App(): ReactElement {
       guardarPosicaoAqui();
       history.back();
       /*
-       * Se a entrada anterior não existir (o `de` sobreviveu a um reload e a
-       * inicial já não está no histórico), o `back()` não gera `popstate` e a
-       * guarda ficava presa. Passado um tempo sem `popstate`, solta-se e
-       * navega-se à mão.
+       * Há `back()` que não gera `popstate`. O caso real: recarregar
+       * `/ementa` e tocar em "Voltar". O `de` sobreviveu ao reload, mas a
+       * entrada da inicial é do documento de antes, e o `back()` vai buscá-la
+       * à rede em vez de a repor aqui. Com a rede lenta o temporizador
+       * dispara antes de o documento novo chegar: a inicial pisca (a do
+       * `navegar`) e depois carrega a que o `back()` pediu. Com a rede
+       * rápida a página sai antes e o `pagehide` limpa o temporizador. Sem
+       * entrada anterior nenhuma, o `back()` não faz nada e a guarda ficava
+       * presa. Passado o tempo sem `popstate`, solta-se e navega-se à mão.
        */
       recurso.current = window.setTimeout(() => {
         recurso.current = null;
@@ -281,10 +304,11 @@ function App(): ReactElement {
 
   return (
     /*
-     * O invólucro creme (R-02, secção 2 e 3.1). O `<body>` continua a pintar
-     * o bordo-noite do `:root`, porque o `index.html` é o mesmo da gestão; a
-     * página pública passa a creme aqui dentro. O `min-h-dvh` leva o creme
-     * até ao fundo da janela quando a página é curta.
+     * O invólucro creme (R-02, secção 2 e 3.1). É ele que pinta a página
+     * pública, seja qual for a cor do `<body>` (o `index.html` é o mesmo da
+     * gestão, e o `:root` pode mudar sem mexer aqui). O `min-h-dvh` leva o
+     * creme até ao fundo da janela quando a página é curta, e a coluna flex
+     * leva lá o rodapé.
      *
      * Tudo o que o `App` desenha fica cá dentro, as Folhas incluídas: um
      * `<dialog>` herda os papéis do antepassado no DOM, e não da camada de
