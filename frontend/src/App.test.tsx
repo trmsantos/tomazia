@@ -18,11 +18,12 @@
  *
  * Desde o R-02 (D4) o `<h1>` é o texto «Bar da Tomazia» do cartão de cima,
  * primeiro filho do `<main>`; o logótipo do cabeçalho passou a decorativo.
- * Continua a ser um só, continua a ser o nome do bar, e vem antes do
- * `<h2> Ementa` (o teste «de 1 a 3 sem saltar» exige que a página comece no
- * `h1`).
+ * Continua a ser um só e continua a ser o nome do bar. P-01 (ADR 0025): já
+ * não há `<h2> Ementa` na inicial; o teste «de 1 a 3 sem saltar» exige que
+ * cada página comece no `h1`.
  */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
@@ -250,6 +251,116 @@ describe("a página pública", () => {
       limpar();
       unmount();
     }
+  });
+
+  // P-01 (ADR 0025), correção da revisão: um modal aberto na inicial não fica aberto
+  // (nem com o `overflow: hidden` no <body>) quando a pessoa muda de página.
+  it("mudar de página fecha o modal aberto na inicial e tira o `sem-deslizar`", async () => {
+    const { container, limpar } = await desenhar();
+    fireEvent.click(screen.getByRole("button", { name: TEXTOS_DA_GALERIA.enviarUmaFoto }));
+    expect(container.querySelectorAll("main#conteudo dialog[open]")).toHaveLength(1);
+    expect(document.body).toHaveClass("sem-deslizar");
+
+    // O «recuar» do browser, de `/` para `/ementa`, sem passar pelo `navegar`.
+    history.pushState({ tomazia: 1 }, "", "/ementa");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+
+    await waitFor(() => {
+      expect(container.querySelectorAll("dialog[open]")).toHaveLength(0);
+    });
+    await waitFor(() => {
+      expect(document.body).not.toHaveClass("sem-deslizar");
+    });
+    expect(container.querySelector("main#conteudo")).toHaveAttribute("hidden");
+
+    limpar();
+  });
+
+  it("recuar para a entrada sem fragmento (vindo de um chip) volta à posição dela", async () => {
+    const { deslocamento, limpar } = await desenhar("/ementa");
+    history.replaceState({ tomazia: 1, de: "inicial", scrollY: 75 }, "", "/ementa");
+    history.pushState(null, "", "/ementa#ementa-cafes");
+    deslocamento.pedidos.length = 0;
+
+    history.replaceState({ tomazia: 1, de: "inicial", scrollY: 75 }, "", "/ementa");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+
+    expect(deslocamento.daJanela().at(-1)?.opcoes).toEqual({ top: 75, behavior: "instant" });
+
+    limpar();
+  });
+
+  it("recuar para um fragmento (chip) sobe até ele", async () => {
+    const { limpar } = await desenhar("/ementa");
+    const salto = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = salto as unknown as typeof Element.prototype.scrollIntoView;
+    try {
+      history.pushState(null, "", "/ementa#ementa-cafes");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+
+      expect(salto).toHaveBeenCalledWith({ block: "start" });
+      expect(salto.mock.contexts[0]).toBe(document.getElementById("ementa-cafes"));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+
+    limpar();
+  });
+
+  it("o `scrollRestoration` fica `manual` e repõe-se ao desmontar", async () => {
+    history.scrollRestoration = "auto";
+    const { limpar, unmount } = await desenhar();
+    expect(history.scrollRestoration).toBe("manual");
+
+    unmount();
+    expect(history.scrollRestoration).toBe("auto");
+
+    limpar();
+  });
+
+  it.each(["/", "/ementa"])(
+    "a primeira pintura em %s, em StrictMode, não move o foco",
+    async (caminho) => {
+      irPara(caminho);
+      const deslocamento = instalarDeslocamento();
+      const media = instalarMatchMedia();
+      vi.mocked(obterEmenta).mockResolvedValue(EMENTA_DE_TESTE);
+      vi.mocked(obterInfo).mockResolvedValue(INFO_SEM_REDE);
+      vi.mocked(obterEventos).mockResolvedValue({ eventos: [] });
+      vi.mocked(obterGaleria).mockResolvedValue(SEM_FOTOS);
+
+      render(
+        <StrictMode>
+          <App />
+        </StrictMode>,
+      );
+      await screen.findByRole("heading", { level: 1 });
+
+      expect(document.activeElement).toBe(document.body);
+      expect(deslocamento.daJanela()).toEqual([]);
+
+      deslocamento.restaurar();
+      media.restaurar();
+    },
+  );
+
+  it('dois toques seguidos no "Voltar" fazem um só `history.back()`', async () => {
+    const { limpar } = await desenhar();
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Ementa" });
+    const recuar = vi.spyOn(history, "back");
+    const voltar = screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar });
+
+    fireEvent.click(voltar, { button: 0 });
+    fireEvent.click(voltar, { button: 0 });
+
+    expect(recuar).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(location.pathname).toBe("/");
+    });
+
+    limpar();
   });
 
   /*

@@ -151,6 +151,8 @@ function App(): ReactElement {
   }, []);
 
   const paginaAnterior = useRef<Pagina | null>(null);
+  // Um «Voltar» já pediu `history.back()` e o `popstate` ainda não chegou.
+  const aVoltar = useRef(false);
   const montadaAntes = useRef({ inicial: false, ementa: false });
 
   /*
@@ -170,6 +172,17 @@ function App(): ReactElement {
 
     if (anterior === null || anterior === rota.pagina) return;
 
+    /*
+     * Um modal aberto na página que fica escondida (o Visualizador, a Folha de
+     * envio) não pode ficar aberto: o «recuar» do browser muda de página com
+     * ele aberto, e ficava o diálogo e o `overflow: hidden` no `<body>`, sem
+     * a ementa deslizar. O `close()` dispara o evento e os componentes
+     * limpam o estado e o travão.
+     */
+    document.querySelectorAll<HTMLDialogElement>("main[hidden] dialog[open]").forEach((dialogo) => {
+      dialogo.close();
+    });
+
     window.scrollTo({
       top: jaEstavaMontada ? (lerEstado(history.state)?.scrollY ?? 0) : 0,
       behavior: "instant",
@@ -188,11 +201,16 @@ function App(): ReactElement {
    */
   useEffect(() => {
     function aoRecuar(): void {
+      aVoltar.current = false;
       if (rotaDe(location.pathname).pagina !== paginaAnterior.current) return;
-      if (location.hash === "") return;
-      document
-        .getElementById(decodeURIComponent(location.hash.slice(1)))
-        ?.scrollIntoView({ block: "start" });
+      if (location.hash === "") {
+        // A entrada sem fragmento (depois de recuar por cima dos chips): a
+        // posição que ela guardou.
+        window.scrollTo({ top: lerEstado(history.state)?.scrollY ?? 0, behavior: "instant" });
+        return;
+      }
+      // Os ids são slugs: não precisam de descodificação.
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: "start" });
     }
     window.addEventListener("popstate", aoRecuar);
     return () => {
@@ -208,6 +226,9 @@ function App(): ReactElement {
    */
   const voltar = useCallback(() => {
     if (lerEstado(history.state)?.de === "inicial") {
+      // Dois toques antes do `popstate` recuavam duas entradas.
+      if (aVoltar.current) return;
+      aVoltar.current = true;
       guardarPosicaoAqui();
       history.back();
     } else {
