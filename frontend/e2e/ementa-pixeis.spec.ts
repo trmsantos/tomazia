@@ -432,8 +432,13 @@ test.describe("4.1: um «×» na barra, e não dois", () => {
     ).toBe(0);
 
     // Controlo positivo: desfazer a regra e ver se o varrimento o apanha.
+    // R-03, D2: o `:root` passou a `color-scheme: light`, e com ele o «×» nativo desenha-se
+    // escuro e já não é branco. O varrimento procura branco, por isso o controlo repõe o
+    // esquema `dark` no campo: é o que dá ao nativo a cor que o varrimento sabe ver (as
+    // 474 de antes). A prova de cima não muda: com a regra, zero brancos.
     await page.addStyleTag({
       content:
+        'input[type="search"] { color-scheme: dark; } ' +
         'input[type="search"]::-webkit-search-cancel-button { appearance: auto; display: inline-block; }',
     });
     const semARegra = await contarBrancos(page, await campo.screenshot());
