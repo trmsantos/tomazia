@@ -249,6 +249,7 @@ def _correr(
     inicio_deploy_iso: str,
     *,
     tempo_max_teste: float | None = None,
+    ambiente: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     if not CAMINHO_SCRIPT.is_file():
         pytest.fail(
@@ -266,7 +267,7 @@ def _correr(
             str(intervalo_segundos),
             inicio_deploy_iso,
         ],
-        env=dict(os.environ),
+        env=ambiente if ambiente is not None else dict(os.environ),
         capture_output=True,
         text=True,
         timeout=tempo_max_teste,
@@ -408,46 +409,98 @@ def test_4xx_exceto_429_falha_imediata(codigo: int) -> None:
     assert duracao < 10.0
 
 
-def test_html_em_vez_de_json_falha_imediata() -> None:
+_PAGINA_A_ARRANCAR = _Passo(
+    status=200,
+    content_type="text/html; charset=UTF-8",
+    corpo=b"<!DOCTYPE html><html><head><title>A iniciar</title></head><body>espera</body></html>",
+)
+
+
+def test_html_200_e_depois_json_certo_termina_com_sucesso() -> None:
+    """O arranque a frio do Passenger: 200 com HTML é "ainda não", nunca falha definitiva."""
+    inicio_deploy = _agora_iso()
+    json_certo = _passo_saude(versao=SHA_ESPERADO, arrancado_em=_depois(inicio_deploy))
     passos: list[_Passo | _PassoReset] = [
-        _Passo(
-            status=200,
-            content_type="text/html",
-            corpo=b"<html><body>nao e a api</body></html>",
-        )
+        _PAGINA_A_ARRANCAR,
+        _PAGINA_A_ARRANCAR,
+        json_certo,
     ]
+    with _servidor(passos) as (base_url, pedidos):
+        resultado = _correr(base_url, SHA_ESPERADO, 15, 0.3, inicio_deploy)
+
+    assert resultado.returncode == 0, resultado.stderr
+    assert len(pedidos) >= 4
+    assert "ainda não" in resultado.stdout
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [b"{nao e json", b"", b"[1, 2]"],
+    ids=["json_invalido", "corpo_vazio", "json_que_nao_e_objeto"],
+)
+def test_2xx_sem_json_valido_e_ainda_nao_e_esgota_o_prazo(corpo: bytes) -> None:
+    passos: list[_Passo | _PassoReset] = [
+        _Passo(status=200, content_type="application/json", corpo=corpo)
+    ]
+    with _servidor(passos) as (base_url, pedidos):
+        inicio = time.monotonic()
+        resultado = _correr(
+            base_url,
+            SHA_ESPERADO,
+            timeout_segundos=2,
+            intervalo_segundos=0.3,
+            inicio_deploy_iso=_agora_iso(),
+        )
+        duracao = time.monotonic() - inicio
+    assert resultado.returncode != 0
+    assert duracao >= 1.8, "devia ter esperado pelo prazo, não falhado já"
+    assert len(pedidos) >= 3
+    assert "esgotou o tempo" in resultado.stderr
+
+
+def test_so_html_ate_ao_prazo_falha_com_o_diagnostico_na_mensagem_final() -> None:
+    passos: list[_Passo | _PassoReset] = [_PAGINA_A_ARRANCAR]
     with _servidor(passos) as (base_url, _pedidos):
+        resultado = _correr(
+            base_url,
+            SHA_ESPERADO,
+            timeout_segundos=2,
+            intervalo_segundos=0.3,
+            inicio_deploy_iso=_agora_iso(),
+        )
+    assert resultado.returncode != 0
+    assert "esgotou o tempo" in resultado.stderr
+    assert "Última observação" in resultado.stderr
+    assert "text/html" in resultado.stderr
+    assert "A iniciar" in resultado.stderr
+
+
+@pytest.mark.parametrize("estado_jq", [2, 3, 126, 127])
+def test_jq_que_nao_corre_e_falha_imediata(tmp_path: Path, estado_jq: int) -> None:
+    """Regra 10: "o jq não correu" nunca é "o corpo não é JSON"."""
+    jq = tmp_path / "jq"
+    jq.write_text(f"#!/usr/bin/env bash\nexit {estado_jq}\n", encoding="utf-8")
+    jq.chmod(0o755)
+    inicio_deploy = _agora_iso()
+    passos: list[_Passo | _PassoReset] = [
+        _passo_saude(versao=SHA_ESPERADO, arrancado_em=_depois(inicio_deploy))
+    ]
+    with _servidor(passos) as (base_url, pedidos):
         inicio = time.monotonic()
         resultado = _correr(
             base_url,
             SHA_ESPERADO,
             timeout_segundos=25,
             intervalo_segundos=1,
-            inicio_deploy_iso=_agora_iso(),
+            inicio_deploy_iso=inicio_deploy,
             tempo_max_teste=20,
+            ambiente={**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}"},
         )
         duracao = time.monotonic() - inicio
     assert resultado.returncode != 0
     assert duracao < 10.0
-
-
-def test_json_invalido_falha_imediata() -> None:
-    passos: list[_Passo | _PassoReset] = [
-        _Passo(status=200, content_type="application/json", corpo=b"{nao e json")
-    ]
-    with _servidor(passos) as (base_url, _pedidos):
-        inicio = time.monotonic()
-        resultado = _correr(
-            base_url,
-            SHA_ESPERADO,
-            timeout_segundos=25,
-            intervalo_segundos=1,
-            inicio_deploy_iso=_agora_iso(),
-            tempo_max_teste=20,
-        )
-        duracao = time.monotonic() - inicio
-    assert resultado.returncode != 0
-    assert duracao < 10.0
+    assert len(pedidos) == 1
+    assert f"o jq saiu {estado_jq}" in resultado.stderr
 
 
 @pytest.mark.parametrize(
