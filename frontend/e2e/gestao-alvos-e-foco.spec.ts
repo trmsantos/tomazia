@@ -5,7 +5,9 @@ import type { Page } from "@playwright/test";
 import { TEXTOS as TF } from "../src/pages/gestao/galeria/textos";
 import { type Rgba, contrasteDoAnel, fundoAtrasDoAnel } from "./apoio/contraste-do-anel";
 import { ECRAS, FOLHAS, MEDIDAS, ecraChamado, esperarAnimacoes } from "./apoio/gestao-ecras";
+import { instalarLeitorDeCores } from "./apoio/ler-cor";
 import { SELETOR_INTERATIVO } from "./apoio/pagina";
+import { TEXTOS_DA_GESTAO as TG } from "../src/testes/gestao";
 
 /**
  * R-03, Tarefa 9 — alvos, anel de foco e axe em todos os ecrãs e Folhas da gestão,
@@ -40,6 +42,8 @@ type Paragem = {
   /** O nó, para detetar a volta dentro de uma Folha. */
   chave: string;
   dentroDeFolha: boolean;
+  /** É a ligação do destino atual na barra da gestão (`nav a[aria-current="page"]`). */
+  destinoAtual: boolean;
   largura: number;
   altura: number;
   estiloDoAnel: string;
@@ -60,6 +64,12 @@ type Lido = Omit<Paragem, "contraste"> & {
   anel: Rgba | null;
   opacidade: number;
 };
+
+// R-03, vaga final (I1): o leitor de cores por canvas passou para `apoio/ler-cor.ts`,
+// partilhado com o teste do esqueleto do Início. Instala-se antes de cada `goto`.
+test.beforeEach(async ({ page }) => {
+  await instalarLeitorDeCores(page);
+});
 
 function paragemDe(lido: Lido): Paragem {
   const { opaco, camadas, anel, opacidade, ...resto } = lido;
@@ -90,33 +100,21 @@ function paragemDe(lido: Lido): Paragem {
  * anel antes de ele chegar ao ecrã (`apoio/pintura.ts`); entra no alfa do anel,
  * multiplicada pelo alfa da própria cor.
  *
- * As cores leem-se por um `<canvas>` de 1 × 1, que converte qualquer forma que o
- * `getComputedStyle` devolva (`rgb()`, `color(srgb …)`, `oklab()`) para sRGB de
- * 8 bits. Uma cor que o canvas recusa lança: "não consegui ler" ≠ "preto".
+ * As cores leem-se pelo `window.__lerCor` de `apoio/ler-cor.ts` (um `<canvas>` de
+ * 1 × 1, que converte qualquer forma que o `getComputedStyle` devolva — `rgb()`,
+ * `color(srgb …)`, `oklab()` — para sRGB de 8 bits). Uma cor que o canvas recusa
+ * lança: "não consegui ler" ≠ "preto". O leitor é instalado no `beforeEach` do
+ * ficheiro; sem ele, o `rgba` lança e a paragem falha com o erro.
  */
 function medirParagem(): Lido | null {
   const elemento = document.activeElement;
   if (elemento === null || elemento === document.body) return null;
 
-  const tela = document.createElement("canvas");
-  tela.width = 1;
-  tela.height = 1;
-  const contexto = tela.getContext("2d", { willReadFrequently: true });
   const rgba = (cor: string): [number, number, number, number] => {
-    if (contexto === null) throw new Error("não consegui abrir o canvas para ler cores");
-    // Duas sentinelas: se a cor for recusada, o fillStyle fica na anterior, e com
-    // duas sentinelas diferentes a recusa não se confunde com uma cor igual a uma.
-    contexto.fillStyle = "#010203";
-    contexto.fillStyle = cor;
-    const a = contexto.fillStyle;
-    contexto.fillStyle = "#040506";
-    contexto.fillStyle = cor;
-    const b = contexto.fillStyle;
-    if (a !== b) throw new Error(`não consegui ler a cor «${cor}»`);
-    contexto.clearRect(0, 0, 1, 1);
-    contexto.fillRect(0, 0, 1, 1);
-    const d = contexto.getImageData(0, 0, 1, 1).data;
-    return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0, (d[3] ?? 0) / 255];
+    if (typeof window.__lerCor !== "function") {
+      throw new Error("o leitor de cores não está instalado (instalarLeitorDeCores)");
+    }
+    return window.__lerCor(cor);
   };
 
   const estilo = getComputedStyle(elemento);
@@ -198,6 +196,7 @@ function medirParagem(): Lido | null {
     descricao: `${elemento.tagName.toLowerCase()} «${nome}»`,
     chave,
     dentroDeFolha: elemento.closest("dialog[open]") !== null,
+    destinoAtual: elemento.matches('nav a[aria-current="page"]'),
     largura,
     altura,
     estiloDoAnel: estilo.outlineStyle,
@@ -344,6 +343,41 @@ function exigirAlvosEAnel(varrimento: Varrimento, onde: string, com56: boolean):
   expect(falhas, `[${onde}] alvos de 44 px e anel visível com contraste ≥ 3`).toEqual([]);
 }
 
+/**
+ * R-03, vaga final (M1): num ecrã com moldura, o `Tab` passa pela ligação de salto e
+ * pelo destino atual da barra, e o anel de cada um tem contraste ≥ 3 contra o fundo
+ * efetivo. Substitui o teste do salto em `gestao.spec.ts`, que comparava o
+ * `outline-color` com o `--cor-foco` do próprio nó e passava com qualquer cor
+ * (o salto num âmbito escuro tinha o anel dourado sobre o creme, a 1,72, e passava).
+ *
+ * As duas paragens têm de **existir**: o `exigirAlvosEAnel` mede todas as que o
+ * `Tab` encontrou, e um salto fora da ordem de tabulação (`tabIndex={-1}`) ou
+ * escondido do varrimento nunca chegava lá. Aqui, "não passei por ele" falha.
+ */
+function exigirSaltoEDestinoAtual(varrimento: Varrimento, onde: string): void {
+  const saltos = varrimento.paragens.filter((p) => p.nome === TG.saltar);
+  const atuais = varrimento.paragens.filter((p) => p.destinoAtual);
+  expect(
+    saltos.map((p) => p.descricao),
+    `[${onde}] o Tab passa pela ligação de salto, uma vez`,
+  ).toHaveLength(1);
+  expect(
+    atuais.map((p) => p.descricao),
+    `[${onde}] o Tab passa pelo destino atual da barra (aria-current), uma vez`,
+  ).toHaveLength(1);
+  for (const p of [...saltos, ...atuais]) {
+    expect(p.erro, `[${onde}] ${p.descricao}: a leitura das cores falhou`).toBeNull();
+    expect(
+      p.contraste,
+      `[${onde}] ${p.descricao}: não encontrei fundo opaco atrás do anel`,
+    ).not.toBeNull();
+    expect(
+      p.contraste ?? 0,
+      `[${onde}] ${p.descricao}: anel ${p.corDoAnel} contra ${String(p.fundo)}`,
+    ).toBeGreaterThanOrEqual(3);
+  }
+}
+
 async function semViolacoesGraves(page: Page, onde: string): Promise<void> {
   await esperarAnimacoes(page);
   const resultado = await new AxeBuilder({ page }).analyze();
@@ -453,6 +487,7 @@ for (const { largura, altura, toque } of MEDIDAS) {
             "guarda: o Tab passou pelo «Rejeitar» e pelo «Aprovar» da fila",
           ).toEqual([TF.rejeitar, TF.aprovar]);
         }
+        if (ecra.nome !== "Entrar") exigirSaltoEDestinoAtual(varrimento, ecra.nome);
         exigirAlvosEAnel(varrimento, ecra.nome, com56);
       });
     }

@@ -113,7 +113,8 @@ test.describe("o login e a guarda, a 390 × 844", () => {
 
     await provaDoMedidor(page);
     const medicao = await medirDourados(page);
-    expect(medicao.vistos).toBeGreaterThan(0);
+    // R-03, vaga final (M2): > 20 como no `gestao-dourados.spec.ts`; um ecrã lido pela metade não é um ecrã sem dourados.
+    expect(medicao.vistos, "guarda: o medidor leu o ecrã").toBeGreaterThan(20);
     expect(medicao.dourados.map((d) => d.descricao)).toHaveLength(1);
     expect(medicao.dourados[0]?.dourado).toBe(true);
     expect(medicao.dourados[0]?.alcancavel).toBe(true);
@@ -264,26 +265,10 @@ test.describe("a moldura, a 390 × 844", () => {
     // `Tab`, a barra incluída) está em `gestao-alvos-e-foco.spec.ts`.
   });
 
-  test("o foco da ligação de salto tem anel visível, da cor do foco do papel (R-03, 3.1, critério 9.6)", async ({
-    page,
-  }) => {
-    await page.goto("/gestao");
-    await expect(navegacao(page)).toBeVisible();
-    await page.keyboard.press("Tab");
-    const salto = page.getByRole("link", { name: T.saltar });
-    await expect(salto).toBeFocused();
-    const anel = await salto.evaluate((no) => {
-      const sonda = document.createElement("div");
-      sonda.style.color = "var(--cor-foco)";
-      no.appendChild(sonda);
-      const foco = getComputedStyle(sonda).color;
-      sonda.remove();
-      const estilo = getComputedStyle(no);
-      return { cor: estilo.outlineColor, largura: Number.parseFloat(estilo.outlineWidth), foco };
-    });
-    expect(anel.cor).toBe(anel.foco);
-    expect(anel.largura).toBeGreaterThan(0);
-  });
+  // R-03, vaga final (M1): o teste do anel da ligação de salto saiu daqui. Comparava o
+  // `outline-color` com o `--cor-foco` do próprio nó e passava com qualquer cor. O salto e o
+  // destino atual da barra são agora paragens obrigatórias do `Tab`, com contraste ≥ 3 contra
+  // o fundo efetivo, em `gestao-alvos-e-foco.spec.ts` (`exigirSaltoEDestinoAtual`).
 
   test("tocar em Eventos muda o endereço e o aria-current; o Recuar volta", async ({ page }) => {
     // Eventos pede a sua API: fingida, para não depender de um backend real na 8070.
