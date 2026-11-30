@@ -16,12 +16,14 @@
  * `--altura-capsula` estão provados). O `<h1>` numa linha a 360 px prova-se no
  * `e2e/cabecalho.spec.ts`.
  */
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EstadoDoInfo } from "./Cabecalho";
 import { CartaoDeCima } from "./CartaoDeCima";
+import { classesDeBotao } from "../../components/ui/Botao";
 import { NOME_DO_BAR as NOME } from "../../testes/marca";
+import { TEXTOS_DA_ROTA, irPara } from "../../testes/rota";
 import { LINHAS_DO_MOMENTO, horarioPadrao, infoCom, infoVazia } from "../../testes/visita-nos";
 
 const FRASE = "Estarreja · café e bar";
@@ -37,6 +39,7 @@ function desenhar(info: EstadoDoInfo, momento = QUINTA_18H00) {
 }
 
 afterEach(() => {
+  irPara("/");
   vi.useRealTimers();
 });
 
@@ -117,5 +120,44 @@ describe("o cartão de cima", () => {
     expect(capsula.getAttribute("role")).toBeNull();
     expect(capsula.hasAttribute("aria-live")).toBe(false);
     expect(capsula.closest("[role=status], [aria-live]")).toBeNull();
+  });
+});
+
+// P-01 (ADR 0025): a ementa tem página própria; o cartão de cima leva lá com um toque.
+describe('o "Ver a ementa"', () => {
+  const ESTADOS: [string, EstadoDoInfo][] = [
+    ["a-carregar", { estado: "a-carregar" }],
+    ["falhou", { estado: "falhou" }],
+    ["pronto", { estado: "pronto", info: infoCom({ horario: horarioPadrao() }) }],
+  ];
+
+  it.each(ESTADOS)("existe com o /info em %s, e não depende dele", (_nome, info) => {
+    const { container } = desenhar(info);
+
+    const ligacao = screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta });
+    expect(ligacao).toHaveAttribute("href", "/ementa");
+    expect(ligacao.id).toBe("ver-a-ementa");
+    expect(ligacao).toHaveAttribute("data-variante", "dourado");
+    for (const classe of [...classesDeBotao("dourado").split(/\s+/), "mt-4", "w-full"]) {
+      expect(ligacao, classe).toHaveClass(classe);
+    }
+    expect(ligacao.hasAttribute("style")).toBe(false);
+    expect(ligacao.closest(".superficie-destaque")).not.toBeNull();
+    const lugar = lugarDaCapsula(container);
+    expect(
+      lugar.compareDocumentPosition(ligacao) & Node.DOCUMENT_POSITION_FOLLOWING,
+      "vem depois do lugar da cápsula",
+    ).toBeTruthy();
+  });
+
+  it("é a única ligação do cartão", () => {
+    desenhar({ estado: "a-carregar" });
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("um clique simples leva a /ementa", () => {
+    desenhar({ estado: "a-carregar" });
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    expect(location.pathname).toBe("/ementa");
   });
 });

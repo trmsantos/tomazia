@@ -1,16 +1,21 @@
 import type { ReactElement } from "react";
 
+import { classesDeBotao } from "../../components/ui/Botao";
 import { Cartao } from "../../components/ui/Cartao";
+import { juntar } from "../../components/ui/juntar";
 import { textoDaLinhaDoMomento } from "../../lib/horario/nomes-e-textos";
 import { useMomento } from "../../lib/horario/useMomento";
+import { CAMINHO_DA_EMENTA, aoClicarLigacaoInterna } from "../../lib/rota";
 import type { EstadoDoInfo } from "./Cabecalho";
 
 /**
  * O cartão de cima da página pública (R-02, 3.3).
  *
  * Tem o `<h1>` da página (D4): o texto «Bar da Tomazia», e não o logótipo do
- * cabeçalho, que passou a decorativo. Por baixo, a frase (D3) e a cápsula do
- * estado do momento.
+ * cabeçalho, que passou a decorativo. Por baixo, a frase (D3), a cápsula do
+ * estado do momento e a ação dourada da inicial, «Ver a ementa» (P-01, ADR
+ * 0025: a ementa tem página própria). É uma ligação de verdade, não um
+ * botão, e existe sempre: não depende do `/info`.
  *
  * **A cápsula só existe quando há momento.** A carregar, com o `/info`
  * falhado, com `horario: null` ou sem Lisboa não há `<p>`: nunca «Fechado»
@@ -22,7 +27,13 @@ import type { EstadoDoInfo } from "./Cabecalho";
  */
 
 /** Textos visíveis. A frase é a do Tomás de 2026-11-27 (D3, corrigida). */
-const TEXTOS = { nome: "Bar da Tomazia", frase: "Estarreja · café e bar" } as const;
+const TEXTOS = {
+  nome: "Bar da Tomazia",
+  frase: "Estarreja · café e bar",
+  verAEmenta: "Ver a ementa",
+} as const;
+
+export const ID_DE_VER_A_EMENTA = "ver-a-ementa";
 
 export function CartaoDeCima({ info }: { info: EstadoDoInfo }): ReactElement {
   const horario = info.estado === "pronto" ? (info.info.horario ?? null) : null;
@@ -59,6 +70,16 @@ export function CartaoDeCima({ info }: { info: EstadoDoInfo }): ReactElement {
             </p>
           )}
         </div>
+        {/* O `data-variante` é o que o medidor de dourados do e2e lê: o `classesDeBotao` só dá classes. */}
+        <a
+          id={ID_DE_VER_A_EMENTA}
+          href={CAMINHO_DA_EMENTA}
+          data-variante="dourado"
+          className={juntar(classesDeBotao("dourado"), "mt-4 w-full")}
+          onClick={aoClicarLigacaoInterna}
+        >
+          {TEXTOS.verAEmenta}
+        </a>
       </Cartao>
     </div>
   );
