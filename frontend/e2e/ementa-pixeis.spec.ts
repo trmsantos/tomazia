@@ -398,15 +398,20 @@ test.describe("4.1: um «×» na barra, e não dois", () => {
    *
    * O que se conta são os píxeis da zona do botão de limpar que se afastam
    * do fundo do campo (lido do `background-color` computado), no esquema de
-   * produção, o claro (R-03, D2): o nativo sai escuro sobre o creme e já não
-   * é branco. Com a regra, zero; sem ela, medidos 675.
+   * produção, o claro (R-03, D2). Antes do R-03 contavam-se os píxeis
+   * brancos, porque o nativo saía branco no escuro; no claro sai escuro sobre
+   * o creme, e o que se mede passou a ser o afastamento ao fundo, que apanha
+   * o «×» de qualquer cor. Com a regra, zero; sem ela, medidos 675.
    *
    * E o controlo positivo é a metade que faz isto valer alguma coisa: no
    * fim, a regra é desfeita por cima e o mesmo varrimento tem de **passar a
    * encontrar** o botão. Sem ele, um varrimento partido — uma captura
    * vazia, um limiar impossível — dizia "está limpo" com a mesma cara.
    */
-  test("nenhum píxel branco na caixa de pesquisa, e a medição sabe vê-lo", async ({ page }) => {
+  // R-03, vaga final: o nome dizia "nenhum píxel branco" e já não se mede o branco (D2).
+  test("nenhum píxel afastado do fundo na zona do «×» da pesquisa, e a medição sabe vê-lo", async ({
+    page,
+  }) => {
     await fingirEmentaFixa(page);
     await abrirAEmenta(page);
     await lupa(page).click();
@@ -435,7 +440,7 @@ test.describe("4.1: um «×» na barra, e não dois", () => {
 
     // Controlo positivo: desfazer só a regra, no esquema de produção (claro), e ver se o
     // varrimento o apanha. R-03, D2: com `color-scheme: light` o «×» nativo sai escuro sobre
-    // o creme e já não é branco, por isso mede-se o afastamento ao fundo e não o branco.
+    // o creme, por isso mede-se o afastamento ao fundo do campo, com a mesma função.
     await page.addStyleTag({
       content:
         'input[type="search"]::-webkit-search-cancel-button { appearance: auto; display: inline-block; }',

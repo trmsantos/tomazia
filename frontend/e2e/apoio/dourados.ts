@@ -212,13 +212,15 @@ export async function medirNaFolha(
     const prova = document.createElement("span");
     prova.style.color = esperado;
     ambito.append(prova);
-    const bordoNoite = getComputedStyle(prova).color;
+    // R-03, vaga final: `corEsperada` e não `bordoNoite`. O principal esperado é o bordo-noite
+    // no "Guardar" mas o `--cor-perigo` no "Eliminar": a cor é a que a Folha pede.
+    const corEsperada = getComputedStyle(prova).color;
     prova.remove();
-    return { fundo: getComputedStyle(botao).backgroundColor, bordoNoite };
+    return { fundo: getComputedStyle(botao).backgroundColor, corEsperada };
   }, principalEsperado);
   expect(cores, `[${ecra}] guarda: o principal não está dentro do painel da Folha`).not.toBeNull();
   expect(
     cores?.fundo,
     `[${ecra}] o principal devia ser ${principalEsperado} cheio no papel (D2)`,
-  ).toBe(cores?.bordoNoite);
+  ).toBe(cores?.corEsperada);
 }
