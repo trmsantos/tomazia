@@ -612,6 +612,7 @@ describe("Mais e «Sair» (7.2 a 7.4)", () => {
     expect(screen.queryByText(T.vazioTitulo)).toBeNull();
   });
 
+  // R-03, 3.5: a lista do Mais é um cartão de papel agrupado, sem painel.
   it("«Mais» é um cartão de papel agrupado (sem painel), com Definições, Clientes e, fora dele, «Sair»", async () => {
     await abrir("/gestao/mais");
     const lista = within(screen.getByRole("main")).getByRole("list");
@@ -626,6 +627,7 @@ describe("Mais e «Sair» (7.2 a 7.4)", () => {
     expect(lista).not.toContainElement(screen.getByRole("button", { name: T.sair }));
   });
 
+  // R-03, D5: o `<h1>` de «Mais» vem do `TituloDoDestino`.
   it("o <h1> de «Mais» tem as classes do `TituloDoDestino`", async () => {
     await abrir("/gestao/mais");
     expect(h1().className).toBe("pb-3 pt-4 font-titulo text-titulo text-texto lg:pt-8");

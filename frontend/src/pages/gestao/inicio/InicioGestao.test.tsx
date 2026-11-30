@@ -11,7 +11,6 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { classesDeBotao } from "../../../components/ui/Botao";
-import { TituloDoDestino } from "../TituloDoDestino";
 import { classesDeCartao } from "../../../components/ui/Cartao";
 import { eventosDoResumo, resumoDeTeste, resumoVazio } from "../../../testes/clientes-dados";
 import {
@@ -46,6 +45,7 @@ import {
   type RespostaResumo,
 } from "../../../testes/inicio-gestao";
 import { eventoDeTeste } from "../../../testes/gestao";
+import { TituloDoDestino } from "../TituloDoDestino";
 
 vi.mock("../../../lib/api/gestao-resumo", () => ({ obterResumo: vi.fn() }));
 
@@ -97,6 +97,7 @@ describe("a ordem e a estrutura (4.1, critério 1)", () => {
     expect(resumoFalso).toHaveBeenCalledTimes(1);
   });
 
+  // R-03, 3.4: o Início é cartões (destaque + dois papéis), não texto sobre o bordô.
   it("o cartão das fotos é o destaque e os outros dois são papel; nenhum é painel nem leva sombra", async () => {
     await abrirInicio();
     const [a, b, c] = seccoes() as [HTMLElement, HTMLElement, HTMLElement];
@@ -111,20 +112,23 @@ describe("a ordem e a estrutura (4.1, critério 1)", () => {
     }
   });
 
+  // R-03, 3.4: saem os `mt-6 border-t pt-6`; o espaço entre cartões é `gap-4`.
   it("os cartões separam-se por `gap-4` e não por fios", async () => {
     await abrirInicio();
     const contentor = (seccoes()[0] as HTMLElement).parentElement as HTMLElement;
     expect(contentor.className).toMatch(/flex flex-col gap-4/);
   });
 
+  // R-03, 3.4: o `<h2>` passa de `font-titulo` a `font-seccao`.
   it("os três <h2> são `font-seccao text-seccao text-texto`", async () => {
     await abrirInicio();
     for (const h of h2s()) {
-      expect(h.className).toMatch(/font-seccao/);
+      expect(h.className).toMatch(/font-seccao text-seccao text-texto/);
       expect(h.className).not.toMatch(/font-titulo/);
     }
   });
 
+  // R-03, D5: o `<h1>` é o `TituloDoDestino`, não uma cópia.
   it("o <h1> vem do `TituloDoDestino`", async () => {
     const { unmount } = render(<TituloDoDestino>x</TituloDoDestino>);
     const titulo = screen.getByRole("heading", { level: 1 });
@@ -134,6 +138,7 @@ describe("a ordem e a estrutura (4.1, critério 1)", () => {
     expect(h1().className).toBe(classes);
   });
 
+  // R-03, 3.4: a lista divide-se por `divide-fio-interno`.
   it("a lista dos eventos divide-se por `divide-fio-interno`", async () => {
     await abrirInicio();
     const lista = within(seccao(T.eventosTitulo)).getByRole("list");
@@ -156,6 +161,7 @@ describe("fotos à espera (4.2, critério 2)", () => {
     expect(ligacaoDasFotos() !== null).toBe(temBotao);
   });
 
+  // R-03, D1/3.4: o dourado conta-se por `data-variante`; o destaque fica sem botão.
   it("com 0 fotos NÃO há dourado nenhum em toda a página, mas o cartão de destaque fica", async () => {
     prepararApi(resumoDeTeste({ fotos_pendentes: 0 }));
     await abrirInicio();
@@ -171,6 +177,7 @@ describe("fotos à espera (4.2, critério 2)", () => {
     expect(s.querySelector(".text-erro")).toBeNull();
   });
 
+  // R-03, 3.4 e foco 5: a ligação veste `classesDeBotao("dourado")` e declara a variante.
   it("«Ir para a fila de fotos» é uma ligação (<a href=/gestao/galeria>) com o aspeto do Botao dourado (`classesDeBotao`) e `data-variante`; o ÚNICO dourado", async () => {
     await abrirInicio();
     const l = ligacaoDasFotos() as HTMLElement;
@@ -378,6 +385,7 @@ describe("a carregar (4.4, critério 4)", () => {
     expect(screen.queryByText(T.erroTitulo)).toBeNull();
   });
 
+  // R-03, D3.4: o esqueleto é `bg-esqueleto` em cartões (um destaque e dois papéis).
   it("barras `w-1/2` (uma por <h2>) e `w-3/4` (uma por corpo), em `bg-esqueleto`, num destaque e dois papéis", async () => {
     resumoFalso.mockReturnValue(pendente<never>().promessa);
     await abrirInicio();

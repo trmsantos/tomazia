@@ -8,6 +8,7 @@ import { TEXTOS as TF } from "../src/pages/gestao/galeria/textos";
 import { TEXTOS_DA_GESTAO as TG } from "../src/testes/gestao";
 import { fingirApiDasFotos, fingirSitePublico } from "./apoio/gestao-fotos";
 import { fingirApiDeEventos } from "./apoio/gestao-eventos";
+import { medirDourados, provaDoMedidor } from "./apoio/dourados";
 import { abrirInicio, leiturasDoResumo, linhaDeEstado, type Falha } from "./apoio/gestao-clientes";
 
 /**
@@ -88,6 +89,16 @@ test.describe("as três secções (critérios 1 a 3)", () => {
   test("com fotos há UM dourado na página; sem fotos, nenhum", async ({ page }) => {
     await abrirInicio(page);
     await expect(page.locator('main [data-variante="dourado"]')).toHaveCount(1);
+    // R-03, 6: o dourado conta-se pela cor computada, depois da prova do medidor (regra 10).
+    await provaDoMedidor(page);
+    const medicao = await medirDourados(page);
+    expect(medicao.vistos).toBeGreaterThan(0);
+    expect(medicao.dourados).toHaveLength(1);
+    expect(medicao.dourados[0]?.dourado, "o dourado pintado é a variante declarada").toBe(true);
+    await expect(page.getByRole("link", { name: T.irParaAFila })).toHaveAttribute(
+      "data-variante",
+      "dourado",
+    );
   });
 
   test("0 fotos, 0 eventos, 0 registos: as três frases de zero, sem botão dourado", async ({
@@ -99,6 +110,10 @@ test.describe("as três secções (critérios 1 a 3)", () => {
     await expect(page.getByText(T.registos0)).toBeVisible();
     await expect(page.getByRole("link", { name: T.irParaAFila })).toHaveCount(0);
     await expect(page.locator('main [data-variante="dourado"]')).toHaveCount(0);
+    await provaDoMedidor(page);
+    const medicao = await medirDourados(page);
+    expect(medicao.vistos, "o medidor leu o ecrã").toBeGreaterThan(0);
+    expect(medicao.dourados, "sem fotos não há dourado pela cor").toEqual([]);
     // A ligação dos eventos é o caminho para criar um; a dos clientes está sempre.
     await expect(page.getByRole("link", { name: T.verOsEventos })).toBeVisible();
     await expect(page.getByRole("link", { name: T.verOsClientes })).toBeVisible();
@@ -222,7 +237,7 @@ test.describe("estados (critério 4)", () => {
     const esqueleto = page.locator('main [aria-busy="true"]');
     await expect(esqueleto.first()).toBeVisible();
     expect((await esqueleto.first().innerText()).trim()).toBe("");
-    // D3.1: o esqueleto do destaque resolve contra o bordo-tomazia, não contra o creme.
+    // R-03, D3.1: o esqueleto do destaque resolve contra o bordo-tomazia, não contra o creme.
     const barra = page
       .locator('main [aria-busy="true"] .superficie-destaque .bg-esqueleto')
       .first();
