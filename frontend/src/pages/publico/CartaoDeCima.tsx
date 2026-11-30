@@ -20,7 +20,8 @@ import type { EstadoDoInfo } from "./Cabecalho";
  * **A cápsula só existe quando há momento.** A carregar, com o `/info`
  * falhado, com `horario: null` ou sem Lisboa não há `<p>`: nunca «Fechado»
  * por omissão (F3-06a, regra 10). O lugar dela (`min-h-capsula`) está
- * sempre reservado, para a ementa não descer quando o `/info` chega.
+ * sempre reservado, para o "Ver a ementa" e os eventos por baixo não
+ * descerem quando o `/info` chega.
  *
  * O estado diz-se pelas palavras, não pela cor, e não é região viva, como a
  * linha do Visita-nos. O momento vem do mesmo `useMomento`.

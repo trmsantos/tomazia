@@ -48,7 +48,7 @@ import { aMesmaCor, corDoToken } from "./apoio/visita-nos";
  * com o defeito lá dentro não é uma lista de verificação (14).
  *
  * **O que este ficheiro prova:** que a altura desenhada do cabeçalho é a do
- * token; que na primeira pintura, sem deslizar nada, o `<h2> Ementa` se vê
+ * token; que na primeira pintura de `/ementa`, sem deslizar nada, o `<h1> Ementa` se vê
  * inteiro (é a única prova do `pt-cabecalho` e tem de ser feita antes de
  * qualquer deslize, senão prova-se a si própria); que a aresta de cima da
  * barra de chips assenta na de baixo do cabeçalho; que depois de um salto o
@@ -117,7 +117,7 @@ test.describe("as duas camadas, a 390", () => {
    * **Prova:** o `pt-cabecalho` do `<main>`, e só esta asserção o prova.
    *
    * Um elemento fixo sai do fluxo e não ocupa lugar nenhum; sem a folga, o
-   * `<h2> Ementa` nasce por baixo do cabeçalho. **Nenhum teste de âncoras
+   * `<h1> Ementa` nasce por baixo do cabeçalho. **Nenhum teste de âncoras
    * apanha isto**, porque todos eles deslizam a página antes de medir seja o
    * que for. O sintoma é a primeira pintura, e é só lá que se vê (2, 4.4).
    */

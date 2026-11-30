@@ -14,9 +14,10 @@ import type { DataDoEvento } from "../../lib/formato/data-do-evento";
 /**
  * Próximos eventos — a terceira secção da página pública (`docs/ecras/F3-04.md`).
  *
- * Entra **depois da ementa** (2.1): assim a ligação "Saltar para o conteúdo" do
- * cabeçalho continua a aterrar onde aterrava, sem nada pelo meio, e esta
- * secção não paga uma segunda ligação de salto a toda a gente.
+ * Na inicial entra logo a seguir ao cartão de cima (P-01, ADR 0025: a ementa
+ * tem página própria). O "Saltar para o conteúdo" do cabeçalho vai para o
+ * `<main id="conteudo">` inteiro, e não para esta secção, que não paga uma
+ * ligação de salto só sua.
  *
  * Quatro coisas que este ficheiro carrega e que não se mudam sem passar pela
  * especificação:
