@@ -22,9 +22,12 @@
 #     posterior ao início do deploy -> "ainda não" (continua a tentar);
 #   - 200 com JSON válido, versão certa e `arrancado_em` posterior, duas
 #     vezes seguidas (N = 2, decisão do qa a confirmar) -> sucesso;
-#   - 200 com HTML ou JSON inválido, HTTP 4xx exceto 429, ou erro de TLS,
-#     ou JSON sem `versao` útil / `estado` diferente de "ok" -> falha já,
-#     sem esperar pelo timeout;
+#   - 2xx com um corpo que não é JSON (a página HTML de "a arrancar" que o
+#     Passenger/Apache serve com 200 enquanto a app ainda sobe, ou um corpo
+#     vazio) -> "ainda não", com um diagnóstico seguro na observação;
+#   - HTTP 4xx exceto 429, ou erro de TLS, ou JSON sem `versao` útil /
+#     `estado` diferente de "ok", ou um jq que nem consegue correr
+#     -> falha já, sem esperar pelo timeout;
 #   - qualquer OUTRO código HTTP -> falha já, pelo `*)` do `case` lá em
 #     baixo. A tabela da tarefa não os nomeia um a um, mas o `*)` apanha
 #     dois casos que convém não descobrir à bruta a meio de um deploy:
@@ -140,6 +143,49 @@ if [ "$estado_data" -ne 0 ]; then
   exit 1
 fi
 
+# Só o anfitrião do URL (sem esquema nem caminho): é o que o curl escreve
+# em "Could not resolve host: ...". Tal como o URL inteiro, nunca vai para
+# o log.
+anfitriao="${url_base#*://}"
+anfitriao="${anfitriao%%/*}"
+
+# diagnostico_corpo <ficheiro> <content-type>
+# Imprime, numa só linha, o Content-Type, o `<title>` e um excerto do
+# corpo. O corpo é texto de fora: só caracteres imprimíveis, curto (200
+# bytes), com o prefixo `corpo> ` — nunca a começar por `::`, para o runner
+# não o ler como comando de workflow — e sem o URL base nem o anfitrião
+# (trocados ANTES de cortar, para um corte nunca deixar meio nome à vista).
+# É só diagnóstico: nunca decide nada, por isso os estados dos filtros
+# não contam.
+diagnostico_corpo() {
+  local titulo excerto
+  set +e
+  titulo=$(
+    head -c 4096 "$1" | LC_ALL=C tr '\r\n' '  ' \
+      | sed -n 's/.*<[Tt][Ii][Tt][Ll][Ee][^>]*>\([^<]*\)<\/[Tt][Ii][Tt][Ll][Ee]>.*/\1/p' \
+      | LC_ALL=C tr -c '[:print:]' ' '
+  )
+  excerto=$(
+    head -c 4096 "$1" | LC_ALL=C tr -c '[:print:]' ' ' | LC_ALL=C tr -s ' '
+  )
+  set -e
+  titulo="${titulo//"${url_base}"/<base>}"
+  titulo="${titulo//"${anfitriao}"/<anfitriao>}"
+  excerto="${excerto//"${url_base}"/<base>}"
+  excerto="${excerto//"${anfitriao}"/<anfitriao>}"
+  local tipo
+  # Corta ANTES do `tr`: um `head` a meio de um pipe com `pipefail`
+  # morria com SIGPIPE (141) num Content-Type muito longo.
+  local bruto="${2:-}"
+  tipo=$(printf '%s' "${bruto:0:100}" | LC_ALL=C tr -c '[:print:]' ' ')
+  [ -n "$tipo" ] || tipo="-"
+  local saida="Content-Type ${tipo:0:100}"
+  if [ -n "$titulo" ]; then
+    saida="${saida}; titulo> ${titulo:0:100}"
+  fi
+  printf '%s; corpo> %s' "$saida" "${excerto:0:200}"
+}
+
 inicio_espera_epoch=$(python3 -c 'import time; print(time.time())')
 contagem_sucesso=0
 ultima_observacao="(nenhuma leitura ainda)"
@@ -151,16 +197,19 @@ while true; do
   # then`. 502/503/504 são "servidor ainda a reiniciar"; qualquer outro
   # 4xx (exceto 429) é tratado como falha definitiva mais abaixo.
   set +e
-  codigo_http=$(
+  meta=$(
     curl -sS \
       --connect-timeout 5 \
       --max-time 10 \
       -o "$corpo_tmp" \
-      -w '%{http_code}' \
+      -w '%{http_code} %{content_type}' \
       "$url"
   )
   estado_curl=$?
   set -e
+  codigo_http="${meta%% *}"
+  tipo_conteudo="${meta#* }"
+  [ "$tipo_conteudo" != "$meta" ] || tipo_conteudo=""
 
   classificacao="ainda-nao"
 
@@ -182,9 +231,11 @@ while true; do
   else
     case "$codigo_http" in
       2??)
-        # O estado do jq, distinguido explicitamente (regra 10): JSON
-        # inválido (incluindo HTML, ou um corpo vazio) é falha definitiva,
-        # nunca "ainda não".
+        # O estado do jq, distinguido explicitamente (regra 10): "o corpo
+        # não é JSON" (4 e 5 no jq >= 1.7) é "ainda não" — enquanto a app
+        # arranca, o servidor responde 200 com uma página HTML —, e
+        # "o jq nem corre" (2, 3, 126, 127, ...) é falha definitiva.
+        # Um corpo vazio também conta como "não é JSON".
         # Nota: `// ""`, nunca `// empty` — dentro de um array do jq,
         # `empty` não produz um valor nenhum, encolhe o array quando o
         # campo falta, e desalinha os campos a seguir (versão ausente
@@ -196,17 +247,36 @@ while true; do
         # seguidas colapsavam num só campo e desalinhavam tudo. `\u001f`
         # não é espaço em branco: cada separador conta, mesmo entre dois
         # campos vazios.
+        # Corpo vazio, ou só com espaço em branco (espaços, `\n`), também é
+        # "não é JSON": o jq sairia 0 sem output. Regra 10: o `grep` sai 0
+        # (há conteúdo), 1 (não há) ou 2+ (não consegui ler); este último
+        # nunca se confunde com o 1.
         set +e
-        linha=$(
-          jq -r '[(.estado // ""), (.versao // ""), (.arrancado_em // "")] | join("\u001f")' \
-            "$corpo_tmp" 2>/dev/null
-        )
-        estado_jq=$?
+        grep -q '[^[:space:]]' "$corpo_tmp"
+        estado_grep=$?
         set -e
+        if [ "$estado_grep" -eq 1 ]; then
+          estado_jq=5
+          linha=""
+        elif [ "$estado_grep" -ne 0 ]; then
+          estado_jq=$((100 + estado_grep))
+          linha=""
+        else
+          set +e
+          linha=$(
+            jq -r '[(.estado // ""), (.versao // ""), (.arrancado_em // "")] | join("\u001f")' \
+              "$corpo_tmp" 2>/dev/null
+          )
+          estado_jq=$?
+          set -e
+        fi
 
-        if [ "$estado_jq" -ne 0 ]; then
+        if [ "$estado_jq" -eq 4 ] || [ "$estado_jq" -eq 5 ]; then
+          classificacao="ainda-nao"
+          ultima_observacao="HTTP ${codigo_http} sem JSON válido: $(diagnostico_corpo "$corpo_tmp" "$tipo_conteudo")"
+        elif [ "$estado_jq" -ne 0 ]; then
           classificacao="falha"
-          ultima_observacao="resposta HTTP 200 não é JSON válido"
+          ultima_observacao="não foi possível validar o corpo: a validação do corpo saiu ${estado_jq} (jq ou grep), que não é um veredito sobre o JSON"
         else
           IFS=$'\x1f' read -r estado_campo versao_campo arrancado_campo <<<"$linha"
 
