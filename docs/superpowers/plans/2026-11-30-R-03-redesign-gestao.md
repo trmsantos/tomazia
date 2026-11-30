@@ -166,3 +166,20 @@ export function TituloDoDestino(p: { children: ReactNode }): ReactElement; // <h
 - [ ] Commit: `docs(ecras): capturas da gestão no estilo B`.
 
 **Ordem:** 0 → 1 → 2, depois 3 a 8 por qualquer ordem, depois 9 → 10 → 11. Não há contrato de backend.
+
+### Task 12: respostas do Tomás às perguntas do R-03.md 10 e da ui-ux (2026-11-30)
+
+**Decidido pelo Tomás em 2026-11-30:**
+1. Entrar: o título passa a "Gestão do Bar da Tomazia" (no lugar de "Entrar na gestão"). A frase da maqueta não entra.
+2. Início: a data de hoje no cabeçalho (como na maqueta, "Quinta, 26 de novembro", no fuso de Lisboa) e números grandes nos dois cartões pequenos (próximos eventos; novos registos nos últimos 7 dias).
+3. Galeria: fica "Fotos à espera (N)" como hoje.
+4. Mais: Clientes antes de Definições; "Sair" em texto `perigo` (ligação/botão de texto, sem fundo), com 44 px.
+5. Eventos passados: só o bloco da data esbatido (como está).
+6. Ementa da gestão: lupa no campo de pesquisa, igual à da ementa pública (`aria-hidden`, sem mudar o nome acessível).
+7. Eventos: o Interruptor "Publicado" alinhado à direita, como o "Disponível" da Ementa.
+
+- [ ] Testes a falhar primeiro (vitest e e2e dos ecrãs tocados); o texto novo passa pelo `textos-pt-pt.test.ts` e pelo dominio-bar.
+- [ ] Atualizar `docs/ecras/R-03.md` (secção 10 passa a "Respondidas" com as decisões; 3.3, 3.4, 3.5, 3.6, 3.8).
+- [ ] Refazer as capturas afetadas (`390-entrar`, `390-inicio`, `390-inicio-sem-fotos`, `390-mais`, `390-ementa`, `390-eventos`, `1024-inicio`, `1024-ementa`, `1024-eventos`).
+- [ ] `npm run lint && npm run typecheck && npm test -- --run`, os e2e dos ecrãs tocados, `gestao-dourados`, `gestao-alvos-e-foco`, `capturas-r03`; Q-02.
+- [ ] Commits pequenos por ecrã.
