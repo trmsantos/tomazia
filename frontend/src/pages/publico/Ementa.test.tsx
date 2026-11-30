@@ -1167,7 +1167,7 @@ describe("a pesquisa sem resultados", () => {
     expect(vivas[0], "a cópia anunciada é a invisível (4.5)").toHaveClass("sr-only");
 
     const calada = copias.find((copia) => copia !== vivas[0]);
-    expect(calada?.tagName, "a cópia que fica é o título do estado vazio").toBe("H3");
+    expect(calada?.tagName, "a cópia que fica é o título do estado vazio").toBe("H2");
     expect(
       document.activeElement,
       "levar o foco ao título fá-lo-ia anunciar logo a seguir à região viva, " +
@@ -1245,5 +1245,41 @@ describe("salto ao fragmento quando a ementa chega", () => {
       document.getElementById("ementa-cafes"),
       "guarda: a ementa chegou e o destino existia",
     ).not.toBeNull();
+  });
+});
+
+// P-01 (ADR 0025): o título da página é o `<h1>`; os títulos dos estados são
+// `<h2>` (sem saltar de nível) e não há nenhum `<h3>`.
+describe("os estados com `EstadoVazio` seguem o `h1` com um `h2`", () => {
+  function verificar(titulo: string): void {
+    const h1 = screen.getByRole("heading", { level: 1 });
+    const h2 = screen.getByRole("heading", { level: 2, name: titulo });
+    expect(h1.compareDocumentPosition(h2) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryAllByRole("heading", { level: 3 })).toEqual([]);
+  }
+
+  it("vazia", async () => {
+    pedir.mockResolvedValue(EMENTA_VAZIA);
+    render(<Ementa />);
+    await screen.findByText(TEXTOS_DA_EMENTA.vaziaTitulo);
+    verificar(TEXTOS_DA_EMENTA.vaziaTitulo);
+  });
+
+  it("erro", async () => {
+    await desenharComErro(500);
+    verificar(TEXTOS_DA_EMENTA.erroTitulo);
+  });
+
+  it("sem resultados", async () => {
+    await desenharComEmenta();
+    const campo = abrirPesquisa();
+    escrever(campo, "xkcd");
+    await screen.findAllByText(TEXTOS_DA_EMENTA.semResultadosTitulo);
+    const titulos = screen.getAllByRole("heading", {
+      level: 2,
+      name: TEXTOS_DA_EMENTA.semResultadosTitulo,
+    });
+    expect(titulos).toHaveLength(1);
+    verificar(TEXTOS_DA_EMENTA.semResultadosTitulo);
   });
 });

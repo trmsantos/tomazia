@@ -74,9 +74,8 @@ const SELETOR_DO_CHIP_ATIVO = '[aria-current="true"]';
 /** O identificador da barra: é por ele que se lhe mede a altura (12.11). */
 const ID_DA_BARRA = "barra-da-ementa";
 
-/** O título da secção, que recebe o foco depois de uma tentativa feliz. */
+/** O título da página, que recebe o foco depois de uma tentativa feliz. */
 export const ID_DO_TITULO_DA_EMENTA = "titulo-ementa";
-const ID_DO_TITULO = ID_DO_TITULO_DA_EMENTA;
 
 /** Todo o texto visível desta página (secção 9), num sítio só. */
 const TEXTOS = {
@@ -617,12 +616,12 @@ export function Ementa({ visivel = true }: { visivel?: boolean }): ReactElement 
     <section
       id="ementa"
       ref={seccaoRef}
-      aria-labelledby={ID_DO_TITULO}
+      aria-labelledby={ID_DO_TITULO_DA_EMENTA}
       aria-busy={estado.estado === "a-carregar" || undefined}
       className="pb-8"
     >
       <h1
-        id={ID_DO_TITULO}
+        id={ID_DO_TITULO_DA_EMENTA}
         ref={tituloRef}
         tabIndex={-1}
         className="mx-auto max-w-coluna px-4 pb-3 pt-2 font-titulo text-titulo text-texto"
@@ -792,13 +791,14 @@ export function Ementa({ visivel = true }: { visivel?: boolean }): ReactElement 
 
       {estado.estado === "vazia" && (
         <div id={ID_DA_LISTA_DA_EMENTA} className="px-4">
-          <EstadoVazio titulo={TEXTOS.vaziaTitulo} linha={TEXTOS.vaziaLinha} />
+          <EstadoVazio nivel={2} titulo={TEXTOS.vaziaTitulo} linha={TEXTOS.vaziaLinha} />
         </div>
       )}
 
       {estado.estado === "erro" && (
         <div id={ID_DA_LISTA_DA_EMENTA} className="px-4">
           <EstadoVazio
+            nivel={2}
             tom="erro"
             titulo={TEXTOS.erroTitulo}
             linha={estado.semResposta ? TEXTOS.erroSemResposta : TEXTOS.erroComResposta}
@@ -819,7 +819,11 @@ export function Ementa({ visivel = true }: { visivel?: boolean }): ReactElement 
       {estado.estado === "pronta" &&
         (semResultados ? (
           <div id={ID_DA_LISTA_DA_EMENTA} className="px-4">
-            <EstadoVazio titulo={TEXTOS.semResultadosTitulo} linha={TEXTOS.semResultadosLinha}>
+            <EstadoVazio
+              nivel={2}
+              titulo={TEXTOS.semResultadosTitulo}
+              linha={TEXTOS.semResultadosLinha}
+            >
               <Botao onClick={fecharPesquisa}>{TEXTOS.limparPesquisa}</Botao>
             </EstadoVazio>
           </div>

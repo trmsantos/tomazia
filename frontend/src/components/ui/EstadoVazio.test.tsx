@@ -41,6 +41,17 @@ describe("Estado vazio", () => {
     expect(screen.getByText("Sê o primeiro a mostrar uma noite no bar.")).toBeVisible();
   });
 
+  // P-01 (ADR 0025): quem o põe sob um `<h1>` pede `<h2>`; os outros usos não mudam.
+  it("o título é `h3` por omissão e `h2` com `nivel={2}`", () => {
+    const { rerender } = render(<EstadoVazio titulo="Sem fotos." linha="Volte mais tarde." />);
+    expect(screen.getByRole("heading", { level: 3, name: "Sem fotos." })).toBeVisible();
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+
+    rerender(<EstadoVazio nivel={2} titulo="Sem fotos." linha="Volte mais tarde." />);
+    expect(screen.getByRole("heading", { level: 2, name: "Sem fotos." })).toBeVisible();
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
+  });
+
   it("leva no máximo um botão", () => {
     const { rerender } = render(
       <EstadoVazio titulo="Ainda não há eventos." linha="Cria o primeiro para aparecer no site.">
