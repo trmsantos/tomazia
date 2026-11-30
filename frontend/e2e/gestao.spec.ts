@@ -85,6 +85,66 @@ test.describe("o login e a guarda, a 390 × 844", () => {
     await semViolacoesGraves(page, "login");
   });
 
+  // R-03, Tarefa 12, ronda 1 (ui-ux): «Gestão do Bar da Tomazia» nunca se corta. Medido: a 27 px
+  // o título ocupa 325 px; a 360 cabe numa linha (a coluna tem 328), e a 320 (288 px) parte em
+  // duas. Nas duas larguras nenhuma letra sai da caixa do <h1> nem da coluna, e a página não rola
+  // na horizontal. Sem a linha «Bar da Tomazia» por cima.
+  for (const [largura, linhasEsperadas] of [
+    [360, 1],
+    [320, 2],
+  ] as const) {
+    test.describe(`o Entrar a ${String(largura)} × 780`, () => {
+      test.use({ viewport: { width: largura, height: 780 } });
+      test(`o título fica inteiro dentro da caixa (${String(linhasEsperadas)} linha(s))`, async ({
+        page,
+      }) => {
+        await fingirApiDeSessao(page);
+        await page.goto("/gestao/entrar");
+        const titulo = page.getByRole("heading", { level: 1, name: T.tituloDoLogin });
+        await expect(titulo).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        await expect(page.getByText(T.nomeDoBar, { exact: true })).toHaveCount(0);
+        const medida = await titulo.evaluate((no) => {
+          const linha = parseFloat(getComputedStyle(no).lineHeight);
+          const caixa = no.getBoundingClientRect();
+          const pai = (no.parentElement as HTMLElement).getBoundingClientRect();
+          const intervalo = document.createRange();
+          intervalo.selectNodeContents(no);
+          const rects = [...intervalo.getClientRects()];
+          return {
+            linha,
+            linhas: new Set(rects.map((r) => Math.round(r.top))).size,
+            caixa: { cima: caixa.top, baixo: caixa.bottom },
+            texto: {
+              esquerda: Math.min(...rects.map((r) => r.left)),
+              direita: Math.max(...rects.map((r) => r.right)),
+              cima: Math.min(...rects.map((r) => r.top)),
+              baixo: Math.max(...rects.map((r) => r.bottom)),
+            },
+            pai: { esquerda: pai.left, direita: pai.right },
+            scrollWidth: no.scrollWidth,
+            clientWidth: no.clientWidth,
+            rolaNaHorizontal: document.documentElement.scrollWidth > window.innerWidth,
+          };
+        });
+        expect(Number.isFinite(medida.linha), "guarda: li a entrelinha").toBe(true);
+        expect(medida.linhas, `linhas a ${String(largura)}`).toBe(linhasEsperadas);
+        expect(medida.scrollWidth, "nada transborda o <h1>").toBeLessThanOrEqual(
+          medida.clientWidth,
+        );
+        expect(medida.texto.esquerda).toBeGreaterThanOrEqual(medida.pai.esquerda - 0.5);
+        expect(medida.texto.direita, "o texto fica dentro da coluna").toBeLessThanOrEqual(
+          medida.pai.direita + 0.5,
+        );
+        expect(medida.texto.cima).toBeGreaterThanOrEqual(medida.caixa.cima - 0.5);
+        expect(medida.texto.baixo, "nenhuma linha sai por baixo da caixa").toBeLessThanOrEqual(
+          medida.caixa.baixo + 0.5,
+        );
+        expect(medida.rolaNaHorizontal, "a página não rola na horizontal").toBe(false);
+      });
+    });
+  }
+
   // R-03, 3.3: o Entrar no estilo B. Foco, alvo de 44 px, axe e um só dourado,
   // este medido pela cor computada e pelo data-variante (regra 10: a prova do
   // medidor corre antes, para um zero não poder ser um "não li").
@@ -116,7 +176,10 @@ test.describe("o login e a guarda, a 390 × 844", () => {
     await provaDoMedidor(page);
     const medicao = await medirDourados(page);
     // R-03, vaga final (M2): > 20 como no `gestao-dourados.spec.ts`; um ecrã lido pela metade não é um ecrã sem dourados.
-    expect(medicao.vistos, "guarda: o medidor leu o ecrã").toBeGreaterThan(20);
+    // R-03, Tarefa 12, ronda 1: sem a linha «Bar da Tomazia» o Entrar tem 20 caixas, o ecrã mais
+    // pequeno da gestão; o chão passa de «> 20» a «≥ 20». Aqui a leitura também se prova pelo
+    // dourado que o medidor acha (o «Entrar», mais abaixo).
+    expect(medicao.vistos, "guarda: o medidor leu o ecrã").toBeGreaterThanOrEqual(20);
     expect(medicao.dourados.map((d) => d.descricao)).toHaveLength(1);
     expect(medicao.dourados[0]?.dourado).toBe(true);
     expect(medicao.dourados[0]?.alcancavel).toBe(true);

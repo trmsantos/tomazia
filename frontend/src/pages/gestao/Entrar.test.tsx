@@ -129,10 +129,12 @@ afterEach(() => {
 });
 
 describe("o que se vê ao chegar", () => {
-  it("o nome do bar, o <h1> e os dois campos com a etiqueta certa", () => {
+  // R-03, Tarefa 12, ronda 1 (ui-ux e dominio-bar): a linha «Bar da Tomazia» por cima do título
+  // saiu; o nome do bar já está no título «Gestão do Bar da Tomazia».
+  it("o <h1> e os dois campos com a etiqueta certa; sem a linha «Bar da Tomazia» à parte", () => {
     render(<Entrar />);
 
-    expect(screen.getByText(T.nomeDoBar)).toBeInTheDocument();
+    expect(screen.queryByText(T.nomeDoBar, { exact: true })).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: T.tituloDoLogin })).toBeInTheDocument();
     expect(campoUtilizador()).toBeInTheDocument();
     expect(campoPassword()).toBeInTheDocument();
@@ -201,12 +203,20 @@ describe("o que se vê ao chegar", () => {
  * folha creme que sobe por cima dela. O "Entrar" é o único dourado do ecrã.
  */
 describe("o estilo B do Entrar (R-03, 3.3)", () => {
-  it("o título e o nome do bar estão numa faixa superficie-destaque, relative", () => {
+  // R-03, Tarefa 12, ronda 1: na faixa ficam só o logótipo e o título.
+  it("o título está numa faixa superficie-destaque, relative, só com o logótipo e o <h1>", () => {
     render(<Entrar />);
-    const faixa = screen.getByRole("heading", { level: 1 }).closest(".superficie-destaque");
+    const titulo = screen.getByRole("heading", { level: 1 });
+    const faixa = titulo.closest(".superficie-destaque");
     expect(faixa).not.toBeNull();
     expect(faixa).toHaveClass("relative", "overflow-hidden", "cartao-destaque");
-    expect(faixa).toContainElement(screen.getByText(T.nomeDoBar));
+    expect(faixa?.querySelectorAll("p")).toHaveLength(0);
+    expect([...(titulo.parentElement?.children ?? [])].map((n) => n.tagName)).toEqual([
+      "IMG",
+      "H1",
+    ]);
+    // O título parte em linhas (a 360 px são duas): nada que o prenda a uma.
+    expect(titulo.className).not.toMatch(/whitespace-nowrap|truncate|overflow-hidden/);
   });
 
   it("o formulário está numa folha creme relative (sem ela, a faixa tapava os cantos)", () => {

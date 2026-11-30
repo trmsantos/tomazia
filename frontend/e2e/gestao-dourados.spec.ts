@@ -19,7 +19,7 @@ import {
  *
  * **Prova:**
  * 1. em cada ecrã o medidor funciona (`provaDoMedidor`, um dourado plantado tem de
- *    ser apanhado) e leu o ecrã (`vistos > 20`): um zero quer dizer "medi e não
+ *    ser apanhado) e leu o ecrã (`vistos ≥ 20`): um zero quer dizer "medi e não
  *    havia", nunca "não li" (regra 10);
  * 2. os dourados alcançáveis são no máximo um, e **todos** os dourados pintados,
  *    alcançáveis ou não, são `[data-variante="dourado"]`;
@@ -86,7 +86,13 @@ for (const { largura, altura, toque } of MEDIDAS) {
 
         await provaDoMedidor(page);
         const medicao = await medirDourados(page);
-        expect(medicao.vistos, `[${ecra.nome}] guarda: o medidor leu o ecrã`).toBeGreaterThan(20);
+        // R-03, Tarefa 12, ronda 1: o Entrar sem a linha «Bar da Tomazia» tem 20 caixas (o ecrã
+        // mais pequeno); o chão passa de «> 20» a «≥ 20». Num ecrã com dourado, achá-lo também
+        // prova que o medidor leu.
+        expect(
+          medicao.vistos,
+          `[${ecra.nome}] guarda: o medidor leu o ecrã`,
+        ).toBeGreaterThanOrEqual(20);
 
         expect(
           medicao.dourados.filter((d) => !d.dourado).map((d) => d.descricao),

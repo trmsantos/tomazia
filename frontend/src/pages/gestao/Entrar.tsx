@@ -42,7 +42,6 @@ import { useSessaoOpcional } from "./SessaoDaGestao";
  * Início. A substituir: o «Voltar» não regressa ao login.
  */
 const TEXTOS = {
-  nomeDoBar: "Bar da Tomazia",
   titulo: "Gestão do Bar da Tomazia",
   etiquetaUtilizador: "Utilizador (obrigatório)",
   etiquetaPassword: "Password (obrigatória)",
@@ -296,7 +295,6 @@ export function Entrar(): ReactElement {
             decoding="async"
             className="block shrink-0"
           />
-          <p className="text-corpo text-texto-suave">{TEXTOS.nomeDoBar}</p>
           <h1 className="font-titulo text-titulo text-texto">{TEXTOS.titulo}</h1>
         </div>
       </div>
