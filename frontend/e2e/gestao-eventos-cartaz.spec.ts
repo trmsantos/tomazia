@@ -668,6 +668,39 @@ for (const [largura, altura] of [
  * baixo da cortina. O `<label>` não era `relative`, por isso o `<input>` ficava referido ao
  * `<dialog>` fixo (o painel com `overflow-y-auto` não está posicionado) e não ao `<label>`.
  */
+// Ronda 1 da Task 12 (ui-ux, B2): a linha `temCartaz` da pré-visualização só com um cartaz que se
+// mostra (ou um escolhido); com o `/media` a dar 404, a secção diz que o site não o mostra e a
+// linha não pode dizer o contrário.
+test("a linha «No site, o cartaz aparece…» com a imagem a carregar, e não com o /media a dar 404 (B2)", async ({
+  page,
+}) => {
+  const perdido = nomeDoCartaz(0x404);
+  const servidor = await abrir(page, {
+    inicial: [
+      ...comCartazNoFado(),
+      eventoDeTeste({
+        id: 15,
+        titulo: "Cartaz perdido",
+        inicio: "2026-11-25T22:00:00Z",
+        imagem: perdido,
+      }),
+    ],
+  });
+  servidor.ficheiros.delete(perdido);
+  const folhaAberta = folha(page, T.tituloEditar);
+
+  await page.getByRole("button", { name: "Fado ao vivo", exact: true }).tap();
+  await exigirPixelDoCartaz(seccao(page).getByRole("img", { name: T.altCartazAtual }));
+  await expect(folhaAberta.getByText(T.temCartaz, { exact: true })).toBeVisible();
+  await botao(page, T.cancelar).tap();
+  await expect(folhaAberta).toBeHidden();
+
+  await page.getByRole("button", { name: "Cartaz perdido", exact: true }).tap();
+  await expect(seccao(page).getByText(T.cartazNaoSeMostra, { exact: true })).toBeVisible();
+  expect(servidor.media, "guarda: o browser pediu o cartaz e levou 404").toContain(perdido);
+  await expect(folhaAberta.getByText(T.temCartaz, { exact: true })).toHaveCount(0);
+});
+
 test.describe("a Folha não sobe com o foco no campo do ficheiro (B1), a 390 × 844", () => {
   async function exigirFolhaAssente(page: Page, ecra: string): Promise<void> {
     await semAnimacoes(page);

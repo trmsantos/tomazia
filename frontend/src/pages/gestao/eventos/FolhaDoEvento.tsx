@@ -330,6 +330,8 @@ function Formulario({
   // O que a secção do cartaz está a fazer (F4-07 4, 6.2). Em estado para desenhar os botões e num
   // `ref` para os guardas lerem já, sem esperar pelo desenho seguinte.
   const [ocupacao, setOcupacao] = useState<OcupacaoDoCartaz>("livre");
+  /** O cartaz atual não se mostrou (a secção diz que o site também não o mostra; B2). */
+  const [cartazNaoSeMostra, setCartazNaoSeMostra] = useState(false);
   const ocupacaoAgora = useRef<OcupacaoDoCartaz>("livre");
   // Cada «Guardar» com um cartaz por enviar é um pedido novo à secção (6.5).
   const [pedidoDeEnvio, setPedidoDeEnvio] = useState(0);
@@ -625,6 +627,7 @@ function Formulario({
           ocupacaoAgora.current = nova;
           setOcupacao(nova);
         }}
+        aoMudarNaoSeMostra={setCartazNaoSeMostra}
         pedidoDeEnvio={pedidoDeEnvio}
       />
 
@@ -634,9 +637,11 @@ function Formulario({
         inicio={inicioDoCartao}
         agora={agora}
         publicado={publicado}
-        // O cartaz atual ou o escolhido por enviar (F4-07 3.3).
+        // O escolhido por enviar, ou o cartaz atual **que se mostrou** (F4-07 3.3; ronda 1 da
+        // Task 12, B2: com o «Cartaz que não se mostra» a linha contradizia a secção).
         temCartaz={
-          (aberto !== null && aberto.imagem !== null && aberto.imagem !== "") || escolhido !== null
+          escolhido !== null ||
+          (aberto !== null && aberto.imagem !== null && aberto.imagem !== "" && !cartazNaoSeMostra)
         }
       />
 

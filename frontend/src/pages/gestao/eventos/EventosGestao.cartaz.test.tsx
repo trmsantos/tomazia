@@ -268,6 +268,31 @@ describe("enviar atualiza a folha e a lista, sem fechar nem perder o que se escr
     expect(within(folhaDeEditar()).getByText(TEXTOS.temCartaz)).toBeInTheDocument();
   });
 
+  // Ronda 1 da Task 12 (ui-ux, B2): «No site, o cartaz aparece…» contradizia «o site também não o
+  // mostra». A linha aparece com um cartaz escolhido, ou com a `imagem` do evento **que se
+  // mostrou**; com o `onError` da caixa, sai.
+  it("a `PreVisualizacao` cala o `temCartaz` quando o cartaz atual não se mostra, e volta com um escolhido e depois de enviar", async () => {
+    await abrirEventos();
+    await abrirArquivo();
+    await abrirEditar("Noite de samba");
+    expect(within(folhaDeEditar()).getByText(TEXTOS.temCartaz)).toBeInTheDocument();
+
+    const img = imagemDaSecao();
+    expect(img, "guarda: a caixa do cartaz atual existe").not.toBeNull();
+    act(() => {
+      if (img !== null) fireEvent.error(img);
+    });
+    expect(within(folhaDeEditar()).getByText(TEXTOS.cartazNaoSeMostra)).toBeInTheDocument();
+    expect(within(folhaDeEditar()).queryByText(TEXTOS.temCartaz)).toBeNull();
+
+    await escolher();
+    expect(within(folhaDeEditar()).getByText(TEXTOS.temCartaz)).toBeInTheDocument();
+
+    await enviar();
+    expect(imagemDaSecao()?.getAttribute("src")).toBe(`/media/${NOME_NOVO}`);
+    expect(within(folhaDeEditar()).getByText(TEXTOS.temCartaz)).toBeInTheDocument();
+  });
+
   it("depois de enviar, «Guardar alterações» faz o PATCH só do título (o cartaz não vai nele)", async () => {
     await abrirEventos();
     await abrirEditar("Fado ao vivo");

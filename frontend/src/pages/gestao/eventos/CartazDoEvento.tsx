@@ -84,6 +84,7 @@ export function CartazDoEvento({
   aoPerderSessao,
   aoDesatualizar,
   aoMudarOcupacao,
+  aoMudarNaoSeMostra,
   pedidoDeEnvio = 0,
 }: {
   /** `null` ao criar: só escolhe e pré-visualiza, nunca pede nada. */
@@ -114,6 +115,12 @@ export function CartazDoEvento({
   aoDesatualizar: (motivo: MotivoDeRecarregar) => void;
   /** Chamada só quando a ocupação muda (e uma vez ao montar, com `"livre"`). */
   aoMudarOcupacao?: (ocupacao: OcupacaoDoCartaz) => void;
+  /**
+   * O cartaz atual (`/media/`) não se mostrou (`onError`, estado «Cartaz que não se mostra»).
+   * Chamada só quando muda (e uma vez ao montar, com `false`). A folha usa-o para a linha
+   * `temCartaz` da pré-visualização não dizer o contrário da secção (ronda 1 da Task 12, B2).
+   */
+  aoMudarNaoSeMostra?: (naoSeMostra: boolean) => void;
   /**
    * Um contador da folha: cada valor novo é um «Guardar» tocado com um cartaz escolhido e não
    * enviado (6.5). Com um escolhido, a secção mostra `cartazPorEnviar` e foca «Enviar cartaz».
@@ -150,11 +157,13 @@ export function CartazDoEvento({
   const vivo = useRef(true);
   const escolhidoAgora = useRef(escolhido);
   const aoMudarOcupacaoAgora = useRef(aoMudarOcupacao);
+  const aoMudarNaoSeMostraAgora = useRef(aoMudarNaoSeMostra);
   const [pedidoVisto, setPedidoVisto] = useState(pedidoDeEnvio);
 
   useEffect(() => {
     escolhidoAgora.current = escolhido;
     aoMudarOcupacaoAgora.current = aoMudarOcupacao;
+    aoMudarNaoSeMostraAgora.current = aoMudarNaoSeMostra;
   });
 
   // Guardar o evento com um cartaz por enviar (6.5): a folha não faz pedido e pede aqui a frase e
@@ -416,6 +425,9 @@ export function CartazDoEvento({
   const aCriar = evento === null;
   const atual = evento !== null && temImagem(evento) ? evento.imagem : null;
   const naoSeMostra = atual !== null && falhou === atual;
+  useEffect(() => {
+    aoMudarNaoSeMostraAgora.current?.(naoSeMostra);
+  }, [naoSeMostra]);
   const ocupado = aEnviar || retirar.ocupado;
   const campoInerte = aPreparar || ocupado || parado;
   const comEscolhido = !aPreparar && escolhido !== null;
