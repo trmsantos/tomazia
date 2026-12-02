@@ -516,6 +516,10 @@ export function CartazDoEvento({
           className={juntar(
             classesDeBotao(varianteDoCampo),
             "w-full",
+            // O `<input>` `sr-only` é absoluto: sem um antepassado posicionado ficava referido ao
+            // `<dialog>` fixo (o painel da Folha não é posicionado) e, ao receber o foco, o
+            // browser fazia scroll ao `<dialog>` e a Folha subia (ronda 1 da Task 12, B1).
+            "relative",
             "has-[:focus-visible]:outline has-[:focus-visible]:outline-foco",
             "has-[:focus-visible]:outline-offset-foco",
             campoInerte ? "cursor-not-allowed opacity-desativado" : "cursor-pointer",

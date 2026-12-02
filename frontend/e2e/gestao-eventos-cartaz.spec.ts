@@ -662,6 +662,64 @@ for (const [largura, altura] of [
   });
 }
 
+/**
+ * Ronda 1 da Task 12 (ui-ux, B1): com o foco no `<input type="file">` (`sr-only`, absoluto), o
+ * `<dialog>` fazia scroll de ≈ 64 px e a Folha subia, deixando a barra da gestão à vista por
+ * baixo da cortina. O `<label>` não era `relative`, por isso o `<input>` ficava referido ao
+ * `<dialog>` fixo (o painel com `overflow-y-auto` não está posicionado) e não ao `<label>`.
+ */
+test.describe("a Folha não sobe com o foco no campo do ficheiro (B1), a 390 × 844", () => {
+  async function exigirFolhaAssente(page: Page, ecra: string): Promise<void> {
+    await semAnimacoes(page);
+    const medida = await page.evaluate(() => {
+      const dialogo = [...document.querySelectorAll("dialog[open]")].at(-1);
+      const painel = dialogo?.firstElementChild;
+      if (!(dialogo instanceof HTMLElement) || !(painel instanceof HTMLElement)) return null;
+      return { scrollTop: dialogo.scrollTop, fundo: painel.getBoundingClientRect().bottom };
+    });
+    expect(medida, `[${ecra}] guarda: há uma Folha aberta`).not.toBeNull();
+    expect(medida?.scrollTop, `[${ecra}] o <dialog> não faz scroll`).toBe(0);
+    expect(
+      Math.abs((medida?.fundo ?? 0) - 844),
+      `[${ecra}] a Folha assenta no fundo`,
+    ).toBeLessThanOrEqual(1);
+  }
+
+  test("depois de escolher, de enviar e de um erro que devolve o foco ao campo", async ({
+    page,
+  }) => {
+    const servidor = await abrir(page, {
+      falhas: [
+        {
+          metodo: "PUT",
+          caminho: /\/gestao\/eventos\/11\/cartaz$/,
+          ordem: 2,
+          resposta: ERRO_400_INVALIDA,
+        },
+      ],
+    });
+    await page.getByRole("button", { name: "Fado ao vivo", exact: true }).tap();
+    await exigirFolhaAssente(page, "aberta");
+
+    await ficheiro(page, T.escolherCartaz).focus();
+    await escolherPng(page, T.escolherCartaz);
+    await exigirPreVisualizacao(page);
+    await exigirFolhaAssente(page, "depois de escolher");
+
+    await botao(seccao(page), T.enviarCartaz).tap();
+    await expect(seccao(page).getByText(T.cartazEnviado, { exact: true })).toBeVisible();
+    await expect(ficheiro(page, T.trocarCartaz)).toBeFocused();
+    await exigirFolhaAssente(page, "depois de enviar (foco em «Trocar cartaz»)");
+
+    await escolherPng(page, T.trocarCartaz);
+    await botao(seccao(page), T.enviarCartaz).tap();
+    await expect(seccao(page).getByText(T.cartazInvalido, { exact: true })).toBeVisible();
+    await expect(ficheiro(page, T.trocarCartaz)).toBeFocused();
+    await exigirFolhaAssente(page, "depois de um 400 (foco no campo)");
+    expect(pedidosDoCartaz(servidor, "PUT")).toHaveLength(2);
+  });
+});
+
 test.describe("alvos de 44 px (Q-04), tabulação e foco visível, a 390 × 844", () => {
   async function exigir44(nome: string, alvo: Locator): Promise<void> {
     await semAnimacoes(alvo.page());
