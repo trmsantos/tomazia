@@ -508,7 +508,7 @@ export function eventoDeTeste(
   };
 }
 
-/** O nome do ficheiro do cartaz de teste (só se lê; a gestão não o muda, F4-07). */
+/** O nome do ficheiro do cartaz de teste (a gestão muda-o pelas rotas do cartaz, F4-07). */
 export const CARTAZ_DA_GESTAO = "cartaz-de-teste.png";
 
 /**
