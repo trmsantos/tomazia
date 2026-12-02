@@ -209,3 +209,37 @@ class TestPeloServico:
         assert _existe(dentro)
         assert _existe(fora)
         assert ac.listar_media() == antes
+
+    def test_um_ficheiro_com_o_n_final_no_nome_fica_no_disco(
+        self, sessao: Session
+    ) -> None:
+        """Com `match` e `$`, `...webp\\n` passava o padrão e o `unlink` apagava-o.
+
+        O ficheiro existe mesmo (o nome tem o `\\n`), por isso só o `fullmatch`
+        o salva; sem ele o teste fica vermelho.
+        """
+        from app.services import cartazes
+
+        nome = f"{NOME_REGULAR}\n"
+        caminho = ac.semear_ficheiro_em_media(nome)
+        assert _existe(caminho)
+
+        cartazes.apagar_se_orfao(sessao, nome)
+
+        assert _existe(caminho)
+
+
+@pytest.mark.parametrize(
+    "nome",
+    [f"{NOME_REGULAR}\n", NOME_REGULAR.upper(), "cartaz-.webp"],
+)
+def test_o_padrao_do_cartaz_recusa_com_fullmatch(nome: str) -> None:
+    from app.services import cartazes
+
+    assert cartazes.PADRAO_NOME_DO_CARTAZ.fullmatch(nome) is None
+
+
+def test_o_padrao_do_cartaz_aceita_o_nome_regular() -> None:
+    from app.services import cartazes
+
+    assert cartazes.PADRAO_NOME_DO_CARTAZ.fullmatch(NOME_REGULAR) is not None

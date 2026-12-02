@@ -449,9 +449,16 @@ class TestMensagensEConstantes:
         from app.services import cartazes
 
         assert cartazes.LADO_MAIOR_DO_CARTAZ == ac.LADO_MAIOR_DO_CARTAZ
-        assert cartazes.PADRAO_NOME_DO_CARTAZ.pattern == (
-            ac.PADRAO_NOME_DO_CARTAZ.pattern
-        )
+        for nome in (
+            "cartaz-" + "0" * 32 + ".webp",
+            "cartaz-" + "0" * 32 + ".webp\n",
+            "cartaz-" + "A" * 32 + ".webp",
+            "cartaz-.webp",
+            "x/cartaz-" + "0" * 32 + ".webp",
+        ):
+            assert bool(cartazes.PADRAO_NOME_DO_CARTAZ.fullmatch(nome)) == bool(
+                ac.PADRAO_NOME_DO_CARTAZ.fullmatch(nome)
+            )
         assert cartazes.MENSAGEM_CARTAZ_INVALIDO == ac.MENSAGEM_CARTAZ_INVALIDO
         assert cartazes.MENSAGEM_CARTAZ_DEMASIADO_GRANDE == (
             ac.MENSAGEM_CARTAZ_DEMASIADO_GRANDE
