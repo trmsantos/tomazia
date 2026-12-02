@@ -28,13 +28,14 @@ describe("TituloDoDestino", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveAttribute("tabindex", "-1");
   });
 
-  it("tem exatamente as classes do R-03 D5", () => {
+  it("tem as classes do R-03 D5, com o espaço no invólucro e o anel justo ao texto (R-03b)", () => {
     render(<TituloDoDestino>Menu</TituloDoDestino>);
 
+    const titulo = screen.getByRole("heading", { level: 1 });
     // `font-titulo` traz o peso: nunca com `font-normal|medio|forte` (R-01, 3).
-    expect(screen.getByRole("heading", { level: 1 }).getAttribute("class")).toBe(
-      "pb-3 pt-4 font-titulo text-titulo text-texto lg:pt-8",
-    );
+    expect(titulo.getAttribute("class")).toBe("w-fit font-titulo text-titulo text-texto");
+    // O padding fora do `<h1>`: o anel de foco não o envolve.
+    expect(titulo.parentElement?.getAttribute("class")).toBe("pb-3 pt-4 lg:pt-8");
   });
 
   it("não traz style inline", () => {

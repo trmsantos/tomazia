@@ -176,8 +176,7 @@ describe("a ementa da gestão no estilo B", () => {
     prepararApi();
     await abrirEmenta();
     const h1 = screen.getByRole("heading", { level: 1 });
-    expect(classesDe(h1)).toEqual(
-      expect.arrayContaining(["font-titulo", "text-titulo", "lg:pt-8"]),
-    );
+    expect(classesDe(h1)).toEqual(expect.arrayContaining(["font-titulo", "text-titulo"]));
+    expect(classesDe(h1.parentElement as HTMLElement)).toContain("lg:pt-8");
   });
 });
