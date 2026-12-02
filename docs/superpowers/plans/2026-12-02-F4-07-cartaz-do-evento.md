@@ -2,14 +2,15 @@
 
 > **Para agentes:** SUB-SKILL OBRIGATÓRIA: superpowers:subagent-driven-development (recomendado) ou superpowers:executing-plans, tarefa a tarefa. Passos com caixas (`- [ ]`).
 
-**Objetivo:** o dono envia, troca e retira o cartaz de um evento na folha do evento da gestão; o backend valida e recodifica a imagem com o pipeline das fotos (F2-06) e guarda-a em `media/`, de onde o cartão público (inicial, P-01) já a mostra.
-**Arquitetura:** duas rotas novas no router de gestão, `PUT` e `DELETE /gestao/eventos/{id}/cartaz`; um serviço novo `app/services/cartazes.py` que chama `imagens.recodificar(…, lado_maior=LADO_MAIOR_DO_CARTAZ)`, escreve `cartaz-<uuid>.webp` em `MEDIA_DIR` e só apaga o antigo depois do `commit`, se for dele e se mais nenhum evento o usar. O `LimiteDoCorpo` passa a ter um teto por caminho para esta rota. No frontend, uma secção «Cartaz» na `FolhaDoEvento` (modo editar), com ações imediatas e uma folha empilhada para retirar.
+**Objetivo:** o dono põe o cartaz ao criar o evento, e envia, troca e retira o cartaz ao editá-lo, na folha do evento da gestão; o backend valida e recodifica a imagem com o pipeline das fotos (F2-06) e guarda-a em `media/`, de onde o cartão público (inicial, P-01) já a mostra.
+**Arquitetura:** duas rotas novas no router de gestão, `PUT` e `DELETE /gestao/eventos/{id}/cartaz`; um serviço novo `app/services/cartazes.py` que chama `imagens.recodificar(…, lado_maior=LADO_MAIOR_DO_CARTAZ)`, escreve `cartaz-<uuid>.webp` em `MEDIA_DIR` e só apaga o antigo depois do `commit`, se for dele e se mais nenhum evento o usar. O `LimiteDoCorpo` passa a ter um teto por caminho para esta rota. No frontend, uma secção «Cartaz» na `FolhaDoEvento`: ao criar, o cartaz escolhido fica no telemóvel e envia-se a seguir ao `POST` do evento, sem estado pendente no servidor; ao editar, as ações são imediatas, com uma folha empilhada para retirar.
 **Stack:** FastAPI, SQLAlchemy 2, Pillow, pytest; React + TypeScript + Vite + Tailwind 3.4, Vitest + Testing Library, Playwright + axe.
-**Spec:** ADR 0028 (proposta; as respostas do Tomás às perguntas 1 a 4 mandam sobre este plano), `docs/TAREFAS.md` F4-07, F2-06 e F4-03. Valores visuais e textos em `docs/ecras/F4-07.md` (Task 1), que manda sobre este plano no que for visual.
+**Spec:** ADR 0028 (aceite pelo Tomás a 2026-12-02, com o cartaz ao criar), `docs/TAREFAS.md` F4-07, F2-06 e F4-03. Valores visuais e textos em `docs/ecras/F4-07.md` (Task 1), que manda sobre este plano no que for visual.
 
 ## Restrições globais
 
-- **Bloqueio:** nada da Task 3 em diante começa antes de o Tomás responder às perguntas da secção «Para o Tomás» do ADR 0028. Os números e o comportamento abaixo seguem as recomendações; se uma resposta for outra, acerta-se o plano antes de seguir.
+- **Decidido pelo Tomás a 2026-12-02 (ADR 0028):** lado maior 1600 px; o cartaz põe-se **logo ao criar o evento**; corte 3:2 no público e na pré-visualização da folha; os ficheiros do site antigo ficam, a app só apaga os `cartaz-…` que criou.
+- **Ao criar, nada de estado pendente no servidor.** A API são só as duas rotas do cartaz; a sequência `POST` do evento → `PUT …/cartaz` vive no frontend (Task 11). Nenhuma rota nova para «cartaz antes do evento».
 - **Sem migração.** `eventos.imagem` (`String(64)`, anulável, `CHECK ck_eventos_imagem_sem_caminho`) chega: `cartaz-` + 32 hex + `.webp` = 44 carateres. Se alguém achar que precisa de uma coluna nova, parar e perguntar (regra 7).
 - **Sem dependências novas** (regra 8). Pillow já existe; o frontend reaproveita `lib/imagens/reduzir.ts`.
 - **O pipeline das fotos não muda de comportamento.** `recodificar(origem)` sem o argumento novo devolve os **mesmos bytes** que hoje (teste na Task 3). Nenhum teste existente de `tests/seguranca/` sobre imagens se altera.
@@ -20,7 +21,7 @@
 - **Texto visível em PT-PT** (regra 6), todo validado pelo dominio-bar na Task 1 (Q-05). Retirar pede confirmação numa folha com «Tem a certeza?». Nenhuma `mensagem` do backend aparece no ecrã: o frontend mapeia o `erro` para a sua frase, como no resto da F4-03.
 - **Um só dourado por ecrã; nenhum dourado com uma Folha aberta** (R-03). Os botões do cartaz são `discreto`/`secundario`; o retirar confirma com a variante de perigo que a `FolhaEliminarEvento` já usa.
 - **Q-02:** nada do público muda; o pacote público não pode crescer. A secção nova vive no pedaço da gestão.
-- Na máquina carregada: o `build-de-producao.test.ts`, o `orcamento-q02.test.ts` e o Playwright inteiro só na Task 11. Nas outras, o ficheiro da tarefa.
+- Na máquina carregada: o `build-de-producao.test.ts`, o `orcamento-q02.test.ts` e o Playwright inteiro só na Task 12. Nas outras, o ficheiro da tarefa.
 - Commits em Conventional Commits, em português, todos com o trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Testes que mudam levam um comentário «F4-07 (ADR 0028): …» a dizer porquê. Nenhuma asserção se afrouxa.
 - **Não tocar:** `deploy/` (o `htaccess.exemplo` já deixa passar 8 454 144 bytes em `/api`), `.github/`, `CLAUDE.md`, `frontend/CLAUDE.md`, `src/lib/api/gerado/` (só pelo `npm run gerar-api`), `backend/requirements.txt`, o `CartaoDoEvento` público e o `--cartaz-proporcao`, a `PreVisualizacao` (continua sem imagem; a linha «tem cartaz» passa a refletir o estado novo), `components/ui/` (a `Folha` com «×» inerte é da F4-10), o `POST /fotos` além de mover a verificação do `Content-Length` (Task 5), o importador da F2-08, o «Duplicar» (continua a copiar o nome).
@@ -30,8 +31,9 @@
 1. **O teto do corpo antes da autenticação** (revisor-seguranca). O `LimiteDoCorpo` passa de isenções exatas a tetos por caminho. Riscos: um padrão que apanhe mais do que `/gestao/eventos/<n>/cartaz` (sufixos, `//`, `%2F`, barra final, o prefixo `/api`), a contagem desligada nesse caminho, e uma rota que leia o corpo antes do `exigir_admin`. Prova: um `PUT` sem sessão com 8 MiB responde `401` sem a app ler o corpo; o mesmo corpo noutra rota de gestão continua `413`. Dono: Task 5.
 2. **Apagar o ficheiro certo e só esse.** Cartaz partilhado por um «Duplicar»; nome importado; nome de foto da galeria posto na coluna por SQL; ligação simbólica com o nome certo; `unlink` a falhar. Dono: Task 4.
 3. **A ordem disco/BD.** Ficheiro novo antes do `UPDATE`; `UPDATE` condicional com `IS` (não `=`, que falha com `NULL`); ficheiro novo apagado em `rowcount == 0` e em falha do `commit`; antigo só depois do `commit`. Dono: Task 4.
-4. **A folha com duas coisas a acontecer.** Ações do cartaz imediatas dentro de um formulário que só grava em «Guardar alterações»: o cartaz não conta como alteração para a guarda de saída, não reinicia os campos escritos, e um `401` a meio leva ao login como as outras ações. Dono: Tasks 9 e 10.
-5. **Os ajudantes dos testes parametrizados.** `PUT …/cartaz` é a primeira mutação de gestão com corpo multipart: `tests/apoio_gestao.py` tem de a classificar à parte, de forma explícita, e os testes que mandam corpos JSON a todas as mutações não podem saltá-la em silêncio. Dono: Task 6.
+4. **A folha com duas coisas a acontecer, ao editar.** Ações do cartaz imediatas dentro de um formulário que só grava em «Guardar alterações»: um cartaz já enviado não conta como alteração para a guarda de saída, um cartaz escolhido e ainda não enviado conta; enviar não reinicia os campos escritos; um `401` a meio leva ao login como as outras ações. Dono: Tasks 9 e 10.
+5. **Criar com cartaz: dois pedidos, um evento.** O `POST` correu bem e o `PUT` falhou: o evento fica criado, a folha passa ao modo editar **desse** evento com os campos como estavam, o cartaz ainda na pré-visualização e o erro à vista; «Guardar» passa a ser `PATCH` e nunca um segundo `POST`. Um duplo toque em «Publicar» faz um `POST` só. O `POST` sem resposta nunca reenvia e não envia o cartaz. A guarda de saída conta o cartaz escolhido. Prova: testes contam os `POST` (um) em cada ramo; e2e da Task 12. Dono: Task 11.
+6. **Os ajudantes dos testes parametrizados.** `PUT …/cartaz` é a primeira mutação de gestão com corpo multipart: `tests/apoio_gestao.py` tem de a classificar à parte, de forma explícita, e os testes que mandam corpos JSON a todas as mutações não podem saltá-la em silêncio. Dono: Task 6.
 
 ---
 
@@ -55,7 +57,9 @@
 | Modificar | `frontend/src/lib/api/gestao-eventos.ts`, `gestao-eventos.test.ts` | `enviarCartaz`, `retirarCartaz` |
 | Criar | `frontend/src/pages/gestao/eventos/CartazDoEvento.tsx` (+ `.test.tsx`) | A secção do cartaz |
 | Criar | `frontend/src/pages/gestao/eventos/FolhaRetirarCartaz.tsx` | A confirmação |
-| Modificar | `frontend/src/pages/gestao/eventos/FolhaDoEvento.tsx`, `EventosGestao.tsx`, `textos.ts`, `textos.test.ts` | Integração, aviso, textos |
+| Modificar | `frontend/src/pages/gestao/eventos/FolhaDoEvento.tsx`, `EventosGestao.tsx`, `textos.ts`, `textos.test.ts` | Integração, aviso, textos, a sequência de criar com cartaz |
+| Modificar | `frontend/src/pages/gestao/eventos/formulario.ts`, `formulario.test.ts` | `haAlteracoes` conta o cartaz escolhido |
+| Criar | `frontend/src/pages/gestao/eventos/EventosGestao.criar-com-cartaz.test.tsx` | Criar com cartaz, nos três ramos |
 | Criar | `frontend/src/pages/gestao/eventos/EventosGestao.cartaz.test.tsx` | Integração na lista e na folha |
 | Modificar | `frontend/e2e/apoio/gestao-eventos.ts`, `frontend/src/testes/eventos.ts` | API fingida com cartaz; imagem de teste |
 | Criar | `frontend/e2e/gestao-eventos-cartaz.spec.ts`, `frontend/e2e/capturas-f407.spec.ts` | Ponta a ponta, axe, capturas |
@@ -77,7 +81,7 @@ def verificar_content_length(request: Request) -> None          # 411 / 413, com
 async def ler_ficheiro(request: Request, campo: str = "ficheiro") -> bytes  # 422 sem o campo; 413 acima de 8 MiB
 
 # backend/app/services/cartazes.py
-LADO_MAIOR_DO_CARTAZ = 1600                                  # ADR 0028, pergunta 1
+LADO_MAIOR_DO_CARTAZ = 1600                                  # ADR 0028, Tomás 2026-12-02
 PADRAO_NOME_DO_CARTAZ = re.compile(r"^cartaz-[0-9a-f]{32}\.webp$")
 MENSAGEM_CARTAZ_INVALIDO: str; MENSAGEM_CARTAZ_DEMASIADO_GRANDE: str
 MENSAGEM_CARTAZ_MUDOU: str; MENSAGEM_CARTAZ_NAO_GUARDADO: str   # textos do dominio-bar (Task 1)
@@ -104,11 +108,37 @@ export function retirarCartaz(id: number, opcoes?: OpcoesDePedido): Promise<Even
 // Como as outras: nunca repetem; um corpo que não se sabe ler é ErroDaApi de estado 200.
 
 // frontend/src/pages/gestao/eventos/CartazDoEvento.tsx
+/** O ficheiro escolhido e ainda não enviado: o resultado do `reduzir()` e a pré-visualização em `data:`. */
+export type CartazEscolhido = { imagem: Blob; previsualizacao: string };
 export function CartazDoEvento(props: {
-  evento: EventoGestao;
+  /** `null` ao criar: só escolhe e pré-visualiza, nunca pede nada. */
+  evento: EventoGestao | null;
+  /** Controlado pela folha, para sobreviver à passagem de criar a editar. */
+  escolhido: CartazEscolhido | null;
+  aoEscolher: (escolhido: CartazEscolhido | null) => void;
+  /** O erro do `PUT` que falhou depois do `POST` (Task 11); `null` nos outros casos. */
+  erroInicial: string | null;
   aoMudar: (atualizado: EventoGestao, aviso: "enviado" | "trocado" | "retirado") => void;
   aoPerderSessao: () => void;
 }): ReactElement;
+
+// frontend/src/pages/gestao/eventos/FolhaDoEvento.tsx
+export type ModoDaFolha =
+  | { tipo: "criar" }
+  | {
+      tipo: "editar";
+      evento: EventoGestao;
+      /** Só quando se chega aqui de um criar cujo cartaz falhou. */
+      cartazPorEnviar?: { escolhido: CartazEscolhido; erro: string };
+    };
+// aoCriar passa a receber o cartaz escolhido e pode devolver um resultado novo:
+aoCriar: (novo: NovoEvento, cartaz: Blob | null) => Promise<ResultadoDaFolha>;
+// ResultadoDaFolha ganha
+//   | { tipo: "criado-sem-cartaz"; evento: EventoGestao; erro: string }
+// e o EventosGestao, ao recebê-lo, põe a folha em { tipo: "editar", evento, cartazPorEnviar }.
+
+// frontend/src/pages/gestao/eventos/formulario.ts
+export function haAlteracoes(estado: EstadoDoFormulario, aberto: EventoGestao | null, cartazEscolhido: boolean): boolean;
 
 // frontend/src/pages/gestao/eventos/FolhaRetirarCartaz.tsx
 export function FolhaRetirarCartaz(props: {
@@ -129,17 +159,18 @@ Ponto de partida do arquiteto, que a ui-ux confirma ou corrige:
 | Estado da secção «Cartaz» (só ao editar, depois da descrição e antes da pré-visualização) | Conteúdo |
 | --- | --- |
 | Sem cartaz | Linha «Sem cartaz.» e botão «Escolher cartaz» (um `<input type="file" accept="image/jpeg,image/png,image/webp">` com etiqueta de botão, 44 px) |
-| Escolhido, por enviar | Pré-visualização numa caixa `aspect-cartaz object-cover` (o mesmo corte do cartão público, ADR 0028 pergunta 3); «Enviar cartaz» e «Escolher outro» |
+| Escolhido, por enviar | Pré-visualização numa caixa `aspect-cartaz object-cover` (o mesmo corte do cartão público, ADR 0028); «Enviar cartaz» e «Escolher outro» |
 | A enviar | «Enviar cartaz» no estado ocupado do `Botao`; os outros botões da secção inertes; sem spinner (ADR 0024) |
 | Com cartaz | A imagem de `/media/<imagem>` na mesma caixa, com `bg-esqueleto` enquanto chega; «Trocar cartaz» e «Retirar cartaz» |
 | Cartaz que não carrega (404 em `/media/`) | «Não consegui mostrar o cartaz.» e os mesmos dois botões |
 | Erro | Linha de erro junto da secção (`role="alert"`), com a frase do erro |
-| Criar evento | Só a linha «Podes juntar o cartaz depois de guardar o evento.» (ADR 0028, pergunta 2) |
+| Criar evento | «Escolher cartaz» e a pré-visualização como nos estados acima, **sem** «Enviar cartaz»: o cartaz vai com «Publicar» ou «Guardar rascunho» (ADR 0028, «Pôr o cartaz ao criar»); «Escolher outro» e «Tirar o cartaz» (este sem confirmação: nada saiu do telemóvel) |
+| Criado, cartaz falhou | A folha já em modo editar, com o título de editar; a pré-visualização do cartaz escolhido, o erro do cartaz por cima dela e «Enviar cartaz» para tentar de novo; o aviso de que o evento ficou guardado |
 | Folha «Retirar cartaz» (empilhada) | Título «Retirar o cartaz?», texto «Tem a certeza? O cartaz deixa de aparecer no site.», «Retirar cartaz» (perigo) e «Cancelar» (foco inicial) |
 
 - [ ] Medidas, classes e contrastes de cada estado, a 390×844 e a 1024×768; a caixa da pré-visualização igual à do `CartaoDoEvento`.
-- [ ] O foco: depois de enviar, no «Trocar cartaz»; depois de retirar, no «Escolher cartaz»; ao fechar a folha de retirar sem retirar, de volta ao «Retirar cartaz».
-- [ ] Textos, todos para o dominio-bar validar (Q-05): os da tabela acima; os avisos «Cartaz enviado», «Cartaz trocado», «Cartaz retirado»; os erros: imagem que não serve, imagem grande demais (8 MB), imagem com píxeis a mais, o cartaz mudou entretanto, não houve resposta («Não sei se o cartaz ficou guardado. Recarrega a página para ver.»), falha do servidor; e as quatro `MENSAGEM_CARTAZ_*` do backend. Sem «upload» nem «WebP»; o «8 MB» segue o que as fotos já dizem.
+- [ ] O foco: depois de criar com o cartaz a falhar, no erro do cartaz (ou no «Enviar cartaz», se a ui-ux preferir); depois de enviar, no «Trocar cartaz»; depois de retirar, no «Escolher cartaz»; ao fechar a folha de retirar sem retirar, de volta ao «Retirar cartaz».
+- [ ] Textos, todos para o dominio-bar validar (Q-05): os da tabela acima; os avisos «Cartaz enviado», «Cartaz trocado», «Cartaz retirado»; os erros: imagem que não serve, imagem grande demais (8 MB), imagem com píxeis a mais, o cartaz mudou entretanto, não houve resposta («Não sei se o cartaz ficou guardado. Recarrega a página para ver.»), falha do servidor; ao criar: o evento ficou guardado mas o cartaz não, e o evento ficou por confirmar (sem resposta ao `POST`) com o cartaz por juntar; e as quatro `MENSAGEM_CARTAZ_*` do backend. Sem «upload» nem «WebP»; o «8 MB» segue o que as fotos já dizem.
 - [ ] **Se o dominio-bar recusar algum texto, o plano para aqui e pergunta-se ao Tomás.**
 - [ ] Registar no fim «Confirmado pela ui-ux e pelo dominio-bar em <data>» ou a lista de correções.
 - [ ] Commit: `docs(ecras): valores e textos da F4-07`, com o trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
@@ -239,7 +270,7 @@ Ponto de partida do arquiteto, que a ui-ux confirma ou corrige:
 
 **Ficheiros:** Criar `frontend/src/pages/gestao/eventos/CartazDoEvento.tsx`, `CartazDoEvento.test.tsx`, `FolhaRetirarCartaz.tsx`; modificar `textos.ts`, `textos.test.ts`.
 
-- [ ] Testes primeiro, um por estado da Task 1, mais: escolher um ficheiro chama `reduzir()` e mostra a pré-visualização em `data:` (nunca `blob:`); `reduzir()` a dizer que não é imagem → erro junto da secção e **nenhum** pedido; `enviarCartaz` com o resultado do `reduzir()`; `400 imagem_invalida`, `400 imagem_demasiado_grande`, `413`, `409`, `500` e sem resposta → a frase da Task 1 para cada um, nunca a `mensagem` do backend; `401` → `aoPerderSessao` e mais nada; enquanto o pedido está no ar, um segundo toque não faz um segundo pedido; retirar abre a folha com «Tem a certeza?», «Cancelar» não faz pedido nenhum e devolve o foco; o foco depois de cada ação como na Task 1; a imagem de `/media/` que falha mostra a linha da Task 1.
+- [ ] Testes primeiro, um por estado da Task 1, mais: com `evento === null` a secção só escolhe, pré-visualiza e chama `aoEscolher`, e **nunca** faz pedido nenhum; com `erroInicial` mostra o erro e «Enviar cartaz» com o `escolhido` que recebeu; escolher um ficheiro chama `reduzir()` e mostra a pré-visualização em `data:` (nunca `blob:`); `reduzir()` a dizer que não é imagem → erro junto da secção e **nenhum** pedido; `enviarCartaz` com o resultado do `reduzir()`; `400 imagem_invalida`, `400 imagem_demasiado_grande`, `413`, `409`, `500` e sem resposta → a frase da Task 1 para cada um, nunca a `mensagem` do backend; `401` → `aoPerderSessao` e mais nada; enquanto o pedido está no ar, um segundo toque não faz um segundo pedido; retirar abre a folha com «Tem a certeza?», «Cancelar» não faz pedido nenhum e devolve o foco; o foco depois de cada ação como na Task 1; a imagem de `/media/` que falha mostra a linha da Task 1.
 - [ ] Implementar com o `Botao`, a `Folha` e as classes que a Task 1 fixar. O `<input type="file">` com nome acessível «Escolher cartaz»; `accept` como na Task 1.
 - [ ] Textos em `textos.ts` (os da Task 1, letra a letra); `textos.test.ts` cobre-os (sem «cardápio», «arquivo», «deletar», «upload»).
 - [ ] `npm run lint && npm run typecheck && npm test -- --run src/pages/gestao/eventos`.
@@ -249,46 +280,75 @@ Ponto de partida do arquiteto, que a ui-ux confirma ou corrige:
 
 **Ficheiros:** Modificar `FolhaDoEvento.tsx`, `EventosGestao.tsx`; criar `EventosGestao.cartaz.test.tsx`.
 
-- [ ] Testes primeiro: no modo editar a secção aparece entre a descrição e a pré-visualização; no modo criar só a linha da Task 1; enviar atualiza o evento na lista certa (próximos, rascunhos ou arquivo) **sem** fechar a folha nem perder o que se escreveu no título; o aviso «Cartaz enviado/trocado/retirado» aparece; a guarda de saída não pergunta nada só porque o cartaz mudou, e continua a perguntar se o título mudou; a `PreVisualizacao` passa a dizer que há cartaz logo a seguir a enviar; um `404 evento_inexistente` no cartaz fecha a folha e recarrega a lista, como no `PATCH`.
-- [ ] `FolhaDoEvento` recebe `aoMudarCartaz(evento, aviso)` e passa-o à secção. O `aberto` do `Formulario` passa a ler a `imagem` do evento atualizado sem mudar a `key` (a `key` é o id: não se remonta).
+- [ ] Testes primeiro: no modo editar a secção aparece entre a descrição e a pré-visualização; enviar atualiza o evento na lista certa (próximos, rascunhos ou arquivo) **sem** fechar a folha nem perder o que se escreveu no título; o aviso «Cartaz enviado/trocado/retirado» aparece; a guarda de saída não pergunta nada por um cartaz já enviado, pergunta por um cartaz escolhido e não enviado, e continua a perguntar se o título mudou; a `PreVisualizacao` passa a dizer que há cartaz logo a seguir a enviar; um `404 evento_inexistente` no cartaz fecha a folha e recarrega a lista, como no `PATCH`.
+- [ ] `haAlteracoes` ganha o terceiro argumento (teste em `formulario.test.ts`). `FolhaDoEvento` guarda o `escolhido` e recebe `aoMudarCartaz(evento, aviso)`, que passa à secção. O `aberto` do `Formulario` passa a ler a `imagem` do evento atualizado sem mudar a `key` (a `key` é o id: não se remonta).
 - [ ] O cabeçalho do `FolhaDoEvento.tsx` («O cartaz só se lê») e o do `gestao-eventos.ts` acompanham.
 - [ ] `npm test -- --run src/pages/gestao/eventos` verde; os testes existentes da F4-03 passam sem mudar (se algum mudar, comentário «F4-07 (ADR 0028)»).
 - [ ] Commit: `feat(gestao): o cartaz atualiza a folha e a lista dos eventos`.
 
-### Task 11: ponta a ponta, axe e capturas (qa, frontend, ui-ux)
+### Task 11: criar com cartaz (qa, frontend)
+
+**Ficheiros:** Modificar `FolhaDoEvento.tsx`, `EventosGestao.tsx`, `textos.ts`; criar `EventosGestao.criar-com-cartaz.test.tsx`.
+**Interfaces:** `ModoDaFolha` com `cartazPorEnviar`, `aoCriar(novo, cartaz)`, `ResultadoDaFolha` com `criado-sem-cartaz` (mapa acima).
+
+A sequência (ADR 0028, «Pôr o cartaz ao criar»), no `aoCriar` do `EventosGestao`:
+
+1. `criarEvento(novo)`. Falhou → o que a F4-03 já faz (erros nos campos, sem resposta nunca reenvia). Sem resposta e com cartaz escolhido, a linha diz também que o cartaz ficou por juntar.
+2. Sem cartaz → o que a F4-03 já faz.
+3. Com cartaz → `enviarCartaz(evento.id, cartaz)`. Correu bem → recarrega a lista, fecha a folha, aviso de hoje.
+4. Falhou com `401` → `aoPerderSessao()` (o evento existe; o cartaz junta-se depois).
+5. Falhou com outro erro ou sem resposta → recarrega a lista e devolve `{ tipo: "criado-sem-cartaz", evento, erro }`; o `EventosGestao` põe a folha em `{ tipo: "editar", evento, cartazPorEnviar: { escolhido, erro } }`.
+
+- [ ] Testes primeiro, cada um a contar os pedidos por método e caminho:
+  - criar com cartaz, tudo bem → um `POST`, um `PUT` para o id devolvido, com o `Blob` do `reduzir()`; a folha fecha; o evento na lista tem `imagem`;
+  - o `PUT` responde `400 imagem_invalida` → um `POST`, um `PUT`; a folha continua aberta, com o título de editar, os campos com o que se escreveu, a pré-visualização do cartaz escolhido, o erro do cartaz e «Enviar cartaz»; o evento está na lista (rascunhos ou próximos, conforme o botão);
+  - a seguir, tocar em «Enviar cartaz» → mais um `PUT` e **nenhum** `POST`; tocar em «Guardar alterações» sem mudar nada → nenhum `POST`;
+  - o `PUT` sem resposta → igual ao `400`, com a frase de «não sei se ficou guardado»;
+  - o `PUT` com `401` → `aoPerderSessao`, um `POST`, um `PUT`;
+  - o `POST` sem resposta → nenhum `PUT`, nenhum segundo `POST`, a linha diz o que se encontrou e que o cartaz ficou por juntar;
+  - **duplo toque** em «Publicar» (dois `click` seguidos, antes de o `POST` resolver) → um `POST` só, um `PUT` só;
+  - fechar a folha de criar com só um cartaz escolhido → a pergunta de sair aparece; responder «sair» → nenhum pedido;
+  - abrir «Criar» outra vez depois de fechar → sem cartaz escolhido (nada herdado da abertura anterior).
+- [ ] Implementar. O `escolhido` vive na `FolhaDoEvento` e recomeça a cada abertura **exceto** na passagem de criar para editar, em que chega pelo `cartazPorEnviar`. O `Formulario` remonta (a `key` passa de `criar` a `editar-<id>`) e enche-se a partir do evento devolvido pelo `POST`, que é o que o dono escreveu.
+- [ ] Os botões de criar ficam ocupados do `POST` até ao fim do `PUT`; um segundo toque não faz nada (guarda num `ref`, não só no estado, para dois `click` no mesmo tique).
+- [ ] `npm test -- --run src/pages/gestao/eventos` verde.
+- [ ] Commit: `feat(gestao): pôr o cartaz ao criar o evento`.
+
+### Task 12: ponta a ponta, axe e capturas (qa, frontend, ui-ux)
 
 **Ficheiros:** Modificar `frontend/e2e/apoio/gestao-eventos.ts` (o servidor fingido aceita `PUT`/`DELETE …/cartaz`, guarda o nome no estado partilhado com `/api/eventos` e serve `/media/cartaz-*.webp` com uma imagem de teste), `frontend/src/testes/eventos.ts`; criar `frontend/e2e/gestao-eventos-cartaz.spec.ts`, `frontend/e2e/capturas-f407.spec.ts`, `docs/ecras/capturas/F4-07/*.png`.
 
 - [ ] **O «Feito quando» no browser**, a 390×844 com toque: entrar, abrir um evento publicado, escolher um PNG (`setInputFiles` com `buffer`), ver a pré-visualização, «Enviar cartaz» → o pedido é `PUT` multipart com `X-Tomazia` (contar: um); abrir `/` e ver no cartão do evento a `<img>` com `src="/media/cartaz-…webp"`, `alt` igual ao título, e `naturalWidth > 0`.
+- [ ] **Criar com cartaz:** «Criar evento», preencher, escolher um PNG, ver a pré-visualização com o corte 3:2, «Publicar» → um `POST` e um `PUT` → abrir `/` e ver o cartão do evento novo com a `<img>` do cartaz (`naturalWidth > 0`).
+- [ ] **Criar com cartaz que o servidor recusa** (o servidor fingido responde `400 imagem_invalida` ao `PUT`): o evento aparece na lista e em `/` (sem cartaz), a folha continua aberta em modo editar com o erro à vista e o cartaz na pré-visualização; «Enviar cartaz» com o servidor já a aceitar → `/` com o cartaz. Um `POST` só em todo o teste.
+- [ ] **Duplo toque:** `dblclick` em «Publicar» com o servidor fingido a atrasar o `POST` → um `POST`, um evento na lista.
 - [ ] Um ficheiro de texto com nome `.jpg` → erro na secção, **zero** pedidos ao `…/cartaz`.
 - [ ] O servidor fingido a responder `400 imagem_invalida` → a frase da Task 1.
 - [ ] Retirar: «Retirar cartaz» → folha com «Tem a certeza?» → confirmar → `DELETE` (um) → `/` sem `<img>` no cartão.
 - [ ] axe sem violações sérias em cada estado e com a folha de retirar aberta (Q-03); `Tab` por todos os controlos novos com anel visível e alvos ≥ 44 px (Q-04); nenhum dourado com a folha aberta (`medirNaFolha`, com `provaDoMedidor`).
 - [ ] CSP de produção: com `servir-com-csp.ts`, escolher e pré-visualizar não dá violação nenhuma (`securitypolicyviolation` contado: zero).
-- [ ] Capturas 390×844: folha sem cartaz, com pré-visualização, a enviar, com cartaz, com erro, folha «Retirar o cartaz?», e a inicial com o cartão do evento com cartaz. Copiar à mão de `test-results/capturas/` para `docs/ecras/capturas/F4-07/`. A ui-ux confirma-as contra o `F4-07.md`.
+- [ ] Capturas 390×844: folha de criar com cartaz escolhido, folha depois de criar com o cartaz recusado, folha sem cartaz, com pré-visualização, a enviar, com cartaz, com erro, folha «Retirar o cartaz?», e a inicial com o cartão do evento com cartaz. Copiar à mão de `test-results/capturas/` para `docs/ecras/capturas/F4-07/`. A ui-ux confirma-as contra o `F4-07.md`.
 - [ ] Agora sim, o pesado: `npx playwright test`, `npm test -- --run` (com `build-de-producao.test.ts` e `orcamento-q02.test.ts`), `VITE_URL_PUBLICA=https://new.bardatomazia.pt npm run build`, `npm run size`. O pacote público não cresce.
 - [ ] Commit: `test(e2e): cartaz do evento de ponta a ponta e capturas`.
 
-### Task 12: documentação e verificação final (arquiteto, qa)
+### Task 13: documentação e verificação final (arquiteto, qa)
 
 **Ficheiros:** Modificar `docs/ESPECIFICACAO.md`, `docs/TAREFAS.md`, `docs/decisoes/0028-…md`.
 
-- [ ] Especificação: na tabela da API, a linha `PUT`, `DELETE /gestao/eventos/{id}/cartaz` («Enviar, trocar e retirar o cartaz; ADR 0028», Admin); a seguir ao parágrafo «Fotos:», um parágrafo «Cartaz:» (mesmo pipeline, lado maior 1600, `media/cartaz-<uuid>.webp`, o antigo apagado depois do `commit` só se for da app e mais nenhum evento o usar); no ecrã Eventos da gestão, «enviar, trocar e retirar o cartaz» nas ações.
+- [ ] Especificação: na tabela da API, a linha `PUT`, `DELETE /gestao/eventos/{id}/cartaz` («Enviar, trocar e retirar o cartaz; ADR 0028», Admin); a seguir ao parágrafo «Fotos:», um parágrafo «Cartaz:» (mesmo pipeline, lado maior 1600, `media/cartaz-<uuid>.webp`, o antigo apagado depois do `commit` só se for da app e mais nenhum evento o usar); no ecrã Eventos da gestão, «pôr o cartaz ao criar; enviar, trocar e retirar o cartaz» nas ações.
 - [ ] `TAREFAS.md`, F4-07: «Plano: `docs/superpowers/plans/2026-12-02-F4-07-cartaz-do-evento.md`; ADR 0028.»
-- [ ] ADR 0028: o estado passa a «aceite (Tomás, <data>)» **só** quando o Tomás o disser no PR; as respostas às perguntas ficam escritas lá.
 - [ ] `/verificar` verde; `backend/tests/seguranca` verde.
 - [ ] `/pronto-para-merge`: revisor-codigo, **revisor-seguranca** (obrigatório) e ui-ux com APROVADO. O PR leva as capturas 390×844 e a linha «sem dependências novas».
 - [ ] Commit: `docs(especificacao): cartaz do evento (ADR 0028)`.
 
 ## Ordem dos agentes
 
-ui-ux e dominio-bar (Task 1) → qa (Task 2) → backend (Tasks 3 a 6) → frontend (Task 7) → qa e frontend (Tasks 8 a 10, testes primeiro em cada uma) → qa, frontend e ui-ux (Task 11) → arquiteto e qa (Task 12) → revisores. O backend acaba antes do frontend começar: há contrato novo, e os tipos saem do OpenAPI dele.
+ui-ux e dominio-bar (Task 1) → qa (Task 2) → backend (Tasks 3 a 6) → frontend (Task 7) → qa e frontend (Tasks 8 a 11, testes primeiro em cada uma; a 11 depois da 10, porque usa a secção já integrada) → qa, frontend e ui-ux (Task 12) → arquiteto e qa (Task 13) → revisores. O backend acaba antes do frontend começar: há contrato novo, e os tipos saem do OpenAPI dele.
 
 ## Fora desta tarefa
 
-- Pôr o cartaz no mesmo passo de criar o evento (ADR 0028, pergunta 2).
-- Mostrar cartazes verticais inteiros no público (pergunta 3).
+- Mostrar cartazes verticais inteiros no público (decidido: corte 3:2).
 - `Cache-Control` para `media/` no `htaccess.exemplo` (o ADR 0022 já o deixou de fora; os nomes novos são imutáveis, por isso seria seguro, mas é `deploy/` e mantém-se à mão).
-- Limpar os ficheiros importados do site antigo que deixem de ser usados (pergunta 4).
+- Limpar os ficheiros importados do site antigo que deixem de ser usados (decidido: ficam).
 - Passar o `POST /fotos` a usar o `ler_ficheiro` de `app/envio.py`.
 - O «×» inerte durante um pedido (F4-10).

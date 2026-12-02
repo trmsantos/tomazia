@@ -1,7 +1,8 @@
 # 0028. O cartaz do evento vive em `media/`, com nome próprio e o pipeline das fotos
 
 - Data: 2026-12-02
-- Estado: proposta — muda a API da especificação (duas rotas novas), por isso é o Tomás que a aceita no PR da F4-07
+- Estado: aceite (Tomás, 2026-12-02)
+- Nota da aprovação: o Tomás respondeu às quatro perguntas a 2026-12-02. Aceitou as recomendações 1, 3 e 4 e mudou a 2: o cartaz pode pôr-se logo ao criar o evento (secção «Pôr o cartaz ao criar»).
 
 ## Contexto
 
@@ -69,10 +70,11 @@ Três factos do código que pesam:
 - **O mesmo `recodificar`**, com um parâmetro novo só de palavra-chave,
   `lado_maior`, cujo valor por omissão é o de hoje (`LADO_MAIOR_MAXIMO`,
   2000): as fotos saem byte a byte iguais. O cartaz usa
-  `LADO_MAIOR_DO_CARTAZ`, **1600 px** (pergunta 1). O resto não muda: 30 MP,
+  `LADO_MAIOR_DO_CARTAZ`, **1600 px** (Tomás, 2026-12-02). O resto não muda: 30 MP,
   orçamento sem `draft`, orientação aplicada, EXIF/XMP/ICC fora, WebP 82.
 - **Não se corta nem se impõe proporção**: guarda-se a imagem inteira. O
-  cartão continua a mostrá-la em 3:2 com `object-cover` (pergunta 3).
+  cartão continua a mostrá-la em 3:2 com `object-cover`, e a
+  pré-visualização na folha usa o mesmo corte (Tomás, 2026-12-02).
 - O frontend reduz antes de enviar com o `reduzir()` da F3-05 (2000 px); o
   servidor reduz de novo, porque é ele a garantia.
 
@@ -123,7 +125,7 @@ Dentro do router de gestão (sessão, `X-Tomazia`, `no-store` herdados):
 é o que o protege.
 
 Os nomes importados do site antigo (`fados.jpg`) nunca são apagados pela app
-(pergunta 4).
+(Tomás, 2026-12-02): a app só apaga os `cartaz-…` que ela criou.
 
 ### Como se serve
 
@@ -133,32 +135,41 @@ substituição dá um nome novo, nunca há um cartaz velho na cache com o nome d
 um novo. O `GET /eventos` tem cache de 60 s: um cartaz novo chega ao público
 até um minuto depois.
 
-## Para o Tomás
+### Pôr o cartaz ao criar
 
-1. **Lado maior do cartaz: 1600 px ou 2000 px?** Recomendo **1600**. A coluna
-   pública tem 640 px (1280 a 2x) e o cartão num telemóvel 390 tem cerca de
-   358 px (1074 a 3x): 1600 chega para ler o texto do cartaz e pesa cerca de
-   dois terços de 2000. Pesa no Q-01: até a F3-11 pôr a fotografia da abertura
-   no topo, o cartaz do primeiro evento pode estar no primeiro ecrã da
-   inicial. 2000 poupa o parâmetro novo no `recodificar`, mas é imagem a mais
-   para uma caixa de 640 px.
-2. **Pôr o cartaz ao criar o evento, ou só depois de guardado?** Recomendo
-   **só depois de guardado**, nesta tarefa: as ações do cartaz são imediatas e
-   precisam do `id`. Ao criar, a folha diz que o cartaz se junta depois.
-   Juntar no mesmo passo obrigava a encadear `POST` e `PUT` e a explicar o
-   caso «o evento ficou guardado, o cartaz não». Pode entrar depois sem mudar
-   a API.
-3. **Cartazes verticais: cortar a 3:2 ou mostrar inteiros?** O `tokens.css` diz
-   que os cartazes do bar são horizontais (confirmado na F3-04). Recomendo
-   **manter o corte 3:2** do cartão público e mostrar na folha a pré-visualização
-   **com o mesmo corte**, para o dono ver antes de enviar o que vai aparecer.
-   Mostrar inteiro mexe no cartão público e na altura reservada; seria outra
-   tarefa.
-4. **Ficheiros do site antigo ao substituir ou retirar: ficam ou apagam-se?**
-   Recomendo **ficam**. A app só apaga o que ela própria criou (o padrão
-   `cartaz-…`). Um nome importado pode ter vindo de qualquer lado, e apagar
-   por nome livre é o risco que o padrão existe para fechar. São poucos e
-   limpam-se à mão por SSH, se valer a pena.
+Decisão do Tomás, 2026-12-02: o cartaz escolhe-se na folha de criar, no mesmo
+passo. **Não há estado pendente no servidor** (nada de upload antes de o
+evento existir, nem de pasta de temporários): a API fica a das duas rotas
+acima, e a sequência vive no frontend.
+
+1. Na folha de criar, o dono escolhe o ficheiro; o frontend reduz-o
+   (`reduzir()`) e mostra a pré-visualização em `data:`, com o corte 3:2.
+   Nada sai do telemóvel.
+2. «Publicar» ou «Guardar rascunho»: `POST /gestao/eventos`, como hoje. Se
+   correr bem e houver cartaz escolhido, `PUT /gestao/eventos/{id}/cartaz`
+   para o id que o `POST` devolveu.
+3. Os dois correm bem: a folha fecha, como hoje.
+4. O `PUT` falha: **o evento fica criado**. A folha passa ao modo editar
+   desse evento, com os campos como o dono os deixou, o cartaz escolhido
+   ainda na pré-visualização, o erro do cartaz à vista e «Enviar cartaz» para
+   tentar de novo. A partir daqui «Guardar» é um `PATCH` do evento novo: voltar
+   a tocar nunca cria um segundo evento.
+5. O `POST` fica sem resposta: o comportamento da F4-03 (nunca reenviar,
+   recarregar a lista e dizer o que se encontrou). O cartaz não se envia,
+   porque não há id; a folha diz que o cartaz ficou por juntar.
+6. Um `401` no `PUT`: o evento já existe; vai-se para o login, como nas
+   outras ações. O cartaz escolhido perde-se e junta-se depois.
+
+Enquanto o `POST` ou o `PUT` estão no ar, os botões ficam ocupados e um
+segundo toque não faz pedido nenhum. A guarda de sair com alterações conta um
+cartaz escolhido e ainda não enviado, nos dois modos.
+
+Ao editar, as ações do cartaz continuam imediatas («Enviar cartaz»,
+«Trocar cartaz», «Retirar cartaz»), independentes de «Guardar alterações».
+
+Com «Publicar» e o `PUT` a falhar, o evento fica publicado sem cartaz até o
+dono tentar outra vez. O cartão público não reserva lugar para o cartaz, por
+isso fica só mais baixo.
 
 ## Consequências
 
@@ -180,6 +191,16 @@ até um minuto depois.
   nos ~188 MB), mas só alcançável com sessão de admin.
 
 ## Alternativas consideradas
+
+- **Upload pendente antes de o evento existir** (`POST /gestao/cartazes` que
+  devolve um nome, e o `POST` do evento a levá-lo). Uma só ida ao servidor
+  para o evento, mas obriga a uma pasta de temporários, a limpar órfãos de
+  folhas abandonadas e a validar no `POST` um nome vindo do cliente. Afastada
+  na aceitação (2026-12-02).
+- **Criar como rascunho, enviar o cartaz e só então publicar.** «Publicar»
+  passaria a três pedidos, e uma falha do cartaz deixava um rascunho a quem
+  tocou em «Publicar», o que é pior surpresa do que um evento publicado sem
+  cartaz.
 
 - **Subpasta `media/cartazes/`.** Mais arrumado, mas o `CHECK` recusa `/` na
   coluna, e o frontend teria de distinguir nomes importados (raiz) de nomes
