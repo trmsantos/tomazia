@@ -84,10 +84,14 @@ export function ancoraAntigaPara(local: {
   return null;
 }
 
-/** `replaceState`, nunca `pushState`: o recuar não pode voltar a `/#ementa` nem a `/ementa`. */
+/**
+ * `replaceState`, nunca `pushState`: o recuar não pode voltar a `/#ementa` nem a `/ementa`.
+ * O estado da entrada passa pelo `lerEstado`: o `de` e o `scrollY` que o site lá escreveu
+ * ficam (o «Voltar» e a posição dependem deles), e o que não é do site cai.
+ */
 export function corrigirAncoraAntiga(): void {
   const novo = ancoraAntigaPara(location);
-  if (novo !== null) history.replaceState({ tomazia: 1 }, "", novo);
+  if (novo !== null) history.replaceState(lerEstado(history.state) ?? { tomazia: 1 }, "", novo);
 }
 
 /** Um clique «normal» (sem Ctrl, Cmd, Shift nem Alt, botão principal) deixa de ser do browser. */

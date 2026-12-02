@@ -11,6 +11,7 @@ import { irPara } from "../testes/rota";
 import {
   ancoraAntigaPara,
   aoClicarLigacaoInterna,
+  corrigirAncoraAntiga,
   lerEstado,
   navegar,
   posicaoAoSair,
@@ -103,6 +104,31 @@ describe("ancoraAntigaPara", () => {
     ["/ementa/x", "", "", null],
   ])("(%s, %j, %j) -> %j", (pathname, search, hash, esperado) => {
     expect(ancoraAntigaPara({ pathname, search, hash })).toBe(esperado);
+  });
+});
+
+describe("corrigirAncoraAntiga", () => {
+  // Ronda 1 da Task 15: um popstate/reload numa entrada `/ementa` escrita pelo
+  // site antes da mudança traz o `de` e o `scrollY`; a correção não os apaga.
+  it("mantém o `de` e o `scrollY` da entrada que corrige", () => {
+    history.replaceState({ tomazia: 1, de: "inicial", scrollY: 300 }, "", "/ementa");
+    corrigirAncoraAntiga();
+    expect(location.pathname).toBe("/menu");
+    expect(history.state).toEqual({ tomazia: 1, de: "inicial", scrollY: 300 });
+  });
+
+  it("um estado que não é do site dá `{ tomazia: 1 }`, sem o copiar", () => {
+    history.replaceState({ gestao: true, nome: "Ana" }, "", "/ementa#ementa-cafes");
+    corrigirAncoraAntiga();
+    expect(location.pathname + location.hash).toBe("/menu#ementa-cafes");
+    expect(history.state).toEqual({ tomazia: 1 });
+  });
+
+  it("sem nada a corrigir, não toca no histórico", () => {
+    history.replaceState({ tomazia: 1, scrollY: 10 }, "", "/menu");
+    const substituir = vi.spyOn(history, "replaceState");
+    corrigirAncoraAntiga();
+    expect(substituir).not.toHaveBeenCalled();
   });
 });
 

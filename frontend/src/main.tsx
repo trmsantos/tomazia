@@ -29,7 +29,8 @@ if (!elementoRaiz) {
 const caminho = window.location.pathname;
 const abreAGestao = caminho === "/gestao" || caminho.startsWith("/gestao/");
 
-// P-01 (ADR 0025): `/#ementa…` passa a `/ementa…` antes do primeiro render.
+// P-01 (ADR 0025): `/#ementa…` (o site antigo) e o `/ementa…` de antes do «menu»
+// (Tomás 2026-11-30) passam a `/menu…` antes do primeiro render.
 // Só no público: na gestão o fragmento é do que lá estiver.
 if (!abreAGestao) corrigirAncoraAntiga();
 
