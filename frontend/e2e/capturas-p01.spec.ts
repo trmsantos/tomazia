@@ -7,6 +7,7 @@ import { SETE_FOTOS } from "../src/testes/galeria";
 import { LINHAS_DO_MOMENTO, infoCompleta } from "../src/testes/visita-nos";
 import { cabecalho, fingirOInfo, ligacaoDeSalto } from "./apoio/cabecalho";
 import { capturarComAnel, guardar } from "./apoio/capturas";
+import { TEXTOS_DA_EMENTA } from "../src/testes/ementa";
 import { campoDePesquisa, cartoes, fingirEmentaFixa, lupa } from "./apoio/ementa";
 import { fingirEventosFixos, fingirOCartaz } from "./apoio/eventos";
 import { fingirAGaleria, fingirOMedia } from "./apoio/galeria";
@@ -31,11 +32,12 @@ async function abrir(
   caminho: "/" | "/menu",
   relogio: Date = TERCA_23H00,
   horario?: ReturnType<typeof semanaDeTeste>,
+  vazia = false,
 ): Promise<void> {
   await pagina.clock.setFixedTime(relogio);
   await fingirOMedia(pagina);
   await fingirOCartaz(pagina, { tipo: "chega" });
-  await fingirEmentaFixa(pagina);
+  await fingirEmentaFixa(pagina, vazia ? { categorias: [] } : undefined);
   await fingirEventosFixos(pagina, TRES_EVENTOS);
   await fingirAGaleria(pagina, SETE_FOTOS);
   await fingirOInfo(pagina, () => ({
@@ -50,7 +52,11 @@ async function abrir(
     await expect(pagina.locator(".min-h-capsula > p")).toHaveCount(1);
   } else {
     await expect(pagina.getByRole("heading", { name: "Menu", level: 1 })).toBeVisible();
-    await expect(cartoes(pagina).first()).toBeVisible();
+    if (vazia) {
+      await expect(pagina.getByText(TEXTOS_DA_EMENTA.vaziaTitulo)).toBeVisible();
+    } else {
+      await expect(cartoes(pagina).first()).toBeVisible();
+    }
   }
   await pagina.waitForLoadState("networkidle");
 }
@@ -90,6 +96,12 @@ test.describe("390 × 844", () => {
     await expect(cartoes(page)).not.toHaveCount(0);
     await expect(page.getByRole("status")).toHaveText(/produtos? encontrados?\./);
     await guardar("P-01-390-ementa-pesquisa", (c) => page.screenshot({ path: c }));
+  });
+
+  // Ronda 1 da Task 15: a frase do vazio mudou («Ainda não há produtos no menu.»).
+  test("ementa: vazia", async ({ page }) => {
+    await abrir(page, "/menu", TERCA_23H00, undefined, true);
+    await guardar("P-01-390-ementa-vazia", (c) => page.screenshot({ path: c }));
   });
 
   test("ementa: pesquisa sem resultados, com o rodapé no fundo", async ({ page }) => {
