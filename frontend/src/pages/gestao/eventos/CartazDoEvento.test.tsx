@@ -82,12 +82,16 @@ function Banco({
   erroInicial = null,
   noSite = true,
   pedidoDeEnvio = 0,
+  erroInicialDaImagem = false,
+  parado = false,
 }: {
   evento: EventoGestao | null;
   escolhido?: CartazEscolhido | null;
   erroInicial?: string | null;
   noSite?: boolean;
   pedidoDeEnvio?: number;
+  erroInicialDaImagem?: boolean;
+  parado?: boolean;
 }): ReactElement {
   const [evento, setEvento] = useState(inicial);
   const [escolhido, setEscolhido] = useState(escolhidoInicial);
@@ -108,6 +112,8 @@ function Banco({
       aoPerderSessao={aoPerderSessao}
       aoMudarOcupacao={aoMudarOcupacao}
       pedidoDeEnvio={pedidoDeEnvio}
+      erroInicialDaImagem={erroInicialDaImagem}
+      parado={parado}
       aoDesatualizar={(motivo) => {
         aoDesatualizar(motivo);
         if (motivo === "cartaz-mudou" && recarregado !== null) setEvento(recarregado);
@@ -1062,5 +1068,51 @@ describe("`pedidoDeEnvio`: guardar com um cartaz por enviar (6.5)", () => {
     await tocar(screen.getByRole("button", { name: "Guardar de fora" }));
     await tocar(botaoDaSecao(TEXTOS.enviarCartaz));
     expect(linhaDeErro()).toBeNull();
+  });
+});
+
+// F4-07, Task 11: criar com cartaz.
+
+describe("`erroInicialDaImagem` (o `400`/`413` do `PUT` ao criar, que descartou o escolhido)", () => {
+  it("o campo fica aria-invalid e descrito pela frase; o foco vai à linha de erro (8.4)", async () => {
+    montar({
+      evento: eventoDeTeste(),
+      erroInicial: TEXTOS.criadoCartazInvalido,
+      erroInicialDaImagem: true,
+    });
+    await assentar();
+    expect(campo()).toHaveAttribute("aria-invalid", "true");
+    expect(campo().getAttribute("aria-describedby")).toBe(linhaDeErro()?.id);
+    expect(document.activeElement).toBe(linhaDeErro()?.parentElement);
+  });
+
+  it("sem ele, o erro inicial não marca o campo (o escolhido ficou: a imagem está boa)", async () => {
+    montar({
+      evento: eventoDeTeste(),
+      escolhido: ESCOLHIDO,
+      erroInicial: TEXTOS.criadoCartazFalhou,
+    });
+    await assentar();
+    expect(campo()).not.toHaveAttribute("aria-invalid");
+  });
+});
+
+describe("`parado` (a folha está a guardar o evento, 8.2)", () => {
+  it("ao criar, com escolhido: o campo e «Deixar sem cartaz» ficam inertes, e uma escolha não prepara nada", async () => {
+    montar({ evento: null, escolhido: ESCOLHIDO, parado: true });
+    expect(campo()).toHaveAttribute("aria-disabled", "true");
+    expect(inerte(botaoDaSecao(TEXTOS.deixarSemCartaz))).toBe(true);
+    await escolherSemEsperar();
+    expect(reduzirFalso).not.toHaveBeenCalled();
+  });
+
+  it("ao editar: «Enviar cartaz» e «Retirar cartaz» inertes", () => {
+    montar({ evento: eventoDeTeste(), escolhido: ESCOLHIDO, parado: true });
+    expect(inerte(botaoDaSecao(TEXTOS.enviarCartaz))).toBe(true);
+  });
+
+  it("ao editar com cartaz: «Retirar cartaz» inerte", () => {
+    montar({ evento: eventoDeTeste({ imagem: NOME_ATUAL }), parado: true });
+    expect(inerte(botaoDaSecao(TEXTOS.retirarCartaz))).toBe(true);
   });
 });

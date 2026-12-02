@@ -43,6 +43,12 @@ import { TEXTOS } from "./textos";
  *  - **Editar**: pré-preenchida com a hora **de Lisboa**; o `PATCH` leva só o que mudou; um
  *    rascunho tem os dois botões, um publicado só «Guardar alterações» (nunca despublica); o
  *    estado muda-se pelo interruptor da linha.
+ *  - **O cartaz ao criar** (F4-07 8): a secção só escolhe e pré-visualiza; o escolhido segue com
+ *    «Publicar»/«Guardar rascunho» (`aoCriar(novo, cartaz)`: `POST`, depois `PUT`). Os botões
+ *    ficam ocupados do `POST` até ao fim do `PUT`, com o guarda num `ref`. Se o `PUT` falha, a
+ *    folha passa a editar o evento criado (`cartazPorEnviar`): o formulário remonta com o que o
+ *    `POST` devolveu (o que o dono escreveu), o escolhido passa para a abertura nova e a secção
+ *    abre com o erro, com o foco nele.
  *  - **O cartaz, ao editar** (F4-07, ADR 0028; `docs/ecras/F4-07.md`): a secção `CartazDoEvento`
  *    envia, troca e retira **na hora**, à parte de «Guardar alterações». O evento que volta
  *    atualiza a folha (o `aberto`) sem a remontar (a `key` é o id), por isso o que se escreveu
@@ -57,10 +63,23 @@ import { TEXTOS } from "./textos";
  * A validação é só ao guardar, com o foco no primeiro campo com erro. A `mensagem` do backend
  * nunca aparece: um 422 com `campo` vira a frase do campo.
  */
-export type ModoDaFolha = { tipo: "criar" } | { tipo: "editar"; evento: EventoGestao };
+export type ModoDaFolha =
+  | { tipo: "criar" }
+  | {
+      tipo: "editar";
+      evento: EventoGestao;
+      /**
+       * Só quando se chega aqui de um criar cujo `PUT` do cartaz falhou (F4-07 8.4): o erro, já
+       * frase do ecrã, e o escolhido que fica — `null` quando o erro o descartou (`400`/`413`:
+       * o erro é então da imagem e o campo fica `aria-invalid`).
+       */
+      cartazPorEnviar?: { escolhido: CartazEscolhido | null; erro: string };
+    };
 
 export type ResultadoDaFolha =
   | { tipo: "fechou" }
+  /** O `POST` passou e o `PUT` do cartaz não: a folha já passou a editar este evento (8.4). */
+  | { tipo: "criado-sem-cartaz"; evento: EventoGestao; erro: string }
   | {
       tipo: "erro";
       /** Erros junto de campos (um 422 com `campo`). */
@@ -107,7 +126,8 @@ export function FolhaDoEvento({
   agora: Date;
   falhaDeFora: FalhaDeFora | null;
   aoFechar: () => void;
-  aoCriar: (novo: NovoEvento) => Promise<ResultadoDaFolha>;
+  /** `cartaz`: o escolhido na folha de criar, que segue com o evento (ADR 0028); `null` sem cartaz. */
+  aoCriar: (novo: NovoEvento, cartaz: CartazEscolhido | null) => Promise<ResultadoDaFolha>;
   aoEditar: (evento: EventoGestao, corpo: AlteracaoDeEvento) => Promise<ResultadoDaFolha>;
   aoPedirEliminar: (evento: EventoGestao) => void;
   /** O evento aberto está publicado e nos Próximos (a lista é que sabe): o aviso do cartaz leva a frase do minuto. */
@@ -129,6 +149,18 @@ export function FolhaDoEvento({
   if (modo === null && (pendente !== null || escolhidoDe !== null)) {
     setSaida(null);
     setEscolhidoDe(null);
+  }
+  // Vindo de um criar cujo cartaz falhou (8.4), o escolhido passa para esta abertura nova, uma vez
+  // por `cartazPorEnviar` (enviar o cartaz depois traz um `modo` novo com o mesmo objeto).
+  const porEnviar = modo?.tipo === "editar" ? (modo.cartazPorEnviar ?? null) : null;
+  const [porEnviarVisto, setPorEnviarVisto] = useState(porEnviar);
+  if (porEnviar !== porEnviarVisto) {
+    setPorEnviarVisto(porEnviar);
+    if (porEnviar !== null && chave !== null) {
+      setEscolhidoDe(
+        porEnviar.escolhido === null ? null : { chave, escolhido: porEnviar.escolhido },
+      );
+    }
   }
   // A pergunta é desta abertura da folha. Pela `chave` e não pelo objeto `modo`: enviar o cartaz
   // traz um evento novo para a mesma abertura, e isso não é outra folha.
@@ -170,6 +202,11 @@ export function FolhaDoEvento({
             aoEditar={aoEditar}
             aoPedirEliminar={aoPedirEliminar}
             escolhido={escolhido}
+            erroDoCartaz={
+              porEnviar === null
+                ? null
+                : { texto: porEnviar.erro, daImagem: porEnviar.escolhido === null }
+            }
             aoEscolher={(novo) => {
               setEscolhidoDe(novo === null ? null : { chave: chaveDe(modo), escolhido: novo });
             }}
@@ -243,6 +280,7 @@ function Formulario({
   aoEditar,
   aoPedirEliminar,
   escolhido,
+  erroDoCartaz,
   aoEscolher,
   noSite,
   aoMudarCartaz,
@@ -255,10 +293,12 @@ function Formulario({
   agora: Date;
   falhaDeFora: FalhaDeFora | null;
   aoFechar: () => void;
-  aoCriar: (novo: NovoEvento) => Promise<ResultadoDaFolha>;
+  aoCriar: (novo: NovoEvento, cartaz: CartazEscolhido | null) => Promise<ResultadoDaFolha>;
   aoEditar: (evento: EventoGestao, corpo: AlteracaoDeEvento) => Promise<ResultadoDaFolha>;
   aoPedirEliminar: (evento: EventoGestao) => void;
   escolhido: CartazEscolhido | null;
+  /** O erro do `PUT` que falhou depois do `POST` (8.4); lido só na montagem, pela secção. */
+  erroDoCartaz: { texto: string; daImagem: boolean } | null;
   aoEscolher: (escolhido: CartazEscolhido | null) => void;
   noSite: boolean;
   aoMudarCartaz: (atualizado: EventoGestao, aviso: AvisoDoCartaz) => void;
@@ -388,7 +428,8 @@ function Formulario({
   // --- Guardar --------------------------------------------------------------
 
   async function guardar(intencao: Intencao): Promise<void> {
-    if (aGuardar) return;
+    // No `ref`, e não só no estado: dois toques no mesmo tique fariam dois `POST` (8.2).
+    if (aGuardar || aGuardarAgora.current) return;
     // A preparar ou a enviar o cartaz, os botões de guardar estão parados (F4-07 4, 6.2).
     if (ocupacaoAgora.current !== "livre") return;
     // Um cartaz escolhido e não enviado: nenhum pedido. «Guardar alterações» sem alterações
@@ -424,16 +465,23 @@ function Formulario({
       }
       pedido = aoEditar(aberto, corpo);
     } else {
-      pedido = aoCriar(corpoDoPost(lido, intencao === "publicar" ? "publicar" : "rascunho"));
+      // O cartaz escolhido segue com o evento: o `PUT` parte depois do `POST` (ADR 0028).
+      pedido = aoCriar(
+        corpoDoPost(lido, intencao === "publicar" ? "publicar" : "rascunho"),
+        escolhido,
+      );
     }
 
+    aGuardarAgora.current = true;
     setErros({});
     setFalha(null);
     setEmCurso(intencao);
     setAGuardar(true);
     const resultado = await pedido;
-    if (resultado.tipo === "fechou") return;
+    // Fechou, ou passou a editar o evento criado (outro formulário, com outra `key`).
+    if (resultado.tipo === "fechou" || resultado.tipo === "criado-sem-cartaz") return;
 
+    aGuardarAgora.current = false;
     setAGuardar(false);
     setEmCurso(null);
     if (resultado.campos !== undefined && resultado.primeiro !== undefined) {
@@ -561,23 +609,24 @@ function Formulario({
         </p>
       )}
 
-      {aberto !== null && (
-        <CartazDoEvento
-          evento={aberto}
-          escolhido={escolhido}
-          aoEscolher={aoEscolher}
-          erroInicial={null}
-          noSite={noSite}
-          aoMudar={aoMudarCartaz}
-          aoPerderSessao={aoPerderSessao}
-          aoDesatualizar={aoDesatualizarCartaz}
-          aoMudarOcupacao={(nova) => {
-            ocupacaoAgora.current = nova;
-            setOcupacao(nova);
-          }}
-          pedidoDeEnvio={pedidoDeEnvio}
-        />
-      )}
+      {/* Nos dois modos (F4-07 2). Ao criar (`evento` nulo) só escolhe e pré-visualiza. */}
+      <CartazDoEvento
+        evento={aberto}
+        escolhido={escolhido}
+        aoEscolher={aoEscolher}
+        erroInicial={erroDoCartaz?.texto ?? null}
+        erroInicialDaImagem={erroDoCartaz?.daImagem ?? false}
+        parado={aGuardar}
+        noSite={noSite}
+        aoMudar={aoMudarCartaz}
+        aoPerderSessao={aoPerderSessao}
+        aoDesatualizar={aoDesatualizarCartaz}
+        aoMudarOcupacao={(nova) => {
+          ocupacaoAgora.current = nova;
+          setOcupacao(nova);
+        }}
+        pedidoDeEnvio={pedidoDeEnvio}
+      />
 
       <PreVisualizacao
         titulo={f.titulo}

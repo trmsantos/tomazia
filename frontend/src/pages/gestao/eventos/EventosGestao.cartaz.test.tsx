@@ -91,9 +91,6 @@ function folhaDeEditar(): HTMLElement {
 function secaoDoCartaz(): HTMLElement {
   return within(folhaDeEditar()).getByRole("region", { name: TEXTOS.cartazTitulo });
 }
-function haSecaoDoCartaz(): boolean {
-  return screen.queryByRole("region", { name: TEXTOS.cartazTitulo }) !== null;
-}
 function campoDoCartaz(): HTMLInputElement {
   const c = secaoDoCartaz().querySelector<HTMLInputElement>('input[type="file"]');
   if (c === null) throw new Error("sem campo de ficheiro");
@@ -197,11 +194,8 @@ describe("a secção na folha de editar (F4-07.md 2)", () => {
     expect(botaoDaSecao(TEXTOS.retirarCartaz)).toBeInTheDocument();
   });
 
-  it("criar ainda não tem a secção (Task 11)", async () => {
-    await abrirEventos();
-    await tocar(screen.getByRole("button", { name: TEXTOS.novoEvento }));
-    expect(haSecaoDoCartaz()).toBe(false);
-  });
+  // F4-07 (ADR 0028), Task 11: a folha de criar passou a ter a secção (sem «Enviar cartaz»); está
+  // provado em `EventosGestao.criar-com-cartaz.test.tsx`.
 });
 
 // --- Enviar ------------------------------------------------------------------

@@ -130,7 +130,14 @@ describe("criar: a folha", () => {
     expect(f.queryByRole("button", { name: TEXTOS.guardarAlteracoes })).toBeNull();
     expect(f.queryByRole("button", { name: TEXTOS.eliminarEvento })).toBeNull();
     expect(folha().textContent).not.toContain(TEXTOS.estadoRascunho);
+    // F4-07 (ADR 0028): a folha de criar ganhou a secção «Cartaz», mas só para escolher (o cartaz
+    // segue com «Publicar»/«Guardar rascunho», F4-07.md 12.6). Os PROIBIDOS continuam a valer na
+    // folha inteira — nada de enviar, trocar ou retirar ao criar —, e a secção prova-se aqui.
     expect(folha().textContent).not.toMatch(PROIBIDOS_DA_F4_03);
+    const cartaz = f.getByRole("region", { name: TEXTOS.cartazTitulo });
+    expect(within(cartaz).getByLabelText(TEXTOS.escolherCartaz)).toBeInTheDocument();
+    expect(f.queryByRole("button", { name: TEXTOS.enviarCartaz })).toBeNull();
+    expect(f.queryByRole("button", { name: TEXTOS.retirarCartaz })).toBeNull();
   });
 
   it("guardar vazio: zero pedidos, todos os erros de uma vez, aria-invalid, foco no primeiro e «Corrige os campos assinalados.»", async () => {

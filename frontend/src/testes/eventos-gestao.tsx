@@ -14,7 +14,8 @@
  * ```
  *
  * Quem toca no cartaz (F4-07) fingir também `enviarCartaz` e `retirarCartaz`, e o `reduzir` de
- * `src/lib/imagens/reduzir` (ver `EventosGestao.cartaz.test.tsx`). A folha de editar tem agora a
+ * `src/lib/imagens/reduzir` (ver `EventosGestao.cartaz.test.tsx` e
+ * `EventosGestao.criar-com-cartaz.test.tsx`). As folhas de criar e de editar têm agora a
  * secção «Cartaz» (`<section>` com o `<h3>` `TEXTOS.cartazTitulo`); os ficheiros que não a usam
  * não precisam de fingir nada, porque a secção só chama a API quando se escolhe um ficheiro.
  *
@@ -237,7 +238,7 @@ export function desfazerDoAviso(): HTMLElement | null {
 
 /**
  * Tudo o que não existe na F4-03: cartaz a mudar, interruptor «Publicado» na folha de criar.
- * F4-07 (ADR 0028): o cartaz muda-se agora na secção «Cartaz» da folha de editar; fora dela (e na
- * folha de criar até à Task 11) isto continua a valer.
+ * F4-07 (ADR 0028): o cartaz muda-se agora na secção «Cartaz» da folha de editar; fora dela, e
+ * na folha de criar inteira (onde a secção só escolhe), isto continua a valer.
  */
 export const PROIBIDOS_DA_F4_03 = /enviar cartaz|mudar o cartaz|trocar o cartaz|retirar o cartaz/i;

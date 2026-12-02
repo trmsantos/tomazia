@@ -57,8 +57,8 @@ type AlvoDeFoco = "campo" | "enviar" | "retirar" | "erro";
 type Erro = { texto: string; daImagem: boolean };
 type Retirar = { aberta: boolean; ocupado: boolean; erro: string | null };
 
-/** Um envio por dados móveis: não os 10 s das leituras (F4-04 7.4). */
-const PRAZO_DO_ENVIO_MS = 30_000;
+/** Um envio por dados móveis: não os 10 s das leituras (F4-04 7.4). Também o do `PUT` ao criar. */
+export const PRAZO_DO_ENVIO_DO_CARTAZ_MS = 30_000;
 /** Passado este tempo a preparar, avisa-se que imagens grandes demoram. */
 const AVISO_DE_DEMORA_MS = 1_000;
 
@@ -77,6 +77,8 @@ export function CartazDoEvento({
   escolhido,
   aoEscolher,
   erroInicial,
+  erroInicialDaImagem = false,
+  parado = false,
   noSite,
   aoMudar,
   aoPerderSessao,
@@ -91,6 +93,16 @@ export function CartazDoEvento({
   aoEscolher: (escolhido: CartazEscolhido | null) => void;
   /** O erro do `PUT` que falhou depois do `POST` (Task 11); `null` nos outros casos. */
   erroInicial: string | null;
+  /**
+   * O `erroInicial` é da imagem (um `400`/`413` ao criar, que descartou o escolhido): o campo
+   * fica `aria-invalid` e descrito pela frase (3.5). Só se lê na montagem, como o `erroInicial`.
+   */
+  erroInicialDaImagem?: boolean;
+  /**
+   * A folha está a guardar o evento (o `POST` e o `PUT` de criar, ou um `PATCH`): os controlos
+   * da secção ficam inertes (8.2).
+   */
+  parado?: boolean;
   /**
    * O evento está publicado e nos Próximos: o aviso leva a frase do minuto (6.4). Num rascunho ou
    * num evento cuja data já passou, a forma curta. É a lista que sabe em que parte o evento está.
@@ -115,7 +127,7 @@ export function CartazDoEvento({
   const [aPreparar, setAPreparar] = useState(false);
   const [demora, setDemora] = useState(false);
   const [erro, setErro] = useState<Erro | null>(
-    erroInicial === null ? null : { texto: erroInicial, daImagem: false },
+    erroInicial === null ? null : { texto: erroInicial, daImagem: erroInicialDaImagem },
   );
   const [sucesso, setSucesso] = useState<string | null>(null);
   const [aEnviar, setAEnviar] = useState(false);
@@ -311,7 +323,7 @@ export function CartazDoEvento({
     setAEnviar(true);
 
     const controlador = new AbortController();
-    const desarmar = armarPrazo(controlador, PRAZO_DO_ENVIO_MS);
+    const desarmar = armarPrazo(controlador, PRAZO_DO_ENVIO_DO_CARTAZ_MS);
     let atualizado: EventoGestao;
     try {
       atualizado = await enviarCartaz(evento.id, escolhido.imagem, { sinal: controlador.signal });
@@ -405,7 +417,7 @@ export function CartazDoEvento({
   const atual = evento !== null && temImagem(evento) ? evento.imagem : null;
   const naoSeMostra = atual !== null && falhou === atual;
   const ocupado = aEnviar || retirar.ocupado;
-  const campoInerte = aPreparar || ocupado;
+  const campoInerte = aPreparar || ocupado || parado;
   const comEscolhido = !aPreparar && escolhido !== null;
 
   let textoDoCampo: string;
@@ -488,7 +500,7 @@ export function CartazDoEvento({
           <Botao
             ref={botaoDeEnviar}
             larguraTotal
-            desativado={aEnviar}
+            desativado={aEnviar || parado}
             aTrabalhar={aEnviar}
             textoATrabalhar={TEXTOS.aEnviarCartaz}
             onClick={() => {
@@ -523,7 +535,7 @@ export function CartazDoEvento({
             }}
             onChange={(e) => {
               const ficheiro = e.target.files?.[0];
-              if (ocupadoAgora.current || ficheiro === undefined) return;
+              if (ocupadoAgora.current || parado || ficheiro === undefined) return;
               escolher(ficheiro);
             }}
           />
@@ -531,12 +543,17 @@ export function CartazDoEvento({
         </label>
 
         {comEscolhido && (
-          <Botao variante="discreto" larguraTotal desativado={aEnviar} onClick={desistir}>
+          <Botao variante="discreto" larguraTotal desativado={aEnviar || parado} onClick={desistir}>
             {atual !== null ? TEXTOS.manterOAtual : TEXTOS.deixarSemCartaz}
           </Botao>
         )}
         {!aPreparar && escolhido === null && atual !== null && (
-          <Botao ref={botaoDeRetirar} larguraTotal desativado={ocupado} onClick={abrirRetirar}>
+          <Botao
+            ref={botaoDeRetirar}
+            larguraTotal
+            desativado={ocupado || parado}
+            onClick={abrirRetirar}
+          >
             {TEXTOS.retirarCartaz}
           </Botao>
         )}

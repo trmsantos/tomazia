@@ -14,6 +14,7 @@ import {
   criarEvento,
   duplicarEvento,
   eliminarEvento,
+  enviarCartaz,
   type EventoGestao,
   type EventosGestao as ListaDeEventos,
   type NovoEvento,
@@ -32,7 +33,11 @@ import {
   type ModoDaFolha,
   type ResultadoDaFolha,
 } from "./FolhaDoEvento";
-import type { MotivoDeRecarregar } from "./CartazDoEvento";
+import {
+  type CartazEscolhido,
+  type MotivoDeRecarregar,
+  PRAZO_DO_ENVIO_DO_CARTAZ_MS,
+} from "./CartazDoEvento";
 import { FolhaDuplicar } from "./FolhaDuplicar";
 import { FolhaEliminarEvento } from "./FolhaEliminarEvento";
 import type { CampoDoFormulario } from "./formulario";
@@ -590,7 +595,43 @@ export function EventosGestao(): ReactElement {
     return { tipo: "erro", texto: TEXTOS.servidorGuardar };
   }
 
-  async function criar(novo: NovoEvento): Promise<ResultadoDaFolha> {
+  /**
+   * O `PUT` do cartaz logo a seguir ao `POST` (ADR 0028, «Pôr o cartaz ao criar»; F4-07 8.4).
+   * Devolve `null` se correu bem, `"sessao"` num `401`, ou a frase e se o escolhido se descarta.
+   */
+  async function enviarCartazDoCriado(
+    id: number,
+    cartaz: CartazEscolhido,
+  ): Promise<null | "sessao" | { erro: string; descartar: boolean }> {
+    const controlador = new AbortController();
+    const desarmar = armarPrazo(controlador, PRAZO_DO_ENVIO_DO_CARTAZ_MS);
+    try {
+      await enviarCartaz(id, cartaz.imagem, { sinal: controlador.signal });
+      return null;
+    } catch (falha) {
+      if (!(falha instanceof ErroDaApi))
+        return { erro: TEXTOS.criadoCartazFalhou, descartar: false };
+      const { estado, codigo } = falha;
+      if (estado === 401) return "sessao";
+      if (estado === null) return { erro: TEXTOS.criadoCartazSemResposta, descartar: false };
+      // `400`/`413`: o servidor já disse que esta imagem não serve; larga-se (13.11).
+      if (estado === 400 && codigo === "imagem_invalida") {
+        return { erro: TEXTOS.criadoCartazInvalido, descartar: true };
+      }
+      if (estado === 400 && codigo === "imagem_demasiado_grande") {
+        return { erro: TEXTOS.criadoCartazPixeis, descartar: true };
+      }
+      if (estado === 413) return { erro: TEXTOS.criadoCartazGrande, descartar: true };
+      return { erro: TEXTOS.criadoCartazFalhou, descartar: false };
+    } finally {
+      desarmar();
+    }
+  }
+
+  async function criar(
+    novo: NovoEvento,
+    cartaz: CartazEscolhido | null,
+  ): Promise<ResultadoDaFolha> {
     // Os que já lá estavam: um evento «novo» é um id que não estava na lista de antes.
     const antes = todosOsIds(listaAgora.current);
     const r = await executar((o) => criarEvento(novo, o));
@@ -598,6 +639,28 @@ export function EventosGestao(): ReactElement {
 
     if (r.ok) {
       const criado = r.valor;
+      if (cartaz !== null) {
+        const falhou = await enviarCartazDoCriado(criado.id, cartaz);
+        if (falhou === "sessao") {
+          // O evento existe; o cartaz junta-se depois de entrar (8.6).
+          aoPerderSessao();
+          return { tipo: "fechou" };
+        }
+        if (falhou !== null) {
+          // A folha não fecha: passa a editar **este** evento, com o erro à vista. A partir daqui,
+          // guardar é `PATCH`, nunca um segundo `POST` (8.4). Sem `AvisoTemporario` (6.4).
+          await recarregar();
+          setFolha({
+            tipo: "editar",
+            evento: criado,
+            cartazPorEnviar: {
+              escolhido: falhou.descartar ? null : cartaz,
+              erro: falhou.erro,
+            },
+          });
+          return { tipo: "criado-sem-cartaz", evento: criado, erro: falhou.erro };
+        }
+      }
       fecharFolha();
       const lido = await recarregar();
       const onde = lido.ok ? ondeEsta(lido.lista, criado.id) : null;
@@ -610,7 +673,13 @@ export function EventosGestao(): ReactElement {
     if (r.falha.tipo === "sem-resposta") {
       // Não reenvia (criava o evento duas vezes): recarrega e procura-o na lista.
       const lido = await recarregar();
-      if (!lido.ok) return { tipo: "erro", texto: TEXTOS.criarSemSaber };
+      // Nunca reenvia, e o cartaz não foi (não há id para o `PUT`, 8.5).
+      if (!lido.ok) {
+        return {
+          tipo: "erro",
+          texto: cartaz !== null ? TEXTOS.criarSemSaberCartaz : TEXTOS.criarSemSaber,
+        };
+      }
       const todos = [...lido.lista.proximos, ...lido.lista.rascunhos, ...lido.lista.arquivo];
       const novoNaLista = todos.find(
         (e) =>
@@ -621,7 +690,10 @@ export function EventosGestao(): ReactElement {
       );
       if (novoNaLista === undefined) return { tipo: "erro", texto: TEXTOS.criarNaoEncontrado };
       fecharFolha();
-      mostrar("sucesso", TEXTOS.eventoGuardadoSemResposta);
+      mostrar(
+        "sucesso",
+        cartaz !== null ? TEXTOS.guardadoSemCartaz : TEXTOS.eventoGuardadoSemResposta,
+      );
       pedirFoco(`titulo-${String(novoNaLista.id)}`, "arquivo", "novo");
       return { tipo: "fechou" };
     }
