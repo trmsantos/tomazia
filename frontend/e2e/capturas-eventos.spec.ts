@@ -3,8 +3,8 @@ import type { Page } from "@playwright/test";
 
 import { COM_E_SEM_CARTAZ, QUATRO_EVENTOS } from "../src/testes/eventos";
 import { guardar } from "./apoio/capturas";
-import { fingirInfoFixo } from "./apoio/cabecalho";
-import { SELETOR_DOS_CARTOES, fingirEmentaFixa } from "./apoio/ementa";
+import { cartaoDeCimaDaInicial, fingirInfoFixo } from "./apoio/cabecalho";
+import { fingirEmentaFixa } from "./apoio/ementa";
 import {
   abrirComEventos,
   botaoDeTentarOutraVez,
@@ -108,24 +108,27 @@ test.describe("telemóvel, 390 × 844", () => {
     );
   });
 
-  test("a junção das duas secções: os 64 px, e a barra de chips fora do ecrã", async ({ page }) => {
-    // O enquadramento é o que interessa aqui: o fim da ementa e o princípio
+  test("a junção do cartão de cima com os eventos", async ({ page }) => {
+    // P-01 (ADR 0025): a ementa saiu da inicial; a junção é agora a do fundo do
+    // cartão de cima com o princípio dos eventos (captura `390-cartao-para-eventos`).
+    //
+    // O enquadramento é o que interessa aqui: o fim do cartão de cima e o princípio
     // dos eventos na mesma imagem. Alinhado pelo título dos eventos, com a
     // altura de um ecrã, para a revisão ver o respiro em proporção.
     await abrir(page, QUATRO_EVENTOS);
 
     const caixaDoTitulo = await tituloDosEventos(page).boundingBox();
-    const ultimoCartao = await page.locator(SELETOR_DOS_CARTOES).last().boundingBox();
+    const ultimoCartao = await cartaoDeCimaDaInicial(page).boundingBox();
     expect(caixaDoTitulo, "não consegui medir o título dos eventos").not.toBeNull();
-    expect(ultimoCartao, "não consegui medir o último cartão da ementa").not.toBeNull();
+    expect(ultimoCartao, "não consegui medir o cartão de cima").not.toBeNull();
     if (caixaDoTitulo === null || ultimoCartao === null) return;
 
     await page.evaluate((y) => {
       window.scrollTo(0, window.scrollY + y - 200);
-    }, ultimoCartao.y);
+    }, ultimoCartao.y + ultimoCartao.height);
     await page.waitForTimeout(400);
 
-    await guardar("390-ementa-para-eventos", (caminho) => page.screenshot({ path: caminho }));
+    await guardar("390-cartao-para-eventos", (caminho) => page.screenshot({ path: caminho }));
   });
 });
 

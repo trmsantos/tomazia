@@ -7,8 +7,10 @@
  * `h1` → `h2` → `h3`, sem saltos e com um só `h1`.
  *
  * **O que este ficheiro prova:** que o `<h1>` existe e é único; que a
- * ementa é desenhada dentro de um `<main>`, sem nenhum toque; e que a
- * hierarquia de títulos não salta um nível.
+ * hierarquia de títulos não salta um nível; e (P-01, ADR 0025) que a inicial
+ * e a ementa são duas páginas: a ementa só se pede ao entrar nela, "Ver a
+ * ementa" e "Voltar" levam de uma à outra sem pedir nada outra vez, e o
+ * título, a posição e o foco mudam com a página.
  *
  * **O que deixa passar:** tudo o que é do ecrã da ementa —
  * `src/pages/publico/Ementa.test.tsx` trata disso. E a ordem visual, que em
@@ -16,19 +18,24 @@
  *
  * Desde o R-02 (D4) o `<h1>` é o texto «Bar da Tomazia» do cartão de cima,
  * primeiro filho do `<main>`; o logótipo do cabeçalho passou a decorativo.
- * Continua a ser um só, continua a ser o nome do bar, e vem antes do
- * `<h2> Ementa` (o teste «de 1 a 3 sem saltar» exige que a página comece no
- * `h1`).
+ * Continua a ser um só e continua a ser o nome do bar. P-01 (ADR 0025): já
+ * não há `<h2> Ementa` na inicial; o teste «de 1 a 3 sem saltar» exige que
+ * cada página comece no `h1`.
  */
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App from "./App";
 import { INFO_SEM_REDE } from "./testes/cabecalho";
 import { EMENTA_DE_TESTE, ID_DA_SECCAO, NOME_DO_BAR, TEXTOS_DA_EMENTA } from "./testes/ementa";
-import { SEM_FOTOS, TEXTOS_DA_GALERIA } from "./testes/galeria";
+import { esquecerPosicoesParaTestes } from "./lib/rota";
+import { TEXTOS_DA_ROTA, irPara } from "./testes/rota";
+import { SEM_FOTOS, TEXTOS_DA_GALERIA, UMA_FOTO } from "./testes/galeria";
 import { instalarDeslocamento, instalarMatchMedia } from "./testes/jsdom-da-ementa";
 import { obterEmenta, obterEventos, obterGaleria, obterInfo } from "./lib/api/publico";
+
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
 
 /*
  * Desde a F3-03 o `App` pede duas coisas ao montar: a ementa e o `/info`, que
@@ -50,7 +57,22 @@ vi.mock("./lib/api/publico", () => ({
   obterInfo: vi.fn(),
 }));
 
-async function desenhar() {
+// P-01 (ADR 0025): cada teste começa no caminho que escolhe, sem posições do anterior.
+beforeEach(() => {
+  vi.mocked(obterEmenta).mockClear();
+  vi.mocked(obterEventos).mockClear();
+  vi.mocked(obterGaleria).mockClear();
+  vi.mocked(obterInfo).mockClear();
+});
+
+afterEach(() => {
+  irPara("/");
+  esquecerPosicoesParaTestes();
+  vi.restoreAllMocks();
+});
+
+async function desenhar(caminho = "/", galeria: typeof SEM_FOTOS = SEM_FOTOS) {
+  irPara(caminho);
   const deslocamento = instalarDeslocamento();
   const media = instalarMatchMedia();
   vi.mocked(obterEmenta).mockResolvedValue(EMENTA_DE_TESTE);
@@ -63,18 +85,24 @@ async function desenhar() {
    */
   vi.mocked(obterEventos).mockResolvedValue({ eventos: [] });
   // Sem fotos aprovadas: o estado de lançamento da galeria (F3-05, 4.3).
-  vi.mocked(obterGaleria).mockResolvedValue(SEM_FOTOS);
+  vi.mocked(obterGaleria).mockResolvedValue(galeria);
 
   const resultado = render(<App />);
-  await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
-  // Espera a galeria assentar no estado vazio — sem isto, o teste da
-  // hierarquia de títulos podia medir a árvore a meio da corrida, antes do
-  // `<h3>Ainda não há fotos.</h3>` nascer, e passar sem ter visto a secção
-  // inteira.
-  await screen.findByRole("heading", { name: TEXTOS_DA_GALERIA.vazioTitulo });
+  if (caminho === "/menu") {
+    await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
+  } else if (galeria !== SEM_FOTOS) {
+    await waitFor(() => {
+      expect(document.querySelector("#galeria ul button")).not.toBeNull();
+    });
+  } else {
+    // Espera a galeria assentar no estado vazio — sem isto, o teste da
+    // hierarquia de títulos podia medir a árvore a meio da corrida.
+    await screen.findByRole("heading", { name: TEXTOS_DA_GALERIA.vazioTitulo });
+  }
 
   return {
     ...resultado,
+    deslocamento,
     limpar() {
       deslocamento.restaurar();
       media.restaurar();
@@ -89,59 +117,426 @@ describe("a página pública", () => {
     expect(screen.getByRole("heading", { name: NOME_DO_BAR, level: 1 })).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 
-    // R-02, D4: o `<h1>` é texto, no cartão de cima, dentro do `<main>` e
-    // antes do `<h2> Ementa`; o cabeçalho já não tem `<h1>`.
+    // R-02, D4: o `<h1>` é texto, no cartão de cima, dentro do `<main>`; o
+    // cabeçalho já não tem `<h1>`. P-01 (ADR 0025): a ementa não está nesta
+    // página, por isso já não há `<h2> Ementa` a seguir.
     const titulo = screen.getByRole("heading", { name: NOME_DO_BAR, level: 1 });
     expect(titulo.textContent).toBe(NOME_DO_BAR);
     expect(titulo.closest("main")).not.toBeNull();
     expect(titulo.closest("header")).toBeNull();
-    const ementa = screen.getByRole("heading", { level: 2, name: "Ementa" });
-    expect(
-      titulo.compareDocumentPosition(ementa) & Node.DOCUMENT_POSITION_FOLLOWING,
-      "o <h1> vem antes do <h2> Ementa",
-    ).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Menu" })).toBeNull();
 
     limpar();
   });
 
-  it("a ementa aparece sem nenhum toque, dentro do `main`", async () => {
+  // P-01 (ADR 0025): substitui "a ementa aparece sem nenhum toque". Em `/` ela
+  // não se pede e está a um toque.
+  it("em `/`, a ementa não se pede e está a um toque", async () => {
     const { container, limpar } = await desenhar();
 
+    expect(obterEmenta).not.toHaveBeenCalled();
     const principal = container.querySelector("main");
-    expect(principal, "a ementa é o conteúdo principal da página").not.toBeNull();
-    expect(principal?.querySelector(`#${ID_DA_SECCAO}`)).not.toBeNull();
+    expect(principal, "a inicial é um <main>").not.toBeNull();
+    expect(
+      within(principal as HTMLElement).getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }),
+    ).toBeInTheDocument();
+    expect(container.querySelector(`#${ID_DA_SECCAO}`)).toBeNull();
+    expect(document.title).toBe(TEXTOS_DA_ROTA.tituloDaInicial);
+
+    limpar();
+  });
+
+  it("em `/menu`, só a ementa monta", async () => {
+    const { container, limpar } = await desenhar("/menu");
+
+    expect(container.querySelectorAll("main")).toHaveLength(1);
+    expect(obterEmenta).toHaveBeenCalledTimes(1);
+    expect(obterEventos).not.toHaveBeenCalled();
+    expect(obterGaleria).not.toHaveBeenCalled();
+    expect(document.title).toBe(TEXTOS_DA_ROTA.tituloDaEmenta);
+    const h1 = screen.getByRole("heading", { level: 1, name: "Menu" });
+    expect(document.activeElement, "na primeira pintura não se mexe no foco").not.toBe(h1);
     expect(screen.getByText("Galão")).toBeInTheDocument();
 
     limpar();
   });
 
-  it("os títulos vão de 1 a 3 sem saltar um nível", async () => {
-    const { container, limpar } = await desenhar();
+  it('"Ver o menu" abre a ementa e "Voltar" devolve a inicial sem pedir outra vez', async () => {
+    const { container, deslocamento, limpar } = await desenhar();
+    const eventos = vi.mocked(obterEventos).mock.calls.length;
+    const galeria = vi.mocked(obterGaleria).mock.calls.length;
+    const info = vi.mocked(obterInfo).mock.calls.length;
 
-    /*
-     * R-02, D4: o `<h1>` passou para o cartão de cima, dentro do `<main>`, e o
-     * `<h2>` da Folha do WiFi (que vive no cabeçalho) ficou antes dele no DOM.
-     * Uma Folha fechada é um `<dialog>` sem `open`: não se desenha e não está
-     * na árvore de acessibilidade, por isso os títulos dela não contam aqui.
-     * Guarda: as Folhas estão lá, fechadas — sem elas o filtro não provava nada.
-     */
-    expect(container.querySelectorAll("dialog:not([open]) h2").length).toBeGreaterThan(0);
-    expect(container.querySelectorAll("dialog[open]")).toHaveLength(0);
-    const niveis = [...container.querySelectorAll("h1, h2, h3, h4, h5, h6")]
-      .filter((titulo) => titulo.closest("dialog:not([open])") === null)
-      .map((titulo) => Number(titulo.tagName.slice(1)));
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
 
-    expect(niveis[0], "a página começa no h1").toBe(1);
+    const h1 = await screen.findByRole("heading", { level: 1, name: "Menu" });
+    expect(location.pathname).toBe("/menu");
+    expect(document.title).toBe(TEXTOS_DA_ROTA.tituloDaEmenta);
+    expect(document.activeElement).toBe(h1);
+    const inicial = container.querySelector("main#conteudo");
+    expect(inicial, "a inicial fica no DOM").not.toBeNull();
+    expect(inicial).toHaveAttribute("hidden");
+    expect(obterEmenta).toHaveBeenCalledTimes(1);
+    expect(deslocamento.daJanela().at(-1)?.opcoes.top).toBe(0);
 
-    const saltos: string[] = [];
-    niveis.forEach((nivel, indice) => {
-      const anterior = niveis[indice - 1];
-      if (anterior !== undefined && nivel > anterior + 1) {
-        saltos.push(`h${String(anterior)} seguido de h${String(nivel)}`);
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar }), { button: 0 });
+
+    await waitFor(() => {
+      expect(location.pathname).toBe("/");
+    });
+    await waitFor(() => {
+      expect(document.title).toBe(TEXTOS_DA_ROTA.tituloDaInicial);
+    });
+    expect(document.activeElement).toBe(document.getElementById("ver-a-ementa"));
+    expect(container.querySelector("main#conteudo")).not.toHaveAttribute("hidden");
+    expect(obterEventos).toHaveBeenCalledTimes(eventos);
+    expect(obterGaleria).toHaveBeenCalledTimes(galeria);
+    expect(obterInfo).toHaveBeenCalledTimes(info);
+
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
+    expect(obterEmenta).toHaveBeenCalledTimes(1);
+
+    limpar();
+  });
+
+  it("entrar direto em /menu e carregar em Voltar empurra `/` e vai ao topo", async () => {
+    const { container, deslocamento, limpar } = await desenhar("/menu");
+    const empurrar = vi.spyOn(history, "pushState");
+    const recuar = vi.spyOn(history, "back");
+
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar }), { button: 0 });
+
+    await waitFor(() => {
+      expect(container.querySelector("main#conteudo")).not.toBeNull();
+    });
+    expect(empurrar).toHaveBeenCalledWith(expect.anything(), "", "/");
+    expect(recuar).not.toHaveBeenCalled();
+    expect(deslocamento.daJanela().at(-1)?.opcoes.top).toBe(0);
+    expect(obterEventos).toHaveBeenCalledTimes(1);
+
+    limpar();
+  });
+
+  it("os títulos vão de 1 a 3 sem saltar um nível, em `/` e em `/menu`", async () => {
+    for (const caminho of ["/", "/menu"]) {
+      const { container, limpar, unmount } = await desenhar(caminho);
+
+      /*
+       * R-02, D4: o `<h1>` passou para o cartão de cima, dentro do `<main>`, e o
+       * `<h2>` da Folha do WiFi (que vive no cabeçalho) ficou antes dele no DOM.
+       * Uma Folha fechada é um `<dialog>` sem `open`: não se desenha e não está
+       * na árvore de acessibilidade, por isso os títulos dela não contam aqui.
+       * P-01: o mesmo vale para o que está dentro de `[hidden]`.
+       * Guarda: as Folhas estão lá, fechadas — sem elas o filtro não provava nada.
+       */
+      expect(container.querySelectorAll("dialog:not([open]) h2").length, caminho).toBeGreaterThan(
+        0,
+      );
+      expect(container.querySelectorAll("dialog[open]")).toHaveLength(0);
+      const niveis = [...container.querySelectorAll("h1, h2, h3, h4, h5, h6")]
+        .filter((titulo) => titulo.closest("dialog:not([open]), [hidden]") === null)
+        .map((titulo) => Number(titulo.tagName.slice(1)));
+
+      expect(niveis.length, `${caminho}: o filtro viu títulos`).toBeGreaterThan(0);
+      expect(niveis[0], `${caminho}: a página começa no h1`).toBe(1);
+      if (caminho === "/menu") {
+        expect(niveis.slice(0, 2), "h1 Ementa seguido de h2 de categoria").toEqual([1, 2]);
       }
+
+      const saltos: string[] = [];
+      niveis.forEach((nivel, indice) => {
+        const anterior = niveis[indice - 1];
+        if (anterior !== undefined && nivel > anterior + 1) {
+          saltos.push(`h${String(anterior)} seguido de h${String(nivel)}`);
+        }
+      });
+
+      expect(saltos, `${caminho}: sem saltos: h1 → h2 → h3 (F3-02, secção 2)`).toEqual([]);
+
+      limpar();
+      unmount();
+    }
+  });
+
+  // P-01 (ADR 0025), correção da revisão: um modal aberto na inicial não fica aberto
+  // (nem com o `overflow: hidden` no <body>) quando a pessoa muda de página.
+  it("mudar de página fecha o modal aberto na inicial e tira o `sem-deslizar`", async () => {
+    const { container, limpar } = await desenhar();
+    fireEvent.click(screen.getByRole("button", { name: TEXTOS_DA_GALERIA.enviarUmaFoto }));
+    expect(container.querySelectorAll("main#conteudo dialog[open]")).toHaveLength(1);
+    expect(document.body).toHaveClass("sem-deslizar");
+
+    // O «recuar» do browser, de `/` para `/menu`, sem passar pelo `navegar`.
+    history.pushState({ tomazia: 1 }, "", "/menu");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+
+    await waitFor(() => {
+      expect(container.querySelectorAll("dialog[open]")).toHaveLength(0);
+    });
+    await waitFor(() => {
+      expect(document.body).not.toHaveClass("sem-deslizar");
+    });
+    expect(container.querySelector("main#conteudo")).toHaveAttribute("hidden");
+
+    limpar();
+  });
+
+  it("uma foto aberta fecha ao mudar de página, o travão sai e ao voltar a foto abre outra vez", async () => {
+    const { container, limpar } = await desenhar("/", UMA_FOTO);
+    const abrirFoto = (): void => {
+      fireEvent.click(document.querySelector("#galeria ul button") as HTMLElement);
+    };
+    abrirFoto();
+    expect(container.querySelectorAll("main#conteudo dialog[open]")).toHaveLength(1);
+    expect(document.body).toHaveClass("sem-deslizar");
+
+    history.pushState({ tomazia: 1 }, "", "/menu");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+
+    await waitFor(() => {
+      expect(container.querySelectorAll("dialog[open]")).toHaveLength(0);
+    });
+    await waitFor(() => {
+      expect(document.body).not.toHaveClass("sem-deslizar");
     });
 
-    expect(saltos, "sem saltos: h1 → h2 → h3 (F3-02, secção 2)").toEqual([]);
+    history.pushState({ tomazia: 1 }, "", "/");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await waitFor(() => {
+      expect(container.querySelector("main#conteudo")).not.toHaveAttribute("hidden");
+    });
+    abrirFoto();
+    expect(container.querySelectorAll("main#conteudo dialog[open]")).toHaveLength(1);
+    expect(document.body).toHaveClass("sem-deslizar");
+
+    limpar();
+  });
+
+  it('se o `history.back()` não gera `popstate`, o "Voltar" segue para `/` ao fim de um tempo', async () => {
+    const { container, limpar } = await desenhar();
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
+    vi.spyOn(history, "back").mockImplementation(() => undefined);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const voltar = screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar });
+      fireEvent.click(voltar, { button: 0 });
+      expect(location.pathname).toBe("/menu");
+
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(location.pathname).toBe("/");
+      expect(container.querySelector("main#conteudo")).not.toHaveAttribute("hidden");
+    } finally {
+      vi.useRealTimers();
+    }
+
+    limpar();
+  });
+
+  // P-01, vaga final B4: o `popstate` (ou o `pagehide`) que chega a tempo cancela o recurso:
+  // passados os 600 ms não houve navegação à mão nem entrada nova. Este teste sozinho **não**
+  // apanha a falta do `clearTimeout` no `popstate`: o `aVoltar` solto pelo mesmo `popstate`
+  // trava o temporizador. O teste a seguir é o que a apanha.
+  it.each([
+    ["um `popstate`", () => window.dispatchEvent(new PopStateEvent("popstate"))],
+    ["um `pagehide`", () => window.dispatchEvent(new Event("pagehide"))],
+  ])('%s antes do tempo cancela o recurso do "Voltar"', async (_nome, despachar) => {
+    const { limpar } = await desenhar();
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
+    expect(history.state, "a entrada da ementa não diz que veio da inicial").toEqual(
+      expect.objectContaining({ de: "inicial" }),
+    );
+    vi.spyOn(history, "back").mockImplementation(() => undefined);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar }), { button: 0 });
+      expect(history.back).toHaveBeenCalledTimes(1);
+      const empurrar = vi.spyOn(history, "pushState");
+      const entradas = history.length;
+
+      act(() => {
+        despachar();
+      });
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+
+      expect(empurrar).not.toHaveBeenCalled();
+      expect(history.length).toBe(entradas);
+      expect(location.pathname).toBe("/menu");
+    } finally {
+      vi.useRealTimers();
+    }
+
+    limpar();
+  });
+
+  it('o recurso de um "Voltar" já recuado não dispara a meio do "Voltar" seguinte', async () => {
+    /*
+     * Sem o `clearTimeout` no `popstate`, o temporizador do primeiro toque continua vivo; o
+     * segundo toque volta a armar o `aVoltar`, e aos 500 ms do primeiro o temporizador velho
+     * encontra-o armado e navega à mão por cima do `back()` que ainda está a caminho.
+     */
+    const { limpar } = await desenhar();
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
+    vi.spyOn(history, "back").mockImplementation(() => undefined);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const empurrar = vi.spyOn(history, "pushState");
+      const entradas = history.length;
+      const voltar = screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar });
+
+      fireEvent.click(voltar, { button: 0 });
+      act(() => {
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      fireEvent.click(voltar, { button: 0 });
+      expect(history.back).toHaveBeenCalledTimes(2);
+      // 550 ms depois do primeiro toque, 250 depois do segundo: só o velho podia disparar.
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+
+      expect(empurrar).not.toHaveBeenCalled();
+      expect(history.length).toBe(entradas);
+      expect(location.pathname).toBe("/menu");
+    } finally {
+      vi.useRealTimers();
+    }
+
+    limpar();
+  });
+
+  // P-01 (ADR 0025), achado do e2e: os chips e o «Saltar para o conteúdo» são `<a href="#…">`
+  // que o browser trata sozinho; sem isto a entrada de onde se sai fica sem posição.
+  it.each([
+    ["um chip", () => document.querySelector<HTMLElement>('nav a[href^="#ementa-"]')],
+    [
+      "o «Saltar para o conteúdo»",
+      () => document.querySelector<HTMLElement>(`a[href="#lista-da-ementa"]`),
+    ],
+  ])("clicar em %s guarda a posição na entrada de onde se sai", async (_nome, ligacao) => {
+    const { deslocamento, limpar } = await desenhar("/menu");
+    deslocamento.posicionarJanela(120);
+    const alvo = ligacao();
+    expect(alvo, "não encontrei a ligação — não verifiquei nada").not.toBeNull();
+    // O jsdom não tem `scrollIntoView`, e o salto a um fragmento chama-o pelo `popstate`.
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vi.fn() as unknown as typeof original;
+    const antes = vi.spyOn(history, "replaceState");
+    // O `popstate` do fragmento chega numa tarefa do jsdom, sem ordem garantida contra um
+    // `setTimeout(0)`: espera-se por ele, senão chegava no teste seguinte (1 em 8 corridas).
+    const popstateDoFragmento = new Promise<void>((cumprir) => {
+      window.addEventListener("popstate", () => cumprir(), { once: true });
+    });
+    try {
+      fireEvent.click(alvo as HTMLElement);
+      // A posição grava-se na entrada que se deixa, antes de o browser a trocar pela do fragmento.
+      expect(antes).toHaveBeenCalledWith(expect.objectContaining({ tomazia: 1, scrollY: 120 }), "");
+      await popstateDoFragmento;
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+
+    expect(deslocamento.daJanela(), "o clique num fragmento não desloca a página por si").toEqual(
+      [],
+    );
+
+    limpar();
+  });
+
+  it("recuar para a entrada sem fragmento (vindo de um chip) volta à posição dela", async () => {
+    const { deslocamento, limpar } = await desenhar("/menu");
+    history.replaceState({ tomazia: 1, de: "inicial", scrollY: 75 }, "", "/menu");
+    history.pushState(null, "", "/menu#ementa-cafes");
+    deslocamento.pedidos.length = 0;
+
+    history.replaceState({ tomazia: 1, de: "inicial", scrollY: 75 }, "", "/menu");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+
+    expect(deslocamento.daJanela().at(-1)?.opcoes).toEqual({ top: 75, behavior: "instant" });
+
+    limpar();
+  });
+
+  it("recuar para um fragmento (chip) sobe até ele", async () => {
+    const { limpar } = await desenhar("/menu");
+    const salto = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = salto as unknown as typeof Element.prototype.scrollIntoView;
+    try {
+      history.pushState(null, "", "/menu#ementa-cafes");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+
+      expect(salto).toHaveBeenCalledWith({ block: "start" });
+      expect(salto.mock.contexts[0]).toBe(document.getElementById("ementa-cafes"));
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+
+    limpar();
+  });
+
+  it("o `scrollRestoration` fica `manual` e repõe-se ao desmontar", async () => {
+    history.scrollRestoration = "auto";
+    const { limpar, unmount } = await desenhar();
+    expect(history.scrollRestoration).toBe("manual");
+
+    unmount();
+    expect(history.scrollRestoration).toBe("auto");
+
+    limpar();
+  });
+
+  it.each(["/", "/menu"])(
+    "a primeira pintura em %s, em StrictMode, não move o foco",
+    async (caminho) => {
+      irPara(caminho);
+      const deslocamento = instalarDeslocamento();
+      const media = instalarMatchMedia();
+      vi.mocked(obterEmenta).mockResolvedValue(EMENTA_DE_TESTE);
+      vi.mocked(obterInfo).mockResolvedValue(INFO_SEM_REDE);
+      vi.mocked(obterEventos).mockResolvedValue({ eventos: [] });
+      vi.mocked(obterGaleria).mockResolvedValue(SEM_FOTOS);
+
+      render(
+        <StrictMode>
+          <App />
+        </StrictMode>,
+      );
+      await screen.findByRole("heading", { level: 1 });
+
+      expect(document.activeElement).toBe(document.body);
+      expect(deslocamento.daJanela()).toEqual([]);
+
+      deslocamento.restaurar();
+      media.restaurar();
+    },
+  );
+
+  it('dois toques seguidos no "Voltar" fazem um só `history.back()`', async () => {
+    const { limpar } = await desenhar();
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
+    const recuar = vi.spyOn(history, "back");
+    const voltar = screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar });
+
+    fireEvent.click(voltar, { button: 0 });
+    fireEvent.click(voltar, { button: 0 });
+
+    expect(recuar).toHaveBeenCalledTimes(1);
+    await waitFor(() => {
+      expect(location.pathname).toBe("/");
+    });
 
     limpar();
   });

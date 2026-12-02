@@ -21,6 +21,8 @@ import { fingirApiDeEventos } from "./gestao-eventos";
 import { aprovadasDoE2E } from "./gestao-fotos";
 import { abrirGaleria } from "./gestao-fotos-aprovadas";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * R-03, Tarefa 9 — o catálogo dos ecrãs e das Folhas da gestão, para a medição
  * transversal (`gestao-dourados.spec.ts` e `gestao-alvos-e-foco.spec.ts`).
@@ -76,7 +78,7 @@ async function abrirEmenta(page: Page): Promise<void> {
   const sessao = await sessaoAberta(page);
   await fingirApiDeEmenta(page, { sessao });
   await page.goto("/gestao/ementa?categoria=garrafeira");
-  await expect(page.getByRole("heading", { level: 1, name: "Ementa" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
   await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
 }
@@ -146,7 +148,7 @@ export const ECRAS: readonly Ecra[] = [
     dourado: null,
     minimoDeFocaveis: 7,
   },
-  { nome: "Ementa", abrir: comEspera(abrirEmenta), dourado: null, minimoDeFocaveis: 10 },
+  { nome: "Menu", abrir: comEspera(abrirEmenta), dourado: null, minimoDeFocaveis: 10 },
   {
     nome: "Galeria com fila",
     abrir: comEspera(abrirGaleriaComFila),
@@ -214,7 +216,7 @@ async function dialogo(page: Page, nome: string): Promise<Locator> {
 export const FOLHAS: readonly FolhaDaGestao[] = [
   {
     nome: "produto",
-    ecra: "Ementa",
+    ecra: "Menu",
     abrir: async (page) => {
       await botao(page, TM.adicionarProduto).click();
       const folha = page.getByRole("dialog");
@@ -295,7 +297,7 @@ export const FOLHAS: readonly FolhaDaGestao[] = [
       await page.getByLabel(TD.etiquetaRede, { exact: true }).fill("rede-alterada");
       await page
         .getByRole("navigation", { name: TG.navegacao })
-        .getByRole("link", { name: "Ementa" })
+        .getByRole("link", { name: "Menu" })
         .click();
       return dialogo(page, TD.saidaTitulo);
     },

@@ -14,6 +14,9 @@ import {
   fingirOEnvioDeFotos,
   gerarImagemNaPagina,
 } from "./apoio/galeria";
+import { cartoes, fingirEmentaFixa } from "./apoio/ementa";
+
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
 
 /**
  * A pré-visualização da foto sob a CSP **de produção**.
@@ -41,8 +44,10 @@ function cspDoHtaccess(): string {
   return valor ?? "";
 }
 
-async function aplicarACsp(pagina: Page, csp: string): Promise<void> {
-  await pagina.route(`${BASE}/`, async (rota) => {
+// P-01 (ADR 0025): a CSP aplica-se ao documento do caminho pedido; a ementa
+// tem o seu (`/menu`).
+async function aplicarACsp(pagina: Page, csp: string, caminho = "/"): Promise<void> {
+  await pagina.route(`${BASE}${caminho}`, async (rota) => {
     const resposta = await rota.fetch();
     await rota.fulfill({
       response: resposta,
@@ -123,4 +128,77 @@ test("com a CSP de produção, a pré-visualização da foto carrega e não há 
     .toBeGreaterThan(0);
 
   expect(violacoes, "nenhuma violação da CSP na consola").toEqual([]);
+});
+
+/**
+ * P-01 (ADR 0025): a ementa tem endereço próprio, e a CSP de produção tem de
+ * valer lá como vale na inicial. O fallback do SPA serve `/menu` (o
+ * `deploy/htaccess.exemplo` não muda) e a página arranca sem violações.
+ */
+test("com a CSP de produção, /menu abre sem violações e o «Ver o menu» também", async ({
+  page,
+}) => {
+  const csp = cspDoHtaccess();
+  const violacoes: string[] = [];
+  page.on("console", (mensagem) => {
+    if (/content security policy/i.test(mensagem.text())) violacoes.push(mensagem.text());
+  });
+  page.on("pageerror", (erro) => {
+    violacoes.push(`pageerror: ${erro.message}`);
+  });
+
+  await aplicarACsp(page, csp, "/menu");
+  await aplicarACsp(page, csp, "/");
+  await fingirAGaleria(page, SETE_FOTOS);
+  await fingirEmentaFixa(page);
+
+  const resposta = await page.goto(`${BASE}/menu`);
+  expect(resposta?.status(), "o fallback do SPA tem de servir /menu").toBe(200);
+  expect(
+    resposta?.headers()["content-security-policy"],
+    "o cabeçalho da CSP tem de ter chegado com o documento de /menu",
+  ).toBe(csp);
+  await expect(page.getByRole("heading", { name: "Menu", level: 1 })).toBeVisible();
+  await expect(cartoes(page).first(), "guarda: a ementa tem de ter chegado").toBeVisible();
+
+  // Controlo positivo (regra 10), como no teste de cima: sem ele, "sem
+  // violações" e "a CSP não foi aplicada" davam o mesmo verde.
+  const blobBloqueado = await page.evaluate(
+    () =>
+      new Promise<boolean>((resolver) => {
+        const url = URL.createObjectURL(new Blob(["x"], { type: "image/gif" }));
+        const img = new Image();
+        img.onerror = () => {
+          resolver(img.naturalWidth === 0);
+        };
+        img.onload = () => {
+          resolver(false);
+        };
+        img.src = url;
+      }),
+  );
+  expect(blobBloqueado, "a CSP não foi aplicada: um blob: em <img> devia ser bloqueado").toBe(true);
+  await expect
+    .poll(() => violacoes.some((v) => v.includes("blob:")), {
+      message: "a violação do controlo (blob:) tem de aparecer na consola",
+    })
+    .toBe(true);
+  expect(
+    violacoes.filter((v) => !v.includes("blob:")),
+    "/menu não pode violar a CSP",
+  ).toEqual([]);
+  violacoes.length = 0;
+
+  // Na inicial, tocar no «Ver o menu» também não gera violações.
+  const inicial = await page.goto(`${BASE}/`);
+  expect(inicial?.status(), "não consegui abrir «/»").toBe(200);
+  expect(
+    inicial?.headers()["content-security-policy"],
+    "o cabeçalho da CSP tem de ter chegado com o documento de «/»",
+  ).toBe(csp);
+  const ver = page.locator("#ver-a-ementa");
+  await expect(ver, "guarda: não encontrei o «Ver o menu»").toBeVisible();
+  await ver.click();
+  await expect(page.getByRole("heading", { name: "Menu", level: 1 })).toBeVisible();
+  expect(violacoes, "o «Ver o menu» não pode gerar violações da CSP").toEqual([]);
 });

@@ -30,6 +30,11 @@ export type PropriedadesDoEstadoVazio = {
    * ecrãs deixavam de se distinguir sem ler as palavras.
    */
   tom?: "neutro" | "erro";
+  /**
+   * O nível do título. `3` por omissão (vive sob um `<h2>` de secção); uma
+   * página cujo título é o `<h1>` pede `2`, para não saltar de nível.
+   */
+  nivel?: 2 | 3;
   /** No máximo um botão. */
   children?: ReactNode;
 };
@@ -38,11 +43,14 @@ export function EstadoVazio({
   titulo,
   linha,
   tom = "neutro",
+  nivel = 3,
   children,
 }: PropriedadesDoEstadoVazio): ReactElement {
+  const Titulo = nivel === 2 ? "h2" : "h3";
+
   return (
     <div className="mx-auto flex max-w-vazio flex-col items-center gap-3 py-8 text-center">
-      <h3
+      <Titulo
         className={
           tom === "erro"
             ? "font-seccao text-seccao text-erro"
@@ -50,7 +58,7 @@ export function EstadoVazio({
         }
       >
         {titulo}
-      </h3>
+      </Titulo>
       <p className="text-corpo text-texto-suave">{linha}</p>
       {children}
     </div>

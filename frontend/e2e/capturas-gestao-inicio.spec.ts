@@ -5,6 +5,8 @@ import { TEXTOS_INICIO as T } from "../src/testes/clientes-gestao-textos";
 import { guardar } from "./apoio/capturas";
 import { abrirInicio, alvosDe44, axeSemViolacoesGraves, type Falha } from "./apoio/gestao-clientes";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 // Só nas capturas: 24 h e dd/mm, como o dono as vê (a hora é sempre a de Lisboa).
 test.use({ locale: "pt-PT", timezoneId: "Europe/Lisbon" });
 
@@ -64,7 +66,7 @@ test.describe("telemóvel, 390 × 844", () => {
     await abrirInicio(page, { falhas, esperar: false });
     await expect(page.getByText(T.erroTitulo)).toBeVisible();
     await expect(page.getByText(T.erroSemResposta)).toBeVisible();
-    await expect(page.getByRole("link", { name: "Ementa" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Menu" })).toBeVisible();
     await axeSemViolacoesGraves(page, "inicio-erro-390");
     await alvosDe44(page, "inicio-erro-390");
     await tirar(page, "inicio-erro-390");

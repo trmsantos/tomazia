@@ -272,7 +272,7 @@ function GrelhaDeCampos(): ReactElement {
         <Campo etiqueta="Categoria" valor="Cafés" desativado />
       </Estado>
       <Estado etiqueta="Só de leitura">
-        <Campo etiqueta="Ligação da ementa" valor="bardatomazia.pt/ementa" soLeitura />
+        <Campo etiqueta="Ligação do menu" valor="bardatomazia.pt/menu" soLeitura />
       </Estado>
       <Estado etiqueta="Área de texto">
         <CampoDemonstracao etiqueta="Descrição" multilinha />
@@ -335,7 +335,7 @@ function EstadosDeLista(): ReactElement {
       <Estado etiqueta="Erro">
         <EstadoVazio
           tom="erro"
-          titulo="Não consegui carregar a ementa."
+          titulo="Não consegui carregar o menu."
           linha="Verifica a ligação e tenta outra vez."
         >
           <Botao variante="principal">Tentar outra vez</Botao>
@@ -642,7 +642,7 @@ export function PaginaDemonstracao(): ReactElement {
       </Folha>
 
       <Folha aberta={folhaAberta === "confirmar"} titulo="Eliminar produto" aoFechar={fecharFolha}>
-        <p>Tem a certeza? O produto deixa de aparecer na ementa.</p>
+        <p>Tem a certeza? O produto deixa de aparecer no menu.</p>
         <Botao variante="perigo" larguraTotal onClick={fecharFolha}>
           Eliminar produto
         </Botao>

@@ -35,6 +35,8 @@ import { Botao } from "./Botao";
 import type { VarianteDeBotao } from "./Botao";
 import { Campo } from "./Campo";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * As únicas classes que o estado desativado pode **acrescentar**. Tudo o
  * resto que apareça é uma mudança de desenho a fazer-se passar por mudança
@@ -184,9 +186,9 @@ describe("desativado mantém a variante — Campo", () => {
     // A guarda que impede este ficheiro de passar a dizer que qualquer
     // campo apagado está bem. São dois estados diferentes e não se
     // desenham da mesma maneira.
-    render(<Campo etiqueta="Ligação da ementa" valor="bardatomazia.pt/ementa" soLeitura />);
+    render(<Campo etiqueta="Ligação do menu" valor="bardatomazia.pt/menu" soLeitura />);
 
-    const campo = screen.getByLabelText("Ligação da ementa");
+    const campo = screen.getByLabelText("Ligação do menu");
     expect(classesDe(campo).has("opacity-desativado")).toBe(false);
     expect(campo).toHaveAttribute("readonly");
     expect(campo).not.toBeDisabled();

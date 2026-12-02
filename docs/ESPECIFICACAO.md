@@ -137,19 +137,28 @@ ou uma tabela de tentativas por IP.
 
 ## Ecrãs públicos
 
-Uma página, de cima para baixo. O QR code da mesa abre diretamente aqui, sem formulário.
+Duas páginas, `/` (inicial) e `/ementa`, num encaminhamento próprio sem biblioteca (ADR 0025). O QR code da mesa abre o site sem formulário; para onde aponta o que está impresso (`/` ou `/ementa`) decide-se na F5-01. Um caminho desconhecido abre a inicial. O cabeçalho e o rodapé são os mesmos nas duas páginas; a ligação de salto diz "Saltar para o conteúdo". Numa navegação dentro do site, o `<title>` muda (`Bar da Tomazia` na inicial, `Ementa · Bar da Tomazia` na ementa) e o foco vai para o `<h1>` da página nova, ou, ao voltar da ementa, para o "Ver a ementa". A inicial guarda a posição: o "Voltar" e o recuar do browser devolvem a pessoa ao mesmo sítio.
+
+> **Nota:** o Tomás mudou «ementa» para «menu» em 2026-11-30. No texto visível, no público e na gestão, diz-se "menu" ("Ver o menu", `<h1>` "Menu", `<title>` "Menu · Bar da Tomazia", o separador "Menu" da gestão), e o endereço passa a `/menu`; o `/ementa` e as âncoras `#ementa*` vão para `/menu` com `replaceState`. Os nomes internos (ficheiros, `GET /ementa` da API, tabelas, ids) não mudam. Onde esta secção diz "Ementa" ou `/ementa` como texto ou endereço, vale "Menu" e `/menu`.
+
+**Inicial (`/`), de cima para baixo:**
 
 1. Cabeçalho fixo: logótipo (a imagem do bar, tarefa F3-08, decorativo desde o R-02) e botão "WiFi", que abre uma folha com rede, password grande e "Copiar password".
-2. Cartão de cima (R-02): o título da página, "Bar da Tomazia", em texto (é o único `<h1>`; decisão D4 de `docs/ecras/R-02.md`), a frase "Estarreja · café e bar" e uma cápsula com o estado do momento ("Aberto até às 02:00", "Fechado · Abre amanhã às 17:00"), do mesmo cálculo do Visita-nos. Sem horário, ou enquanto o horário não chega, não há cápsula, nunca "Fechado" por omissão.
+2. Cartão de cima (R-02): o título da página, "Bar da Tomazia", em texto (é o único `<h1>`; decisão D4 de `docs/ecras/R-02.md`), a frase "Estarreja · café e bar" e uma cápsula com o estado do momento ("Aberto até às 02:00", "Fechado · Abre amanhã às 17:00"), do mesmo cálculo do Visita-nos. Sem horário, ou enquanto o horário não chega, não há cápsula, nunca "Fechado" por omissão. Por baixo, o botão dourado "Ver a ementa", de largura total, que abre a `/ementa` e se vê inteiro sem deslizar no 390×844 (ADR 0025). É o único dourado da inicial.
 3. Abertura: o logótipo e uma fotografia real do bar, em WebP leve, sem vídeo nem animação (ADR 0020).
-4. Chips de categoria fixos, que acompanham o scroll; lupa que filtra por nome de produto ou de categoria (ADR 0013).
-5. Ementa: um cartão por produto, com nome, descrição opcional e o preço numa etiqueta; títulos de categoria por cima; indisponíveis escondidos.
-6. Próximos eventos: até três, data grande em Bricolage Grotesque; a secção some sem eventos (ADR 0015). Enquanto carrega, a secção existe e mostra um cartão em esqueleto, sem título (ADR 0024).
-7. Galeria: slide que se passa com o dedo, uma foto de cada vez, sem avanço automático, com botões e teclado como alternativa (ADR 0021); "Enviar uma foto" numa folha.
-8. Visita-nos: horário com estado atual ("Aberto até às 02:00"), morada com "Abrir no Google Maps", telefone, Instagram. Sem mapa embutido (a CSP não tem `frame-src`).
-9. Rodapé: "Receber novidades" (folha com consentimento por marcar), política de privacidade, Livro de Reclamações Eletrónico.
+4. Receber novidades: um cartão com o formulário à vista, opcional, com consentimento por marcar e confirmado por um código de 6 dígitos enviado para o email (ADR 0027; tarefas P-02 e P-04). Nada no site depende de deixar o email.
+5. Próximos eventos: até três, data grande em Bricolage Grotesque; a secção some sem eventos (ADR 0015). Enquanto carrega, a secção existe e mostra um cartão em esqueleto, sem título (ADR 0024).
+6. Galeria: slide que se passa com o dedo, uma foto de cada vez, sem avanço automático, com botões e teclado como alternativa (ADR 0021); "Enviar uma foto" numa folha.
+7. Visita-nos: horário com estado atual ("Aberto até às 02:00"), morada com "Abrir no Google Maps", telefone, Instagram. Mapa do Google embutido que só carrega quando a pessoa toca em "Mostrar o mapa"; antes do toque não há pedido nenhum ao Google (ADR 0026; tarefa P-05).
+8. Rodapé: política de privacidade e Livro de Reclamações Eletrónico (tarefa P-03).
 
-Há atalhos para os Eventos, a Galeria e o Visita-nos que não obrigam a passar pela ementa inteira (tarefa F3-09). Onde ficam decide-se no desenho dessa tarefa; se mexerem no cabeçalho, este ponto 1 atualiza-se no mesmo PR.
+**Ementa (`/ementa`):**
+
+1. O mesmo cabeçalho fixo.
+2. "Voltar", que devolve a pessoa à inicial, na posição em que estava; e o `<h1>` "Ementa".
+3. Chips de categoria fixos, que acompanham o scroll; lupa que filtra por nome de produto ou de categoria (ADR 0013).
+4. Um cartão por produto, com nome, descrição opcional e o preço numa etiqueta; títulos de categoria (`<h2>`) por cima; indisponíveis escondidos. A ementa só se pede quando a página abre. Na primeira pintura, no 390×844, a barra de chips e o primeiro produto veem-se sem deslizar.
+5. O mesmo rodapé.
 
 ## Área de gestão
 

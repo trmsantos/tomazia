@@ -26,7 +26,7 @@ import {
   resposta,
 } from "../src/testes/eventos";
 import { TEXTOS_DA_GALERIA } from "../src/testes/galeria";
-import { fingirInfoFixo } from "./apoio/cabecalho";
+import { cartaoDeCimaDaInicial, fingirInfoFixo } from "./apoio/cabecalho";
 import { SELETOR_DOS_CARTOES, SELETOR_DOS_CHIPS, fingirEmentaFixa } from "./apoio/ementa";
 import { fingirAGaleria } from "./apoio/galeria";
 import {
@@ -43,6 +43,8 @@ import {
   seccaoDosEventos,
   tituloDosEventos,
 } from "./apoio/eventos";
+
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
 
 /**
  * F3-04, 12.3 — o que só o browser prova.
@@ -334,30 +336,37 @@ async function provarQueReconheceODourado(
 }
 
 test.describe("onde a secção vive (2.1)", () => {
-  test("o título dos eventos está abaixo do último cartão da ementa", async ({ page }) => {
+  test("o título dos eventos está abaixo do cartão de cima", async ({ page }) => {
+    // P-01 (ADR 0025): a ementa saiu da inicial; o que está por cima dos
+    // eventos é o cartão de cima (`.superficie-destaque`), e é com o fundo dele
+    // que se mede, no mesmo sítio e com a mesma tolerância.
+    //
     // Medido, e não pela ordem no DOM: um `order` do flexbox ou um
     // `position: absolute` punham a secção no sítio certo do HTML e no
-    // sítio errado do ecrã. É isto que faz o salto da F3-03 continuar a
-    // acabar na ementa (2.1).
+    // sítio errado do ecrã.
     //
     // Deixa passar: os 64 px exactos entre as duas secções. Isso é a
-    // captura `390-ementa-para-eventos.png`.
+    // captura `390-cartao-para-eventos.png`.
     await abrirComFixtura(page);
 
-    const ultimoCartao = page.locator(SELETOR_DOS_CARTOES).last();
-    await ultimoCartao.scrollIntoViewIfNeeded();
-    const caixaDaEmenta = await ultimoCartao.boundingBox();
+    const cartaoDeCima = cartaoDeCimaDaInicial(page);
+    await expect(cartaoDeCima, "guarda: não encontrei o cartão de cima").toHaveCount(1);
+    await cartaoDeCima.scrollIntoViewIfNeeded();
+    const caixaDoCartao = await cartaoDeCima.boundingBox();
     const caixaDoTitulo = await tituloDosEventos(page).boundingBox();
 
-    expect(caixaDaEmenta, "não consegui medir o último cartão da ementa").not.toBeNull();
+    expect(caixaDoCartao, "não consegui medir o cartão de cima").not.toBeNull();
     expect(caixaDoTitulo, "não consegui medir o título dos eventos").not.toBeNull();
-    if (caixaDaEmenta === null || caixaDoTitulo === null) return;
+    if (caixaDoCartao === null || caixaDoTitulo === null) return;
 
-    expect(caixaDoTitulo.y).toBeGreaterThanOrEqual(caixaDaEmenta.y + caixaDaEmenta.height - PIXEL);
+    expect(caixaDoTitulo.y).toBeGreaterThanOrEqual(caixaDoCartao.y + caixaDoCartao.height - PIXEL);
   });
 
-  test("a chegada dos eventos não mexe com quem está a ler a ementa (13)", async ({ page }) => {
-    // Os eventos chegam **depois** da ementa, e a secção nasce abaixo dela.
+  test("a chegada dos eventos não mexe no cartão de cima (13)", async ({ page }) => {
+    // P-01 (ADR 0025): o que está por cima dos eventos na inicial é o cartão de
+    // cima, com o «Ver o menu»; a ementa só existe em `/menu`.
+    //
+    // Os eventos chegam **depois** do cartão, e a secção nasce abaixo dele.
     // Se nascesse acima, ou se empurrasse seja o que for, a página saltava
     // por baixo do polegar de quem está a ler — e o sintoma só existe com
     // as duas respostas a chegarem em tempos diferentes.
@@ -368,34 +377,38 @@ test.describe("onde a secção vive (2.1)", () => {
     await fingirOCartaz(page, { tipo: "chega" });
     await page.goto("/");
 
-    const primeiroCartao = page.locator(SELETOR_DOS_CARTOES).first();
-    await expect(primeiroCartao).toBeVisible();
-    await page.mouse.wheel(0, 400);
+    const botao = page.locator("#ver-a-ementa");
+    await expect(botao, "guarda: não encontrei o «Ver o menu»").toBeVisible();
+    await page.mouse.wheel(0, 100);
     await page.waitForTimeout(300);
 
-    const antes = await primeiroCartao.boundingBox();
+    const antes = await botao.boundingBox();
     const posicaoAntes = await page.evaluate(() => Math.round(window.scrollY));
+    expect(
+      posicaoAntes,
+      "guarda: a página não deslizou, e «scrollY igual» seria 0 = 0",
+    ).toBeGreaterThan(0);
 
     await expect(tituloDosEventos(page)).toBeAttached({ timeout: 10_000 });
 
-    const depois = await primeiroCartao.boundingBox();
+    const depois = await botao.boundingBox();
     const posicaoDepois = await page.evaluate(() => Math.round(window.scrollY));
 
     expect(
       antes,
-      "guarda: não consegui medir o cartão antes de os eventos chegarem",
+      "guarda: não consegui medir o «Ver o menu» antes de os eventos chegarem",
     ).not.toBeNull();
     expect(depois).not.toBeNull();
     if (antes === null || depois === null) return;
 
-    expect(Math.abs(depois.y - antes.y), "o cartão da ementa mexeu-se").toBeLessThanOrEqual(PIXEL);
+    expect(Math.abs(depois.y - antes.y), "o «Ver o menu» mexeu-se").toBeLessThanOrEqual(PIXEL);
     expect(posicaoDepois).toBe(posicaoAntes);
   });
 });
 
 test.describe("teclado (2.2)", () => {
   test("com cartões o `Tab` não pára na secção, e com erro pára uma vez", async ({ page }) => {
-    // O critério da F3-03 continua de pé: seguir "Saltar para a ementa" e
+    // O critério da F3-03 continua de pé: seguir "Saltar para o conteúdo" e
     // tabular não põe ninguém dentro de um cartão de evento.
     //
     // Os dois lados medem-se na mesma corrida porque zero é o resultado de
@@ -615,7 +628,12 @@ test.describe("os estados, no ecrã (8, 13)", () => {
    * não deixa um respiro a mais onde esteve — a galeria herda a mesma
    * folga de 64 px que já separava a ementa dos eventos.
    */
-  test("sem eventos, a galeria segue-se à ementa sem um respiro a mais", async ({ page }) => {
+  test("sem eventos, a galeria segue-se ao cartão de cima sem um respiro a mais", async ({
+    page,
+  }) => {
+    // P-01 (ADR 0025): a ementa saiu da inicial; o que precede a secção de
+    // eventos (e, sem ela, a galeria) é o cartão de cima. Mesma medida e mesmo
+    // limite de 96 px, contra o fundo dele.
     await prenderORelogio(page);
     await fingirInfoFixo(page);
     await fingirEmentaFixa(page);
@@ -623,8 +641,8 @@ test.describe("os estados, no ecrã (8, 13)", () => {
     await fingirAGaleria(page);
     await page.goto("/");
 
-    const ultimoCartao = page.locator(SELETOR_DOS_CARTOES).last();
-    await expect(ultimoCartao).toBeVisible();
+    const ultimoCartao = cartaoDeCimaDaInicial(page);
+    await expect(ultimoCartao, "guarda: não encontrei o cartão de cima").toBeVisible();
     await ultimoCartao.scrollIntoViewIfNeeded();
 
     await expect(seccaoDosEventos(page)).toHaveCount(0);
@@ -633,18 +651,18 @@ test.describe("os estados, no ecrã (8, 13)", () => {
     const tituloDaGaleria = page.getByRole("heading", { name: TEXTOS_DA_GALERIA.titulo });
     await expect(
       tituloDaGaleria,
-      "sem a secção de eventos, a galeria é o que se segue à ementa — e nunca desaparece",
+      "sem a secção de eventos, a galeria é o que se segue ao cartão de cima — e nunca desaparece",
     ).toBeVisible();
 
     const caixaDoCartao = await ultimoCartao.boundingBox();
     const caixaDaGaleria = await tituloDaGaleria.boundingBox();
-    expect(caixaDoCartao, "guarda: não consegui medir o último cartão da ementa").not.toBeNull();
+    expect(caixaDoCartao, "guarda: não consegui medir o cartão de cima").not.toBeNull();
     expect(caixaDaGaleria, "guarda: não consegui medir o título da galeria").not.toBeNull();
     if (caixaDoCartao === null || caixaDaGaleria === null) return;
 
     expect(
       caixaDaGaleria.y - (caixaDoCartao.y + caixaDoCartao.height),
-      "sobrou altura entre a ementa e a galeria: a secção de eventos sumiu mas deixou um " +
+      "sobrou altura entre o cartão de cima e a galeria: a secção de eventos sumiu mas deixou um " +
         "respiro a mais onde esteve",
     ).toBeLessThan(96);
   });
@@ -734,36 +752,32 @@ test.describe("calma (13)", () => {
     ).toBe(0);
   });
 
-  test("no fundo da página a barra de chips já não está no ecrã", async ({ page }) => {
-    // **A premissa da entrega ao qa sobre o `noFundo`** (2.3), medida.
-    //
-    // A barra é `sticky` dentro da secção da ementa e desaparece com ela.
-    // Com os eventos por baixo, o fim da página deixa de ser o fim da
-    // ementa: o guarda 2 do `categoriaAtiva` passa a decidir qual é o chip
-    // ativo num sítio onde não há barra nenhuma para o mostrar. Este teste
-    // não julga o guarda — fixa o facto em que a decisão assenta, para que
-    // ela não se tome de memória na F3-02.
+  test("na inicial não há barra de chips, nem no fundo da página", async ({ page }) => {
+    // P-01 (ADR 0025): este teste fixava a premissa da F3-02 sobre o `noFundo`
+    // (2.3): com os eventos por baixo da ementa, o fim da página deixava de ser
+    // o fim da ementa e a barra, `sticky` dentro da secção dela, já não estava
+    // no ecrã. A ementa e os eventos já nunca estão na mesma página; o facto
+    // que o substitui é mais forte: na inicial **não há** barra de chips
+    // (a ementa só existe em `/menu`). Guarda (regra 10): os eventos
+    // desenharam-se, por isso «zero chips» é «a ementa não está aqui» e não
+    // «a página não carregou».
     await abrirComFixtura(page, QUATRO_EVENTOS);
+    await expect(
+      cartoesDeEvento(page),
+      "guarda: os eventos tinham de estar desenhados",
+    ).not.toHaveCount(0);
 
     await page.evaluate(() => {
-      // `behavior: "instant"` e não o suave: o `global.css` liga
-      // `scroll-behavior: smooth` dentro de `prefers-reduced-motion:
-      // no-preference`, e com o relógio preso pelo `page.clock` a animação
-      // congela a meio — medido, parava nos 2230 de 2772. O `apoio/ementa.ts`
-      // já desliza assim pela mesma razão.
+      // `behavior: "instant"`: ver o `apoio/ementa.ts` (o relógio preso congela o suave).
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
     });
     await page.waitForTimeout(400);
 
-    const barraDeChips = page.locator(SELETOR_DOS_CHIPS).first();
-    const caixa = await barraDeChips.boundingBox();
-    const altura = await page.evaluate(() => window.innerHeight);
-
-    expect(
-      caixa === null || caixa.y + caixa.height <= 0 || caixa.y >= altura,
-      `no fundo da página a barra de chips estava em ${JSON.stringify(caixa)}, ` +
-        `com o ecrã a medir ${String(altura)} px`,
-    ).toBe(true);
+    await expect(page.locator(SELETOR_DOS_CHIPS), "na inicial não há chips").toHaveCount(0);
+    await expect(
+      page.locator(SELETOR_DOS_CARTOES),
+      "na inicial não há cartões da ementa",
+    ).toHaveCount(0);
   });
 });
 

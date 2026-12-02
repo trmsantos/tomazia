@@ -6,6 +6,8 @@ import { TEXTOS_DA_EMENTA_GESTAO as E, TEXTOS_DA_GESTAO as T } from "../src/test
 import { fingirApiDeSessao } from "./apoio/gestao";
 import { fingirApiDeEmenta } from "./apoio/gestao-ementa";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F4-02, decisão D4 — o 401 leva ao login («A sessão terminou. Entra outra vez.»),
  * depois de entrar volta ao destino de origem, e **não há redirecionamento
@@ -52,7 +54,7 @@ test.describe("401 a meio da gestão", () => {
 
     await entrar(page);
 
-    await expect(page.getByRole("heading", { level: 1, name: "Ementa" })).toBeFocused();
+    await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeFocused();
     const depois = new URL(page.url());
     expect(depois.pathname).toBe("/gestao/ementa");
     expect(depois.search).toBe("?categoria=garrafeira");

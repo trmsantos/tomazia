@@ -20,6 +20,8 @@ import { percorrerComTab } from "./apoio/foco";
 import { SELETOR_INTERATIVO } from "./apoio/pagina";
 import { instalarPintura } from "./apoio/pintura";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F3-02, 12.8 — Q-03 e Q-04 nesta página, reaproveitando `e2e/apoio/`.
  *
@@ -82,7 +84,8 @@ test.describe("Q-03: o axe nos ecrãs desta página", () => {
 
   test("a carregar", async ({ page }) => {
     await fingirAEmenta(page, () => ({ tipo: "ementa", corpo: EMENTA_DE_TESTE, atrasoMs: 4000 }));
-    await page.goto("/");
+    // P-01 (ADR 0025): a ementa vive em `/menu`.
+    await page.goto("/menu");
     await expect(page.locator('[aria-busy="true"]')).toHaveCount(1);
 
     await semViolacoesGraves(page, "a carregar");

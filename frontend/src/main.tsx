@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 
 import App from "./App";
+import { corrigirAncoraAntiga } from "./lib/rota";
 import { CarregadorDaGestao } from "./pages/AberturaDaGestao";
 import "./styles/global.css";
 
@@ -27,6 +28,11 @@ if (!elementoRaiz) {
  */
 const caminho = window.location.pathname;
 const abreAGestao = caminho === "/gestao" || caminho.startsWith("/gestao/");
+
+// P-01 (ADR 0025): `/#ementa…` (o site antigo) e o `/ementa…` de antes do «menu»
+// (Tomás 2026-11-30) passam a `/menu…` antes do primeiro render.
+// Só no público: na gestão o fragmento é do que lá estiver.
+if (!abreAGestao) corrigirAncoraAntiga();
 
 const carregarAGestao = () => import("./pages/gestao/AppGestao");
 

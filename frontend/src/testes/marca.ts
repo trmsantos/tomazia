@@ -1,3 +1,4 @@
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
 /**
  * O contrato da F3-08 (`docs/ecras/F3-08.md`), num sítio só: os testes Vitest
  * e os Playwright partilham-no, como em `cabecalho.ts`.
@@ -5,7 +6,7 @@
 
 /** Secção 6, validada pelo dominio-bar. A `og:description` é exatamente esta. */
 export const FRASE_DA_DESCRICAO =
-  "Ementa com preços, password do WiFi, eventos e fotografias do Bar da Tomazia, em Estarreja.";
+  "Menu com preços, password do WiFi, eventos e fotografias do Bar da Tomazia, em Estarreja.";
 
 // R-02 (D4): o logótipo é decorativo e o nome do bar é o `<h1>` do cartão de
 // cima. A constante é a `NOME_DO_BAR`, de `testes/ementa.ts`, a mesma do

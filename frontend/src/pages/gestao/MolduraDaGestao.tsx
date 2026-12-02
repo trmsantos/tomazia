@@ -37,7 +37,7 @@ export function MolduraDaGestao({
   return (
     <>
       {/*
-       * Mesma receita do «Saltar para a ementa» (F3-03): fixa, uma altura acima
+       * Mesma receita do «Saltar para o conteúdo» do público (F3-03): fixa, uma altura acima
        * do topo, e desce com `:focus`. Fora da grelha, para não ocupar uma
        * célula dela.
        */}

@@ -14,9 +14,10 @@ import type { DataDoEvento } from "../../lib/formato/data-do-evento";
 /**
  * Próximos eventos — a terceira secção da página pública (`docs/ecras/F3-04.md`).
  *
- * Entra **depois da ementa** (2.1): assim a ligação "Saltar para a ementa" do
- * cabeçalho continua a aterrar onde aterrava, sem nada pelo meio, e esta
- * secção não paga uma segunda ligação de salto a toda a gente.
+ * Na inicial entra logo a seguir ao cartão de cima (P-01, ADR 0025: a ementa
+ * tem página própria). O "Saltar para o conteúdo" do cabeçalho vai para o
+ * `<main id="conteudo">` inteiro, e não para esta secção, que não paga uma
+ * ligação de salto só sua.
  *
  * Quatro coisas que este ficheiro carrega e que não se mudam sem passar pela
  * especificação:
@@ -304,7 +305,7 @@ export function Eventos(): ReactElement | null {
   /*
    * O pedido é desta secção e não do `App.tsx` (8.1): o `/info` subiu porque
    * dois ecrãs precisam do mesmo payload, e o `/eventos` é só daqui, como o
-   * `/ementa` é só da ementa. Parte **ao montar** e não ao chegar perto do
+   * `/menu` é só da ementa. Parte **ao montar** e não ao chegar perto do
    * ecrã — um pedido adiado punha a secção a aparecer por baixo do polegar de
    * quem está a ler a ementa.
    *
@@ -412,17 +413,18 @@ export function Eventos(): ReactElement | null {
       /*
        * Sem `aria-live`: a secção aparece uma vez, depois de a resposta
        * chegar, e nunca mais muda sozinha. Uma região viva anunciava a
-       * chegada dos eventos a quem está a ler a ementa, por cima do que
-       * estava a ler (3).
+       * chegada dos eventos a quem está a ler o cartão de cima da inicial,
+       * por cima do que estava a ler (3).
        */
       className="pb-8"
     >
       {/*
-       * As mesmas classes do `<h2> Ementa`, à letra: as duas secções alinham
-       * na mesma coluna de 640 px e os dois títulos têm de assentar na mesma
-       * linha vertical, senão a página lê-se como duas páginas coladas. O
-       * `pt-8` daqui mais o `pb-8` da ementa são os 64 px de respiro entre as
-       * duas, que é o maior da página pública e é intencional (3).
+       * As mesmas classes dos `<h2>` da Galeria e do Visita-nos, à letra: as
+       * secções da inicial alinham na mesma coluna de 640 px e os títulos têm
+       * de assentar na mesma linha vertical, senão a página lê-se como blocos
+       * colados. Desde a P-01 o menu é outra página (`/menu`) e quem vem
+       * antes dos eventos é o cartão de cima; o `pt-8` daqui é o respiro
+       * entre os dois, o mesmo que separa as outras secções (3).
        */}
       <h2
         id={ID_DO_TITULO}
@@ -436,9 +438,9 @@ export function Eventos(): ReactElement | null {
           <EstadoVazio tom="erro" titulo={avaria.titulo} linha={avaria.linha}>
             {/*
              * **Secundário.** Esta não é a ação principal de ecrã nenhum.
-             * Desde o R-02 a página pública está no creme e no papel e não
-             * tem dourado nenhum: o anel de foco é o `--cor-foco` do
-             * âmbito, um bordô.
+             * Desde o R-02 a página pública está no creme e no papel, e o
+             * único dourado é o «Ver o menu» do cartão de cima (P-01): o
+             * anel de foco é o `--cor-foco` do âmbito, um bordô.
              *
              * E o botão fica montado durante a tentativa, a dizer "A
              * tentar…": voltar ao estado "a carregar" fazia a secção

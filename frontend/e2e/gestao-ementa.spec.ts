@@ -11,6 +11,8 @@ import { fingirApiDeEmenta, pedidosDe, type ServidorDeEmenta } from "./apoio/ges
 import { fingirApiDeSessao } from "./apoio/gestao";
 import { medirDourados, medirNaFolha, provaDoMedidor } from "./apoio/dourados";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F4-02 — a ementa na gestão no browser, a 390 × 844 com toque (e a 1024 × 768
  * para o rato). API fingida em memória (`apoio/gestao-ementa.ts`).
@@ -58,7 +60,7 @@ async function abrir(
   const sessao = await fingirApiDeSessao(page, { sessaoAberta: true });
   const servidor = await fingirApiDeEmenta(page, { sessao, ...opcoes });
   await page.goto(caminho);
-  await expect(page.getByRole("heading", { level: 1, name: "Ementa" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
   if (opcoes.esperarLista !== false) {
     await expect(page.getByRole("heading", { level: 2 }).first()).toBeVisible();
   }
@@ -485,7 +487,7 @@ test.describe("pesquisa e estados", () => {
     await expect(page.getByText(T.vazioTitulo)).toHaveCount(0);
   });
 
-  test("lista vazia: «Ainda não há ementa.», sem botões", async ({ page }) => {
+  test("lista vazia: «O menu ainda está vazio.», sem botões", async ({ page }) => {
     await abrir(page, "/gestao/ementa", { categorias: [], esperarLista: false });
     await expect(page.getByText(T.vazioTitulo)).toBeVisible();
     await expect(page.getByText(T.erroDeCarregarTitulo)).toHaveCount(0);
@@ -825,5 +827,39 @@ test.describe("estilo B (R-03)", () => {
       );
       expect(rola).toBe(false);
     });
+  });
+});
+
+// R-03 (ui-ux, ronda 1 da Task 15): a 390 px havia ~40 px vazios entre a
+// pesquisa e o «Adicionar produto». Era o `min-h-contagem` da linha da contagem,
+// uma reserva que no público evita o salto da contagem que chega 500 ms depois;
+// na gestão a contagem chega no mesmo render que o filtro, e a reserva só
+// deixava um buraco. A linha continua no DOM (o `role="status"` tem de existir
+// antes do texto, para ser anunciado), só sem altura quando está vazia.
+test.describe("o espaço entre a pesquisa e o «Adicionar produto»", () => {
+  test("sem texto na contagem, o botão vem logo a seguir; com texto, a contagem diz-se", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await abrir(page);
+    const campo = page
+      .getByRole("searchbox", { name: "Pesquisar produto" })
+      .or(page.getByRole("textbox", { name: "Pesquisar produto" }));
+    await expect(campo, "guarda: não encontrei a pesquisa").toHaveCount(1);
+    const adicionar = page.getByRole("button", { name: "Adicionar produto" });
+    const contagem = page.locator('p[role="status"]').filter({ hasText: /^$|encontrad/ });
+    await expect(contagem, "guarda: a linha da contagem existe desde o início").toHaveCount(1);
+
+    const fundoDoCampo = await campo.evaluate((el) => el.getBoundingClientRect().bottom);
+    const topoDoBotao = await adicionar.evaluate((el) => el.getBoundingClientRect().top);
+    // gap-1 (4) + gap-4 (16): o que sobra do ritmo da página, e nada mais.
+    expect(
+      topoDoBotao - fundoDoCampo,
+      "o espaço entre a pesquisa e o «Adicionar produto»",
+    ).toBeLessThanOrEqual(20 + 1);
+
+    await campo.fill("vinho");
+    await expect(contagem).toHaveText(/1 produto encontrado\./);
+    await expect(contagem).toBeVisible();
   });
 });

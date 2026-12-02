@@ -28,6 +28,8 @@ import { describe, expect, it, vi } from "vitest";
 import { Botao } from "./Botao";
 import { EstadoVazio } from "./EstadoVazio";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 describe("Estado vazio", () => {
   it("tem um título em cabeçalho e uma linha a dizer o que fazer", () => {
     render(
@@ -39,6 +41,17 @@ describe("Estado vazio", () => {
 
     expect(screen.getByRole("heading", { name: "Ainda não há fotos." })).toBeVisible();
     expect(screen.getByText("Sê o primeiro a mostrar uma noite no bar.")).toBeVisible();
+  });
+
+  // P-01 (ADR 0025): quem o põe sob um `<h1>` pede `<h2>`; os outros usos não mudam.
+  it("o título é `h3` por omissão e `h2` com `nivel={2}`", () => {
+    const { rerender } = render(<EstadoVazio titulo="Sem fotos." linha="Volte mais tarde." />);
+    expect(screen.getByRole("heading", { level: 3, name: "Sem fotos." })).toBeVisible();
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+
+    rerender(<EstadoVazio nivel={2} titulo="Sem fotos." linha="Volte mais tarde." />);
+    expect(screen.getByRole("heading", { level: 2, name: "Sem fotos." })).toBeVisible();
+    expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
   });
 
   it("leva no máximo um botão", () => {
@@ -94,13 +107,13 @@ describe("Estado vazio", () => {
     // indistinguíveis sem ler as palavras.
     const { rerender } = render(
       <EstadoVazio
-        titulo="Não consegui carregar a ementa."
+        titulo="Não consegui carregar o menu."
         linha="Verifica a ligação e tenta outra vez."
         tom="erro"
       />,
     );
 
-    const comErro = screen.getByRole("heading", { name: "Não consegui carregar a ementa." });
+    const comErro = screen.getByRole("heading", { name: "Não consegui carregar o menu." });
     expect(comErro.className).toContain("text-erro");
 
     rerender(
@@ -128,14 +141,14 @@ describe("Estado vazio", () => {
     render(
       <div className="text-erro">
         <EstadoVazio
-          titulo="Não consegui carregar a ementa."
+          titulo="Não consegui carregar o menu."
           linha="Verifica a ligação e tenta outra vez."
         />
       </div>,
     );
 
     expect(
-      screen.getByRole("heading", { name: "Não consegui carregar a ementa." }).className,
+      screen.getByRole("heading", { name: "Não consegui carregar o menu." }).className,
       "o título continua a fixar a sua própria cor: o embrulho não chega",
     ).toContain("text-texto");
   });
@@ -184,13 +197,13 @@ describe("Estado vazio", () => {
     // `font-normal|medio|forte` ao lado pedia outro (secção 3).
     render(
       <EstadoVazio
-        titulo="Não consegui carregar a ementa."
+        titulo="Não consegui carregar o menu."
         linha="Verifica a ligação e tenta outra vez."
         tom={tom}
       />,
     );
 
-    const titulo = screen.getByRole("heading", { name: "Não consegui carregar a ementa." });
+    const titulo = screen.getByRole("heading", { name: "Não consegui carregar o menu." });
     const classes = titulo.className.split(/\s+/);
     expect(classes).toContain("font-seccao");
     expect(classes).toContain("text-seccao");

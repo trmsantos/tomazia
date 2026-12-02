@@ -21,7 +21,7 @@
 const PREFIXO = "ementa-";
 
 /**
- * O destino da ligação "Saltar para a ementa" (F3-03, 5.2).
+ * O destino da ligação "Saltar para o conteúdo", na ementa (F3-03, 5.2).
  *
  * Vive aqui, ao lado do `PREFIXO`, porque o que o torna seguro é uma
  * propriedade **deste** ficheiro: ele não pode colidir com nenhuma âncora de

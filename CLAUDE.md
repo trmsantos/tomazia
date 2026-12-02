@@ -70,7 +70,7 @@ Tudo de uma vez: `/verificar`.
 3. Nunca contactar o servidor nem a API do cPanel. Os agentes vivem só no repositório.
 4. `.claude/`, `CLAUDE.md`, `docs/`, `tests/` e `e2e/` nunca entram na pasta de deploy (critério S-12).
 5. Cada falha de segurança corrigida ganha um teste em `backend/tests/seguranca/`.
-6. Texto visível em português de Portugal: "ementa", "ficheiro", "eliminar", "Tem a certeza?". Nunca "cardápio", "arquivo", "deletar".
+6. Texto visível em português de Portugal: "menu" (nunca "ementa", "cardápio"), "ficheiro", "eliminar", "Tem a certeza?". Nunca "arquivo", "deletar".
 7. Migrações Alembic só acrescentam. Remover uma coluna é uma tarefa à parte, num deploy posterior.
 8. Dependência nova só com uma linha de justificação no PR.
 9. Ficheiros gerados (`frontend/src/lib/api/`, `backend/requirements.txt`) nunca se editam à mão.

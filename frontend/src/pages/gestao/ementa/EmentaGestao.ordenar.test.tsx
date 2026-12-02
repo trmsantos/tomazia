@@ -54,6 +54,8 @@ import {
   tocar,
 } from "../../../testes/ementa-gestao";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 vi.mock("../../../lib/api/gestao-ementa", () => ({
   obterEmentaGestao: vi.fn(),
   criarProduto: vi.fn(),
@@ -429,7 +431,7 @@ describe("409 e 404 no PUT (9.2 e 9.4): a lista do servidor, nunca repetir", () 
     expect(nomes).toEqual(["Café duplo", "Cappuccino", "Galão", "Café"]);
   });
 
-  it("404 (a categoria já não existe): «Esta categoria já não existe. Atualizei a ementa.» e recarrega", async () => {
+  it("404 (a categoria já não existe): «Esta categoria já não existe. Atualizei o menu.» e recarrega", async () => {
     reordenarFalso.mockRejectedValue(erro404("categoria_inexistente"));
     await abrirModo();
     await tocar(botaoDe("fim", "Café"));

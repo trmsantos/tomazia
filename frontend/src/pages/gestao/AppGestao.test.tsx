@@ -49,6 +49,8 @@ import { TEXTOS as TE } from "./eventos/textos";
 import { TEXTOS as TF } from "./galeria/textos";
 import AppGestao from "./AppGestao";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 vi.mock("../../lib/api/auth", () => ({ entrar: vi.fn(), quemSouEu: vi.fn(), sair: vi.fn() }));
 // F4-02: o destino Ementa pede `GET /gestao/categorias`; aqui responde sempre a fixture.
 vi.mock("../../lib/api/gestao-ementa", () => ({
@@ -191,7 +193,7 @@ describe("a guarda: a abrir", () => {
   it("o resultado vale enquanto se navega: tocar na barra não repete o pedido", async () => {
     await abrir("/gestao");
 
-    fireEvent.click(screen.getByRole("link", { name: "Ementa" }));
+    fireEvent.click(screen.getByRole("link", { name: "Menu" }));
     fireEvent.click(screen.getByRole("link", { name: "Eventos" }));
     fireEvent.click(screen.getByRole("link", { name: "Mais" }));
 
@@ -303,7 +305,7 @@ describe("o 401 lembra o destino de origem, no history.state (F4-02, D4)", () =>
     });
     expect(window.location.search).toBe("?categoria=garrafeira");
     await waitFor(() => {
-      expect(h1()).toHaveTextContent("Ementa");
+      expect(h1()).toHaveTextContent("Menu");
     });
     expect(document.activeElement).toBe(h1());
     expect(screen.queryByText(TEXTOS_DA_EMENTA_GESTAO.sessaoTerminou)).toBeNull();
@@ -488,9 +490,9 @@ describe("mudar de destino (5.5)", () => {
 
   it("o Recuar volta ao destino anterior, também com o foco no <h1>", async () => {
     await abrir("/gestao");
-    fireEvent.click(screen.getByRole("link", { name: "Ementa" }));
+    fireEvent.click(screen.getByRole("link", { name: "Menu" }));
     await waitFor(() => {
-      expect(h1()).toHaveTextContent("Ementa");
+      expect(h1()).toHaveTextContent("Menu");
     });
 
     act(() => {

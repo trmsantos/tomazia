@@ -9,12 +9,16 @@ O estado de cada tarefa vê-se no GitHub (PR aberto ou merged), não neste fiche
 **Decidido pelo Tomás em 2026-11-16**, depois da análise de lacunas entre o site PHP e a app nova. A leitura dela numa frase: o backend está quase todo feito, e o que o dono vê está por fazer — sem a gestão, o WiFi e o Visita-nos públicos mostram "por configurar", os eventos não aparecem e uma foto aprovada não sai da galeria sem SSH.
 
 1. **Gestão primeiro**, por esta ordem: F2-10 Mensagens de recurso (pequena, e o `Entrar` da F4-01 já mostra `ErroDaApi.mensagem`) → F4-05a Definições → F4-03 Eventos (agora com editar e eliminar) → F4-04 Moderação de fotos → F4-04b Retirar foto da galeria → F4-05b Início e Clientes → F4-05c Conta → F4-02b Categorias e eliminar produto → F4-07 Cartaz do evento → F4-08 Evento cancelado ou adiado → F4-09 Manutenção da galeria da gestão → F4-10 Folha e aviso partilhados.
-2. **Depois, o público:** F3-06a Visita-nos → F4-06 Exceções ao horário → F3-08 Logótipo e ícones → R-01 Base do redesign B → R-02 Página pública no estilo B → R-03 Gestão no estilo B → F3-09 Atalhos → F3-10 Galeria em slide → F3-07 Qualidade ponta a ponta → F3-11 Abertura com logótipo e fotografia (quando a fotografia existir) → F2-07 Novidades → F3-06b Novidades e rodapé.
+2. **Depois, o público:** F3-06a Visita-nos → F4-06 Exceções ao horário → F3-08 Logótipo e ícones → R-01 Base do redesign B → R-02 Página pública no estilo B → P-01 Página inicial e ementa à parte → R-03 Gestão no estilo B → F3-10 Galeria em slide → F3-07 Qualidade ponta a ponta → F3-11 Abertura com logótipo e fotografia (quando a fotografia existir) → P-05 Mapa que carrega ao tocar → P-02 Novidades com código por email → P-03 Política de privacidade e rodapé → P-04 Cartão das novidades e página de cancelar. ~~F3-09 Atalhos~~ (cancelada), ~~F2-07 Novidades~~ e ~~F3-06b Novidades e rodapé~~ (substituídas pelas P-02, P-03 e P-04): ver a mudança de 2026-11-30 abaixo.
 3. **Lançamento:** F5-01 (agora também com os endereços sem `.php`) → F5-02.
 
 **Mudança decidida pelo Tomás em 2026-11-25:** o público passa à frente do resto da gestão. Depois da F4-05b (Início e Clientes), a ordem é F3-08 Logótipo e ícones → F3-06a Visita-nos → F3-09 Atalhos → F3-10 Galeria em slide, e só então a F4-05c Conta e o resto da gestão (F4-02b, F4-07, F4-08, F4-09, F4-10). O resto do público (F4-06, F3-07, F3-11, F2-07, F3-06b) mantém a ordem acima. Em 2026-11-26/27 o Tomás aprovou o redesign B (ADR 0023): R-01 → R-02 → R-03 entram entre a F3-08 e a F3-09.
 
-Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografia real do bar, sem vídeo (ADR 0020); a galeria é um slide passado com o dedo, sem avanço automático (ADR 0021); a localização é um link "Abrir no Google Maps", sem mapa embutido.
+**Mudança decidida pelo Tomás em 2026-11-30** (desenho em `docs/superpowers/specs/2026-11-30-inicial-ementa-novidades-design.md`; ADR 0025, 0026 e 0027): a página pública divide-se em duas, `/` com as informações todas e `/ementa` à parte, aberta por "Ver a ementa" no cartão de cima; as novidades passam a um cartão na inicial, confirmadas por um código enviado por email; o Visita-nos ganha o mapa do Google, que só carrega ao tocar. Entram as tarefas P-01 a P-05, por esta ordem: **P-01 → P-05 → P-02 → P-03 → P-04** (a P-05 pode correr em paralelo com a P-02). A P-01 começa já, antes do R-03. **Onde as P-02 a P-05 entram face ao R-03, à F3-10, à F3-07 e à F3-11 é do Tomás**; até ele dizer outra coisa, ficam no fim do público, no lugar da F2-07 e da F3-06b, que substituem (lista 2 acima). A **F3-09 (Atalhos) cancela-se**: com a ementa fora da inicial, nada obriga a passar por ela.
+
+**Nota de 2026-11-30 (P-01, Task 15):** o Tomás mudou «ementa» para «menu» no texto visível do público e da gestão, e o endereço `/ementa` para `/menu` (o antigo redireciona). Onde as tarefas abaixo dizem "Ver a ementa", "Ementa" ou `/ementa` como texto ou endereço, vale "Ver o menu", "Menu" e `/menu`; os nomes internos não mudam.
+
+Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografia real do bar, sem vídeo (ADR 0020); a galeria é um slide passado com o dedo, sem avanço automático (ADR 0021); a localização é um link "Abrir no Google Maps" e, desde 2026-11-30, também um mapa do Google embutido que só carrega quando a pessoa toca em "Mostrar o mapa" (ADR 0026, tarefa P-05).
 
 ## Fase 0: segurança no site atual (manual)
 
@@ -172,6 +176,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 
 ### F2-07 Novidades
 
+- **Substituída pela P-02 (decisão do Tomás de 2026-11-30, ADR 0027).** Não se faz como está escrita: aceitava a inscrição sem verificar o email, e qualquer pessoa inscrevia o email de outra. O que vem abaixo fica como registo; a herança da F2-01 (maiúsculas no email, `index_xinfo`) passou para a P-02.
 - **Agentes:** qa, backend, dominio-bar.
 - **Depende de:** F2-01.
 - **Faz:** `POST /novidades` com consentimento obrigatório e versão dos termos; `POST /novidades/cancelar` com token.
@@ -247,6 +252,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Depende de:** F2-09, F3-01.
 - **Faz:** chips fixos com scroll-spy, pesquisa, cartões creme, Linha de produto com pontilhado e preço tabular, estados vazio, a carregar e erro.
 - **Feito quando:** Q-02, Q-03, Q-05; preço formatado "6,50 €"; teste e2e que pesquisa um produto e salta para uma categoria.
+- **Mudado pela P-01 (ADR 0025, decisão do Tomás de 2026-11-30):** a ementa passa para `/ementa`, e a regra "a ementa aparece sem um toque" (`docs/ecras/F3-02.md` secção 2, medida no R-02 em `docs/ecras/R-02.md` secção 6) deixa de valer. Passa a valer "a ementa está a um toque": na inicial, no 390×844 e sem deslizar, o botão "Ver a ementa" vê-se inteiro; em `/ementa`, a barra de chips e o primeiro produto veem-se inteiros sem deslizar. Os títulos de categoria passam de `<h3>` a `<h2>`, por baixo do `<h1>` "Ementa".
 
 ### F3-03 Cabeçalho e WiFi
 
@@ -299,6 +305,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 
 ### F3-06b Novidades e rodapé
 
+- **Substituída pela P-03 e pela P-04 (decisão do Tomás de 2026-11-30, ADR 0027).** As novidades deixam de ser uma folha no rodapé e passam a um cartão na inicial (P-04); a política de privacidade e o Livro de Reclamações vão para a P-03. O que vem abaixo fica como registo.
 - **Agentes:** ui-ux, dominio-bar, frontend, qa.
 - **Depende de:** F2-07, F3-01.
 - **Faz:** rodapé com "Receber novidades" (folha com consentimento por marcar), política de privacidade e link do Livro de Reclamações Eletrónico.
@@ -314,6 +321,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Depende de:** F3-02.
 - **Faz:** `e2e/capturas.spec.ts` (capturas 390×844 de cada ecrã), axe em todas as páginas, Lighthouse CI no CI.
 - **Feito quando:** Q-01, Q-02 e Q-03 a correr no CI.
+- **Desde 2026-11-30 (ADR 0025):** as capturas e o axe cobrem `/`, `/ementa` e, quando existirem, `/privacidade` (P-03) e `/novidades/cancelar` (P-04).
 - **Recomendada antes da F3-11** (abertura com fotografia): hoje o Q-01 não é medido em lado nenhum, e a F3-11 acrescenta a imagem que ele vai medir.
 
 ### F3-08 Logótipo e ícones do site
@@ -352,6 +360,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 
 ### F3-09 Atalhos para Eventos, Galeria e Visita-nos
 
+- **Cancelada. Decidido pelo Tomás em 2026-11-30 (ADR 0025).** A razão de existir era ter de passar pelos ~140 produtos para chegar aos eventos, à galeria e ao Visita-nos. Com a P-01, a ementa sai da inicial para `/ementa`, e a inicial fica curta (o cartão de cima, até três eventos, a galeria e o Visita-nos): já não há nada a saltar. O que vem abaixo fica como registo e não se faz.
 - **Agentes:** ui-ux, frontend, qa.
 - **Depende de:** F3-06a (o Visita-nos tem de existir para ter atalho), F3-03.
 - **Porquê:** a página é Ementa → Eventos → Galeria (`App.tsx`), e para chegar aos eventos ou à galeria é preciso passar pelos ~140 produtos de 11 categorias. O site antigo tinha navegação entre secções.
@@ -373,6 +382,46 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Faz:** abertura no topo da página com o logótipo e uma fotografia real do bar, em WebP de ~100 KB, com `width` e `height` reservados e sem `loading="lazy"` (vai ser o elemento que o Q-01 mede). Sem vídeo e sem animação. O vídeo do site antigo não entra: 4,9 MB, ~24 s no 4G simulado, bloqueado pela CSP (sem `media-src`) e de banco de imagens.
 - **Para o ui-ux decidir no plano, e o Tomás aprovar nas capturas:** a altura da abertura, e quanto da ementa ou da barra de chips se vê no 390×844 sem deslizar.
 - **Feito quando:** Q-01 cumprido (pela F3-07, se já existir); a fotografia tem texto alternativo; nada muda de lugar ao carregar a imagem; Q-02, Q-03; capturas 390×844.
+
+**P-01 a P-05 vêm do desenho de 2026-11-30, aprovado pelo Tomás nesse dia** (`docs/superpowers/specs/2026-11-30-inicial-ementa-novidades-design.md`; ADR 0025, 0026 e 0027). Ordem: P-01 → P-05 → P-02 → P-03 → P-04; a P-05 pode correr em paralelo com a P-02. Perguntas em aberto que bloqueiam algumas delas: a 2 (política de privacidade: responsável pelo tratamento, NIF, morada, contacto e prazo de conservação) bloqueia a P-03 e, por ela, a P-04; a 4 (remetente dos emails) e a 5 (limite de emails por hora da conta na dominios.pt) bloqueiam o merge da P-02; a 3 (para onde aponta o QR das mesas) é da F5-01. O que o Tomás tem de fazer à mão está na secção 11 do desenho.
+
+### P-01 Página inicial e ementa à parte
+
+- **Agentes:** ui-ux, dominio-bar, frontend, qa. **ADR 0025.**
+- **Depende de:** R-02 (na `main`).
+- **Faz:** `lib/rota.ts`; `/ementa` com "Voltar", `<h1>` "Ementa" e categorias em `<h2>`; o "Ver a ementa" no cartão de cima; as duas páginas montadas depois da primeira visita; foco e `<title>`; âncoras antigas para `/ementa`; "Saltar para o conteúdo"; o caso do `/ementa` no teste do `htaccess.exemplo`; e2e e capturas que assumiam a ementa em `/` passam para `/ementa`. Ainda sem o cartão das novidades (P-04) e sem o mapa (P-05): a inicial não mostra nada no lugar do cartão, e o Visita-nos fica como está. Plano: `docs/superpowers/plans/2026-11-30-P-01-inicial-e-ementa.md`.
+- **Feito quando:** recuar no browser e o "Voltar" devolvem a pessoa à mesma posição da inicial (e2e); entrar direto em `/ementa` e tocar em "Voltar" abre a inicial; a ementa não se pede antes de abrir a página; o "Ver a ementa" está à vista sem deslizar no 390×844; um só dourado por ecrã; o foco vai para o `<h1>` "Ementa" ao entrar na ementa e para o "Ver a ementa" ao voltar à inicial (ESPECIFICACAO, ecrãs públicos; desenho 6.5); Q-02, Q-03, Q-04, Q-05; capturas 390×844 das duas páginas.
+
+### P-02 Novidades com código por email (backend; substitui a F2-07)
+
+- **Agentes:** qa, backend, dominio-bar (frases e emails); revisor-seguranca obrigatório. **ADR 0027.**
+- **Depende de:** F2-01 (na `main`). **Manual antes do merge:** secção 11, ponto 1, do desenho (caixa de email, SPF e DKIM, linhas `EMAIL_ENVIO`, `SMTP_*`, `EMAIL_REMETENTE` e `URL_PUBLICA` no `.env` do servidor).
+- **Bloqueada, só no merge, pelas perguntas 4 (remetente) e 5 (limite de envio da dominios.pt).** O código pode ser escrito antes: o remetente é uma variável do `.env`, e o limite global de 60 por hora é uma constante que se acerta com a resposta à pergunta 5 antes do merge.
+- **Faz:** `app/email.py` (os três enviadores); as variáveis em `config.py` e o validador de produção; `backend/.env.example`; a migração (só acrescenta): `inscricoes_pendentes`, `tentativas_de_novidades`, `ux_clientes_email_minusculas`; o `apoio_esquema.indices()` com `index_xinfo`; `POST /novidades`, `/novidades/confirmar` e `/novidades/cancelar`; a limpeza preguiçosa; o OpenAPI e o `gerar-api`. Acerta na especificação a tabela da API, o modelo de dados e o S-08.
+- **Feito quando:** os testes da secção 10 do desenho que são do backend passam; S-06 e S-08 alargados; `alembic upgrade head` numa BD com os dados de hoje e numa vazia; `/verificar` verde.
+
+### P-03 Política de privacidade e rodapé (substitui parte da F3-06b)
+
+- **Agentes:** dominio-bar, ui-ux, frontend, qa.
+- **Depende de:** P-01 (encaminhamento) e do texto do Tomás.
+- **Bloqueada pela pergunta 2** (política de privacidade).
+- **Faz:** `/privacidade` carregada à parte por `import()`; o rodapé com "Política de privacidade" e o "Livro de Reclamações Eletrónico" (ligação externa normal). A política fala das novidades, do mapa do Google e das fotos enviadas.
+- **Feito quando:** o pacote de entrada não cresce com o texto da política (teste de build); Q-03, Q-04, Q-05.
+
+### P-04 Cartão das novidades e página de cancelar (substitui a F3-06b)
+
+- **Agentes:** ui-ux, dominio-bar, frontend, qa; revisor-seguranca obrigatório.
+- **Depende de:** P-01, P-02, P-03.
+- **Bloqueada pela pergunta 2**, através da P-03: o formulário liga para a política de privacidade e não vai para o ar sem ela.
+- **Faz:** o cartão das novidades na inicial, entre o cartão de cima e os Eventos, com os três passos e os erros da secção 7.1 do desenho, o `sessionStorage` e o campo-isco; `/novidades/cancelar#token`, carregada à parte, com o `POST` só depois do toque e o fragmento apagado do endereço com `replaceState`.
+- **Feito quando:** enviar sem consentimento mostra o erro junto da caixa e o 422 do backend tem a mesma frase; e2e do fluxo inteiro com a API intercetada; abrir a página de cancelar não faz pedido nenhum; recarregar no passo 2 volta ao passo 2; Q-02, Q-03, Q-04, Q-05; capturas 390×844 dos três passos e de um erro.
+
+### P-05 Mapa que carrega ao tocar
+
+- **Agentes:** backend, ui-ux, frontend, qa, infra; revisor-seguranca obrigatório. **ADR 0026.**
+- **Depende de:** F4-05a e F3-06a (na `main`). Não depende das outras P. **Manual antes do merge:** acrescentar `frame-src https://www.google.com` à CSP do `.htaccess` real (secção 11, ponto 2, do desenho).
+- **Faz:** `maps_embed_url` no `PUT /gestao/definicoes`, no `GET /info` e no ecrã das Definições; a caixa e o `<iframe>` no Visita-nos; o `frame-src` no `htaccess.exemplo` e no teste que o prende. Acerta na especificação a tabela da API e a chave de `definicoes`.
+- **Feito quando:** os testes da secção 8.4 do desenho e os do `maps_embed_url` e da CSP da secção 10 passam; Q-03, Q-04, Q-05; capturas 390×844 antes e depois do toque.
 
 ## Fase 4: área de gestão
 
@@ -518,7 +567,8 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Agentes:** infra.
 - **Depende de:** F1-04.
 - **Faz:** regras em `htaccess.exemplo` que levam `/index.php`, `/bemvindo.php`, `/cardapio.php`, `/fotos.php` e `/termos.php` para os sítios novos, com 301. **E os mesmos sem `.php`**, que são os que a produção usa: `/bemvindo`, `/cardapio`, `/fotos`, `/termos` e `/register`, com e sem barra no fim (o `.htaccess` antigo reescrevia `^(.+?)/?$` para `$1.php`).
-- **Feito quando:** um teste verifica as regras com um Apache em contentor no CI, para as duas formas de cada endereço; nenhuma regra apanha um caminho da app nova (`/gestao`, `/api`, `/media`).
+- **Feito quando:** um teste verifica as regras com um Apache em contentor no CI, para as duas formas de cada endereço; nenhuma regra apanha um caminho da app nova (`/gestao`, `/api`, `/media`, `/ementa`, `/privacidade`, `/novidades/cancelar`).
+- **Desde a P-01 (ADR 0025, 2026-11-30):** `/cardapio` e `/cardapio.php` vão para `/ementa` (era `/`). O mesmo teste com Apache confirma que `/ementa` recebe o `index.html` com `Cache-Control: no-cache` (o `<FilesMatch "^index\.html$">` depois da reescrita; o teste estático da P-01 não o prova). Antes de fixar o destino do QR das mesas, a pergunta 3 do desenho de 2026-11-30: para onde aponta o que está impresso, e se deve abrir já a `/ementa`. Por omissão, o QR que aponta para `/` continua a funcionar (abre a inicial, com a ementa a um toque).
 - **Decidido pelo Tomás em 2026-11-16:** os endereços sem `.php` entram nesta tarefa. Antes de fixar o destino de `/fotos`, confirmar para onde aponta o código QR do `img/fotos.png` do site antigo — é provavelmente o QR impresso para enviar fotos.
 
 ### F5-02 Corte (manual)
@@ -527,4 +577,6 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Depende de:** todas as anteriores (incluindo a F4-02b).
 - **Faz:** congelar o admin antigo; importação final; guardar cópia do PHP; apontar `WEB` para o `public_html`; atualizar o `.htaccess`; apagar os ficheiros PHP.
 - **Feito quando:** os QR codes impressos abrem a ementa nova; `/api/health` responde no domínio principal.
+- **P-01 (ADR 0025):** "os QR codes impressos abrem a ementa nova" passa a "abrem o site novo, com a ementa à vista ou a um toque", conforme a resposta à pergunta 3 (F5-01).
+- **P-02 (ADR 0027):** no corte, o `URL_PUBLICA` do `.env` do servidor muda com o `VITE_URL_PUBLICA`, e `new.<domínio>` passa a redirecionar para o domínio principal mantendo o caminho (as ligações de cancelar enviadas antes do corte apontam para `new.<domínio>`; o fragmento com o token vai no browser).
 - **F3-08:** no corte, `VITE_URL_PUBLICA` passa de `https://new.bardatomazia.pt` para `https://bardatomazia.pt` nos workflows (`ci.yml` e `deploy.yml`) e volta-se a publicar; o endereço provisório não se partilha antes do corte (a pré-visualização ficaria em cache com ele).

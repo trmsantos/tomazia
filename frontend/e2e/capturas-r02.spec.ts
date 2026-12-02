@@ -23,6 +23,8 @@ import {
   fingirOMedia,
 } from "./apoio/galeria";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * R-02, Task 15 — as capturas do redesign B.
  *
@@ -48,7 +50,9 @@ const TERCA_23H00 = new Date("2026-11-03T23:00:00Z");
 
 test.use({ locale: "pt-PT", channel: "chromium", launchOptions: { args: ["--lang=pt-PT"] } });
 
-async function abrirTudo(pagina: Page): Promise<void> {
+// P-01 (ADR 0025): `abrirTudo` abre a inicial por omissão; a ementa vive em
+// `/menu` e as capturas dela passam o caminho.
+async function abrirTudo(pagina: Page, caminho: "/" | "/menu" = "/"): Promise<void> {
   await pagina.clock.setFixedTime(TERCA_23H00);
   await fingirOMedia(pagina);
   await fingirOCartaz(pagina, { tipo: "chega" });
@@ -56,11 +60,16 @@ async function abrirTudo(pagina: Page): Promise<void> {
   await fingirEventosFixos(pagina, TRES_EVENTOS);
   await fingirAGaleria(pagina, SETE_FOTOS);
   await fingirOInfo(pagina, () => ({ tipo: "info", corpo: infoCompleta() }));
-  const resposta = await pagina.goto("/");
-  expect(resposta?.status(), "não consegui abrir «/»").toBe(200);
+  const resposta = await pagina.goto(caminho);
+  expect(resposta?.status(), `não consegui abrir «${caminho}»`).toBe(200);
   await expect(cabecalho(pagina)).toBeVisible();
-  await expect(pagina.getByText("Aberto até às 02:00").first()).toBeVisible();
-  await expect(pagina.getByRole("heading", { name: "Próximos eventos" })).toBeVisible();
+  if (caminho === "/") {
+    await expect(pagina.getByText("Aberto até às 02:00").first()).toBeVisible();
+    await expect(pagina.getByRole("heading", { name: "Próximos eventos" })).toBeVisible();
+  } else {
+    await expect(pagina.getByRole("heading", { name: "Menu", level: 1 })).toBeVisible();
+    await expect(cartoes(pagina).first()).toBeVisible();
+  }
   await pagina.waitForLoadState("networkidle");
 }
 
@@ -70,7 +79,6 @@ test.describe("390 × 844", () => {
     await guardar("R-02-390-topo", (c) => page.screenshot({ path: c }));
 
     for (const [nome, seletor] of [
-      ["390-ementa", "#ementa"],
       ["390-eventos", "#eventos"],
       ["390-galeria", "#galeria"],
       ["390-visita-nos", "#visita-nos"],
@@ -83,8 +91,18 @@ test.describe("390 × 844", () => {
     }
   });
 
+  // P-01 (ADR 0025): a captura da ementa abre `/menu`.
+  test("ementa", async ({ page }) => {
+    await abrirTudo(page, "/menu");
+    const alvo = page.locator("#ementa");
+    await expect(alvo, "não encontrei #ementa").toHaveCount(1);
+    await alvo.scrollIntoViewIfNeeded();
+    await guardar("R-02-390-ementa", (c) => alvo.screenshot({ path: c }));
+  });
+
   test("pesquisa", async ({ page }) => {
-    await abrirTudo(page);
+    // P-01 (ADR 0025): a pesquisa é da ementa, em `/menu`.
+    await abrirTudo(page, "/menu");
     await lupa(page).click();
     await campoDePesquisa(page).fill("gin");
     await expect(cartoes(page)).not.toHaveCount(0);
@@ -113,6 +131,8 @@ test.describe("390 × 844", () => {
     await guardar("R-02-390-foco-salto", (c) => page.screenshot({ path: c }));
   });
 
+  // P-01 (ADR 0025): em `/` a ementa não se pede (eventos, galeria e info: 3
+  // pedidos, e 0 a `/api/ementa`); em `/menu` pedem-se a ementa e o info (2).
   test("esqueletos: tudo a carregar", async ({ page }) => {
     await page.clock.setFixedTime(TERCA_23H00);
     // Pedidos agarrados e nunca respondidos: é o estado de «a carregar».
@@ -126,8 +146,30 @@ test.describe("390 × 844", () => {
     const resposta = await page.goto("/");
     expect(resposta?.status(), "não consegui abrir «/»").toBe(200);
     await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
-    await expect.poll(() => new Set(agarrados).size, "faltam pedidos agarrados").toBe(4);
+    await expect.poll(() => new Set(agarrados).size, "faltam pedidos agarrados").toBe(3);
+    // Os pedidos agarrados nunca assentam, por isso não há `networkidle`: dá-se
+    // tempo para um pedido à ementa, se o houvesse, chegar à rota.
+    await page.waitForTimeout(1000);
+    expect(agarrados, "em `/` a ementa não se pede").not.toContain(ROTA_DA_EMENTA);
     await guardar("R-02-390-esqueletos", (c) => page.screenshot({ path: c, fullPage: true }));
+  });
+
+  test("esqueletos: a ementa a carregar", async ({ page }) => {
+    await page.clock.setFixedTime(TERCA_23H00);
+    const agarrados: string[] = [];
+    for (const rota of [ROTA_DA_EMENTA, ROTA_DO_INFO]) {
+      await page.route(rota, async () => {
+        agarrados.push(rota);
+        await new Promise<void>(() => undefined);
+      });
+    }
+    const resposta = await page.goto("/menu");
+    expect(resposta?.status(), "não consegui abrir «/ementa»").toBe(200);
+    await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
+    await expect.poll(() => new Set(agarrados).size, "faltam pedidos agarrados").toBe(2);
+    await guardar("R-02-390-esqueletos-ementa", (c) =>
+      page.screenshot({ path: c, fullPage: true }),
+    );
   });
 });
 

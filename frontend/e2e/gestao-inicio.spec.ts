@@ -13,6 +13,8 @@ import { type Rgb, razaoDeContraste } from "./apoio/contraste-do-anel";
 import { instalarLeitorDeCores } from "./apoio/ler-cor";
 import { abrirInicio, leiturasDoResumo, linhaDeEstado, type Falha } from "./apoio/gestao-clientes";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F4-05b — o Início no browser, a 390 × 844 com toque (e a 1024 × 768 para o rato). API fingida
  * (`apoio/gestao-clientes.ts`). O que o Vitest/jsdom **não** mede: o primeiro bloco **acima da
@@ -245,7 +247,7 @@ test.describe("estados (critério 4)", () => {
     await expect(page.getByText(T.erroSemResposta)).toBeVisible();
     await expect(page.getByText(T.fotos0)).toHaveCount(0);
     await expect(page.getByText(T.registosJanela)).toHaveCount(0);
-    await expect(page.getByRole("link", { name: "Ementa" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Menu" })).toBeVisible();
     const antes = leiturasDoResumo(servidor);
     falhar = false;
 

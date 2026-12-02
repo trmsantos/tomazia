@@ -32,10 +32,11 @@ export type MedicaoDeDourados = {
  * via aparece aqui na mesma, e um `bg-acao` que deixe de pintar deixa de
  * aparecer.
  *
- * **Desde o R-02 a página pública não tem dourado nenhum.** Está no creme e
- * no papel: o "WiFi" e o chip ativo são bordo-noite, o foco é bordo-tomazia
- * e as Folhas são papel (R-02.md 3.2 e 3.10). O medidor continua a contar,
- * para um dourado que volte à página por outro caminho aparecer aqui, e o
+ * **Desde o R-02 a página pública tem um dourado só, o «Ver o menu», na
+ * inicial (P-01, ADR 0025).** O resto está no creme e no papel: o "WiFi" e o
+ * chip ativo são bordo-noite, o foco é bordo-tomazia e as Folhas são papel
+ * (R-02.md 3.2 e 3.10). O medidor continua a contar, para um dourado que
+ * volte à página por outro caminho aparecer aqui, e o
  * `[]` que ele devolve tem de querer dizer "medi e não havia", nunca "não
  * consegui ler o token" (regra 10).
  *

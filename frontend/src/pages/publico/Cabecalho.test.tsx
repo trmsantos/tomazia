@@ -45,6 +45,7 @@ import {
   A_CARREGAR,
   CINCO_LEITURAS,
   ID_DO_DESTINO_DO_SALTO,
+  ID_DO_DESTINO_DO_SALTO_NA_INICIAL,
   INFO_COM_WIFI,
   INFO_SEM_REDE,
   TEXTOS_DO_WIFI,
@@ -124,8 +125,8 @@ afterEach(() => {
   media.restaurar();
 });
 
-function desenhar(info: EstadoDoInfo) {
-  return render(<Cabecalho info={info} />);
+function desenhar(info: EstadoDoInfo, destinoDoSalto: string = ID_DO_DESTINO_DO_SALTO) {
+  return render(<Cabecalho info={info} destinoDoSalto={destinoDoSalto} />);
 }
 
 function cabecalho(raiz: HTMLElement): HTMLElement {
@@ -314,10 +315,11 @@ describe("R-02: o cabeçalho no creme", () => {
   });
 });
 
-describe("a ligação «Saltar para a ementa»", () => {
+// P-01 (ADR 0025): a frase é a mesma nas duas páginas; só o destino muda.
+describe("a ligação «Saltar para o conteúdo»", () => {
   /**
    * **Prova:** que a ligação existe, que diz o que a tabela de 10 manda, que
-   * aponta para `#lista-da-ementa` e que **nenhum controlo aparece antes
+   * aponta para o destino que recebe e que **nenhum controlo aparece antes
    * dela** no documento.
    *
    * **Deixa passar:** que ela se veja ao receber foco e que não ocupe lugar
@@ -326,7 +328,7 @@ describe("a ligação «Saltar para a ementa»", () => {
    * `#lista-da-ementa` exista nos quatro estados da ementa é
    * `lista-da-ementa.test.tsx`.
    */
-  it("é a primeira paragem possível e aponta para a lista da ementa", () => {
+  it("é a primeira paragem possível e aponta para o destino que recebe", () => {
     const { container } = desenhar(A_CARREGAR);
 
     const ligacao = screen.getByRole("link", { name: TEXTOS_DO_WIFI.saltar });
@@ -338,6 +340,15 @@ describe("a ligação «Saltar para a ementa»", () => {
         "precisa de uma ligação de salto (5.1) — e ela tem de vir antes deles",
     ).toBe(ligacao);
   });
+
+  it.each([ID_DO_DESTINO_DO_SALTO, ID_DO_DESTINO_DO_SALTO_NA_INICIAL])(
+    "com destinoDoSalto=%s o href aponta para ele",
+    (destino) => {
+      desenhar(A_CARREGAR, destino);
+      const ligacao = screen.getByRole("link", { name: TEXTOS_DO_WIFI.saltar });
+      expect(ligacao).toHaveAttribute("href", `#${destino}`);
+    },
+  );
 
   /**
    * **Prova:** que a ligação vive **fora** do `<header>`.

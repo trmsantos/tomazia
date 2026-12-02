@@ -3,11 +3,13 @@ import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
 import { contraste } from "../src/testes/contraste";
+import { semanaDeTeste } from "../src/testes/gestao";
 import { TEXTOS_DA_GALERIA } from "../src/testes/galeria";
-import { horarioPadrao } from "../src/testes/visita-nos";
+import { LINHAS_DO_MOMENTO, horarioPadrao } from "../src/testes/visita-nos";
 import {
   ID_DA_PASSWORD,
   ID_DO_DESTINO_DO_SALTO,
+  ID_DO_DESTINO_DO_SALTO_NA_INICIAL,
   INFO_COM_WIFI,
   INFO_SEM_REDE,
   PASSWORD_DE_TESTE,
@@ -27,6 +29,7 @@ import {
 import {
   SELETOR_DOS_CHIPS,
   barra,
+  cartoes,
   chips,
   esperarQueAPaginaPare,
   noFimDaPagina,
@@ -36,6 +39,8 @@ import { focarPorTeclado } from "./apoio/foco";
 import { botaoDeEnviarFoto, botaoEnviarUmaFoto, fingirAGaleria } from "./apoio/galeria";
 import { aMesmaCor, corDoToken } from "./apoio/visita-nos";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F3-03, 13.4 — as duas camadas no topo, medidas num browser a sério.
  *
@@ -44,7 +49,7 @@ import { aMesmaCor, corDoToken } from "./apoio/visita-nos";
  * com o defeito lá dentro não é uma lista de verificação (14).
  *
  * **O que este ficheiro prova:** que a altura desenhada do cabeçalho é a do
- * token; que na primeira pintura, sem deslizar nada, o `<h2> Ementa` se vê
+ * token; que na primeira pintura de `/menu`, sem deslizar nada, o `<h1> Menu` se vê
  * inteiro (é a única prova do `pt-cabecalho` e tem de ser feita antes de
  * qualquer deslize, senão prova-se a si própria); que a aresta de cima da
  * barra de chips assenta na de baixo do cabeçalho; que depois de um salto o
@@ -113,13 +118,13 @@ test.describe("as duas camadas, a 390", () => {
    * **Prova:** o `pt-cabecalho` do `<main>`, e só esta asserção o prova.
    *
    * Um elemento fixo sai do fluxo e não ocupa lugar nenhum; sem a folga, o
-   * `<h2> Ementa` nasce por baixo do cabeçalho. **Nenhum teste de âncoras
+   * `<h1> Menu` nasce por baixo do cabeçalho. **Nenhum teste de âncoras
    * apanha isto**, porque todos eles deslizam a página antes de medir seja o
    * que for. O sintoma é a primeira pintura, e é só lá que se vê (2, 4.4).
    */
-  test("na primeira pintura, sem deslizar nada, o `<h2> Ementa` vê-se inteiro", async ({
-    page,
-  }) => {
+  test("na primeira pintura, sem deslizar nada, o `<h1> Menu` vê-se inteiro", async ({ page }) => {
+    // P-01 (ADR 0025): a ementa vive em `/menu` e o título passou de `<h2>` a
+    // `<h1>`; a prova (folga do `pt-cabecalho` na primeira pintura) é a mesma.
     await abrirAPaginaPublica(page);
 
     const posicao = await page.evaluate(() => window.scrollY);
@@ -130,7 +135,7 @@ test.describe("as duas camadas, a 390", () => {
 
     expect(
       titulo.y,
-      "o `<h2> Ementa` nasceu por baixo do cabeçalho: falta o `pt-cabecalho` no " +
+      "o `<h1> Menu` nasceu por baixo do cabeçalho: falta o `pt-cabecalho` no " +
         "`<main>` (secção 2). Todos os testes de âncora deslizam antes de medir e " +
         "nenhum deles vê isto.",
     ).toBeGreaterThanOrEqual(topo.y + topo.height - PIXEL);
@@ -138,19 +143,18 @@ test.describe("as duas camadas, a 390", () => {
   });
 
   /**
-   * R-02, secção 6: com o cartão de cima entre o cabeçalho e a ementa, a
-   * ementa continua a ver-se sem um toque (F3-02). Na primeira pintura, sem
-   * deslizar, a barra de chips e o primeiro cartão de produto estão inteiros
-   * na janela de 390 × 844.
+   * P-01 (ADR 0025): critério 2 das restrições da P-01, o do R-02 (secção 6)
+   * mudado de página. O cartão de cima já não está sobre a ementa, por isso a
+   * conta é mais folgada; o que se exige é o mesmo: em `/menu`, na primeira
+   * pintura, sem deslizar, a barra de chips e o primeiro cartão de produto
+   * estão inteiros na janela de 390 × 844.
    *
-   * Com horário no `/info`, para a cápsula do estado estar lá (é o caso mais
-   * alto). Guarda (regra 10): a barra, o produto e a cápsula existem antes de
-   * se medir — sem eles, «cabe» não provava nada.
+   * Guarda (regra 10): a barra, o produto e o "Voltar" existem antes de se
+   * medir — sem eles, «cabe» não provava nada. O "Voltar" conta 1 (e a
+   * cápsula do estado não existe aqui: não há cartão de cima).
    */
-  test("R-02: na primeira pintura, a barra e o primeiro produto cabem nos 844 px", async ({
-    page,
-  }) => {
-    await abrirAPaginaPublica(page, { ...INFO_COM_WIFI, horario: horarioPadrao() });
+  test("P-01: em /menu, a barra e o primeiro produto cabem nos 844 px", async ({ page }) => {
+    await abrirAPaginaPublica(page, { ...INFO_COM_WIFI, horario: horarioPadrao() }, "/menu");
 
     const produto = page.locator("#lista-da-ementa section li").first();
     await expect
@@ -162,8 +166,8 @@ test.describe("as duas camadas, a 390", () => {
       })
       .toBeGreaterThan(0);
     await expect(
-      page.locator(".min-h-capsula > p"),
-      "guarda: a cápsula do estado tem de estar lá, senão a conta é a mais baixa",
+      page.getByRole("link", { name: "Voltar" }),
+      "guarda: o «Voltar» tem de estar lá, senão a conta é a mais baixa",
     ).toHaveCount(1);
 
     expect(page.viewportSize(), "guarda: a janela é a de 390 × 844").toEqual({
@@ -176,10 +180,75 @@ test.describe("as duas camadas, a 390", () => {
     const fundoDaBarra = await barra(page).evaluate((el) => el.getBoundingClientRect().bottom);
     const fundoDoProduto = await produto.evaluate((el) => el.getBoundingClientRect().bottom);
 
-    expect(fundoDaBarra, "a barra de chips inteira na janela (R-02, 6)").toBeLessThanOrEqual(844);
-    expect(fundoDoProduto, "o primeiro produto inteiro na janela (R-02, 6)").toBeLessThanOrEqual(
-      844,
-    );
+    expect(
+      fundoDaBarra,
+      "a barra de chips inteira na janela (P-01, critério 2)",
+    ).toBeLessThanOrEqual(844);
+    expect(
+      fundoDoProduto,
+      "o primeiro produto inteiro na janela (P-01, critério 2)",
+    ).toBeLessThanOrEqual(844);
+  });
+
+  /**
+   * P-01 (ADR 0025): critério 1 das restrições da P-01. A regra «a ementa
+   * aparece sem um toque» (F3-02) morreu; no lugar dela, o «Ver o menu»
+   * cabe na janela de 390 × 844 em `/`, mesmo com a cápsula do estado na
+   * frase mais comprida.
+   *
+   * O relógio fica preso numa quinta às 21:00 de Lisboa, com o horário só à
+   * quinta, das 17:00 às 20:00: «Fechado · Abre na próxima quinta às 17:00».
+   * Guardas (regra 10): janela, `scrollY === 0`, o texto exacto da cápsula, e
+   * o número de linhas dela é 1 ou 2 — fora disso, não consegui medir. Com
+   * uma linha só, soma-se uma linha à conta: cabe também no caso de a frase
+   * partir.
+   */
+  test("P-01: na inicial, o «Ver o menu» cabe nos 844 px, mesmo com a cápsula em duas linhas", async ({
+    page,
+  }) => {
+    // Quinta 5 de novembro de 2026, 21:00 em Lisboa (UTC+0 no inverno).
+    await page.clock.setFixedTime(new Date("2026-11-05T21:00:00Z"));
+    // Só a quinta tem horário, 17:00–20:00; os outros dias vazios (ADR 0011),
+    // pelo mesmo caminho do `horarioPadrao()`.
+    const dias = semanaDeTeste({ quinta: [["17:00", "20:00"]] });
+    await abrirAPaginaPublica(page, { ...INFO_COM_WIFI, horario: dias }, "/");
+
+    expect(page.viewportSize(), "guarda: a janela é a de 390 × 844").toEqual({
+      width: 390,
+      height: 844,
+    });
+    expect(await page.evaluate(() => window.scrollY), "guarda: scrollY === 0").toBe(0);
+
+    const capsula = page.locator(".min-h-capsula > p");
+    await expect(capsula, "guarda: a cápsula do estado tem de estar lá").toHaveCount(1);
+    await expect(capsula).toHaveText(LINHAS_DO_MOMENTO.fechadoAbreNaProximaQuinta);
+
+    const medida = await capsula.evaluate((el) => {
+      const estilo = getComputedStyle(el);
+      const lh = Number.parseFloat(estilo.lineHeight);
+      const sem =
+        el.getBoundingClientRect().height -
+        Number.parseFloat(estilo.paddingTop) -
+        Number.parseFloat(estilo.paddingBottom);
+      return { lh, sem };
+    });
+    expect(
+      Number.isFinite(medida.lh) && medida.lh > 0,
+      "não consegui medir: o `line-height` da cápsula não é um número",
+    ).toBe(true);
+    const linhas = Math.round(medida.sem / medida.lh);
+    expect(
+      [1, 2],
+      `não consegui medir: a cápsula tem ${linhas} linhas (esperava 1 ou 2)`,
+    ).toContain(linhas);
+
+    const botao = page.locator("#ver-a-ementa");
+    await expect(botao, "guarda: não encontrei o «Ver o menu»").toHaveCount(1);
+    const fundo = await botao.evaluate((el) => el.getBoundingClientRect().bottom);
+    expect(
+      fundo + (linhas === 1 ? medida.lh : 0),
+      "o «Ver o menu» tem de caber na janela de 844 px (P-01, critério 1)",
+    ).toBeLessThanOrEqual(844);
   });
 
   /**
@@ -275,8 +344,10 @@ test.describe("as duas camadas, a 390", () => {
       await chip.click();
       await esperarQueAPaginaPare(page);
 
+      // P-01 (ADR 0025): com o `<h1> Menu` na página, as categorias passam
+      // de `<h3>` a `<h2>`.
       const titulo = page.locator(`section[id="${href.slice(1)}"]`).getByRole("heading", {
-        level: 3,
+        level: 2,
       });
       const caixaDoTitulo = await titulo.boundingBox();
       const caixaDaBarra = await barra(page).boundingBox();
@@ -455,10 +526,33 @@ test.describe("a ligação de salto, com teclado", () => {
   });
 
   /**
+   * P-01 (ADR 0025): na inicial o salto vai para o `<main id="conteudo">`; na
+   * ementa continua a ir para `#lista-da-ementa` (os testes acima, em
+   * `/menu`, não mudam de asserção).
+   */
+  test("P-01: na inicial o salto vai para o `<main>`", async ({ page }) => {
+    await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");
+
+    const destino = page.locator(`#${ID_DO_DESTINO_DO_SALTO_NA_INICIAL}`);
+    await expect(destino, "guarda: `#conteudo` existe uma vez só").toHaveCount(1);
+    expect(await destino.evaluate((el) => el.tagName.toLowerCase())).toBe("main");
+    await expect(destino, "o `<main>` da inicial não está escondido").not.toHaveAttribute(
+      "hidden",
+      /.*/,
+    );
+    await expect(ligacaoDeSalto(page)).toHaveCount(1);
+    await expect(ligacaoDeSalto(page)).toHaveAttribute(
+      "href",
+      `#${ID_DO_DESTINO_DO_SALTO_NA_INICIAL}`,
+    );
+  });
+
+  /**
    * **Prova:** que o destino existe e que segui-lo **não** leva a um chip.
    *
-   * Saltar para a ementa é saltar para a leitura, não para um controlo: a
-   * ementa não tem nenhum, por decisão da F3-02. A paragem seguinte é o
+   * P-01 (ADR 0025): em `/menu` o salto é para a leitura da ementa
+   * (`#lista-da-ementa`), não para um controlo: a lista não tem nenhum, por
+   * decisão da F3-02. A paragem seguinte é o
    * primeiro controlo *depois* dela — hoje, o próprio browser (5.4).
    */
   test("seguir a ligação põe a leitura na ementa, e o `Tab` seguinte não é um chip", async ({
@@ -681,15 +775,20 @@ test.describe("a Folha do WiFi", () => {
    * cortina da Folha está fora do alcance do foco e não conta (7.5).
    *
    * R-02, D2: as duas Folhas públicas passaram ao papel e a página pública
-   * não tem botão dourado nenhum. Era "no máximo um, e só da variante
-   * dourada"; com zero, as duas condições ficam contidas nesta (vaga final).
+   * não tinha botão dourado nenhum.
+   *
+   * P-01 (ADR 0025): a inicial tem **exatamente um**, o «Ver o menu»
+   * (variante dourada declarada), e é o único dourado da página pública. As
+   * duas Folhas e a ementa continuam com zero (a cortina tapa o «Ver a
+   * ementa»). O medidor continua a exigir a prova e `vistos > 20` em cada
+   * ecrã: um é mais fraco que zero só se o medidor puder estar cego, e não pode.
    */
-  test("R-02, D2: nenhum dourado utilizável", async ({ page }) => {
+  test("P-01: um dourado na inicial, nenhum na ementa nem nas Folhas", async ({ page }) => {
     // R-02, D2: a galeria fingida, para o «Enviar uma foto» existir.
     await fingirAGaleria(page);
-    await abrirAPaginaPublica(page);
+    await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");
 
-    async function medirAqui(ecra: string): Promise<void> {
+    async function medirAqui(ecra: string, esperados = 0): Promise<void> {
       // Regra 10: "não li" e "não há" não podem dar o mesmo resultado. O
       // medidor tem de acusar um dourado plantado e de ter olhado para mais
       // de 20 elementos, em cada ecrã.
@@ -701,12 +800,22 @@ test.describe("a Folha do WiFi", () => {
       ).toBeGreaterThan(20);
       const utilizaveis = medicao.dourados.filter((um) => um.alcancavel);
       const descritos = utilizaveis.map((um) => um.descricao).join("; ");
-      // R-02: a página pública não tem nenhum dourado, nem nas Folhas. Zero
-      // diz tudo o que o "no máximo um" e o "só da variante dourada" diziam.
-      expect(utilizaveis, `[${ecra}] dourados utilizáveis: ${descritos}`).toHaveLength(0);
+      // P-01 (ADR 0025): zero na ementa e nas Folhas; na inicial, um só, e é
+      // o «Ver o menu», com `data-variante="dourado"` (o medidor compara
+      // a cor pintada; a variante declarada é a segunda prova).
+      expect(utilizaveis, `[${ecra}] dourados utilizáveis: ${descritos}`).toHaveLength(esperados);
+      if (esperados === 1) {
+        expect(utilizaveis[0]?.dourado, `[${ecra}] o dourado devia ser da variante dourada`).toBe(
+          true,
+        );
+        expect(
+          utilizaveis[0]?.descricao,
+          `[${ecra}] o único dourado devia ser o «Ver o menu»`,
+        ).toContain("Ver o menu");
+      }
     }
 
-    await medirAqui("página");
+    await medirAqui("inicial", 1);
 
     await abrirAFolha(page);
     await medirNaFolha(page, "Folha do WiFi", botaoDeCopiar(page), medirAqui);
@@ -722,6 +831,14 @@ test.describe("a Folha do WiFi", () => {
       page.getByRole("dialog").getByRole("heading", { name: TEXTOS_DA_GALERIA.folhaTitulo }),
     ).toBeVisible();
     await medirNaFolha(page, "Folha de enviar foto", botaoDeEnviarFoto(page), medirAqui);
+
+    // P-01 (ADR 0025): a ementa, carregada de novo, sem nenhum dourado.
+    await page.goto("/menu");
+    await expect(page.getByRole("heading", { name: "Menu", level: 1 })).toBeVisible();
+    // Só com os produtos desenhados: o `<h1>` já existe durante o esqueleto, e
+    // um «zero» medido aí não diria nada sobre a ementa.
+    await expect(cartoes(page).first(), "guarda: a ementa tem de ter chegado").toBeVisible();
+    await medirAqui("ementa");
   });
 
   // R-02 (Task 11): no papel o `--cor-foco` é o bordo-tomazia, não o dourado
@@ -1013,7 +1130,9 @@ test.describe("Q-03: o axe nas camadas novas", () => {
    * decorativo (`alt=""`).
    */
   test("um `h1` só, e é o nome do bar", async ({ page }) => {
-    await abrirAPaginaPublica(page);
+    // P-01 (ADR 0025): o nome do bar é o `<h1>` da inicial; em `/menu` o
+    // `<h1>` é «Ementa» (um só, também).
+    await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");
 
     const titulos = await page.evaluate(() =>
       [...document.querySelectorAll("h1")].map((titulo) => ({
@@ -1039,7 +1158,8 @@ test.describe("a 360 × 740", () => {
    * linha é altura ≤ 1,5 × a `line-height` computada; duas dariam 2 ×.
    */
   test("R-02: o `<h1>` do cartão de cima fica numa linha", async ({ page }) => {
-    await abrirAPaginaPublica(page);
+    // P-01 (ADR 0025): o cartão de cima é da inicial.
+    await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");
     const titulo = page.getByRole("heading", { level: 1, name: "Bar da Tomazia", exact: true });
     await expect(titulo, "guarda: não encontrei o <h1>").toHaveCount(1);
 

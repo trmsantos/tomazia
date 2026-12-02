@@ -41,6 +41,8 @@
  */
 import type { Ementa } from "../lib/api/publico";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /** Uma categoria da resposta pública, sem repetir o caminho do tipo gerado. */
 export type CategoriaDaEmenta = Ementa["categorias"][number];
 
@@ -58,18 +60,18 @@ export const NOME_DO_BAR = "Bar da Tomazia";
  * a tabela inteira numa leitura, como a especificação pede.
  */
 export const TEXTOS_DA_EMENTA = {
-  titulo: "Ementa",
+  titulo: "Menu",
   nomeDaBarra: "Categorias",
-  abrirPesquisa: "Pesquisar na ementa",
-  campoDePesquisa: "Pesquisar na ementa",
+  abrirPesquisa: "Pesquisar no menu",
+  campoDePesquisa: "Pesquisar no menu",
   exemploDePesquisa: "Nome do produto",
   fecharPesquisa: "Fechar a pesquisa",
   semResultadosTitulo: "Não encontrei nada com esse nome.",
-  semResultadosLinha: "Tenta outra palavra ou limpa a pesquisa para veres a ementa toda.",
+  semResultadosLinha: "Tenta outra palavra ou limpa a pesquisa para veres o menu todo.",
   limparPesquisa: "Limpar pesquisa",
-  vaziaTitulo: "Ainda não há ementa para mostrar.",
+  vaziaTitulo: "Ainda não há produtos no menu.",
   vaziaLinha: "Pergunta no balcão.",
-  erroTitulo: "Não consegui carregar a ementa.",
+  erroTitulo: "Não consegui carregar o menu.",
   erroSemResposta: "Verifica a ligação e tenta outra vez.",
   erroComResposta: "O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
   tentarOutraVez: "Tentar outra vez",

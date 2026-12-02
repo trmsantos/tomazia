@@ -12,22 +12,24 @@ import { describe, expect, it } from "vitest";
 
 import { TituloDoDestino } from "./TituloDoDestino";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 describe("TituloDoDestino", () => {
   it("é um heading de nível 1 com o texto que recebe", () => {
-    render(<TituloDoDestino>Ementa</TituloDoDestino>);
+    render(<TituloDoDestino>Menu</TituloDoDestino>);
 
-    const titulo = screen.getByRole("heading", { level: 1, name: "Ementa" });
+    const titulo = screen.getByRole("heading", { level: 1, name: "Menu" });
     expect(titulo.tagName).toBe("H1");
   });
 
   it("recebe o foco por programa e não entra na ordem de tabulação", () => {
-    render(<TituloDoDestino>Ementa</TituloDoDestino>);
+    render(<TituloDoDestino>Menu</TituloDoDestino>);
 
     expect(screen.getByRole("heading", { level: 1 })).toHaveAttribute("tabindex", "-1");
   });
 
   it("tem exatamente as classes do R-03 D5", () => {
-    render(<TituloDoDestino>Ementa</TituloDoDestino>);
+    render(<TituloDoDestino>Menu</TituloDoDestino>);
 
     // `font-titulo` traz o peso: nunca com `font-normal|medio|forte` (R-01, 3).
     expect(screen.getByRole("heading", { level: 1 }).getAttribute("class")).toBe(
@@ -36,7 +38,7 @@ describe("TituloDoDestino", () => {
   });
 
   it("não traz style inline", () => {
-    render(<TituloDoDestino>Ementa</TituloDoDestino>);
+    render(<TituloDoDestino>Menu</TituloDoDestino>);
 
     expect(screen.getByRole("heading", { level: 1 })).not.toHaveAttribute("style");
   });

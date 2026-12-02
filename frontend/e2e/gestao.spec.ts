@@ -16,13 +16,15 @@ import { type Rgb, razaoDeContraste } from "./apoio/contraste-do-anel";
 import { instalarLeitorDeCores } from "./apoio/ler-cor";
 import { SEM_EVENTOS } from "../src/testes/eventos";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F4-01 — a gestão a sério no browser: o que o jsdom não vê (layout, 44 px, a
  * barra contra o token, o axe) e os fluxos inteiros (guarda, login, navegação,
  * «Sair»). A API é fingida por `page.route`.
  */
 
-const ROTULOS = ["Início", "Ementa", "Eventos", "Galeria", "Mais"];
+const ROTULOS = ["Início", "Menu", "Eventos", "Galeria", "Mais"];
 
 function navegacao(pagina: Page) {
   return pagina.getByRole("navigation", { name: T.navegacao });
@@ -503,7 +505,7 @@ test.describe("a 1024 × 768", () => {
     expect(caixa?.width).toBeCloseTo(240, 0);
     expect(caixa?.x).toBe(0);
     expect(caixa?.y).toBe(0);
-    await expect(navegacao(page).getByRole("link", { name: "Ementa" })).toHaveAttribute(
+    await expect(navegacao(page).getByRole("link", { name: "Menu" })).toHaveAttribute(
       "aria-current",
       "page",
     );

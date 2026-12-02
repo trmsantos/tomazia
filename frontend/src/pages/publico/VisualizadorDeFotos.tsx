@@ -75,6 +75,13 @@ export function VisualizadorDeFotos({
     };
   }, [indiceAberto]);
 
+  // Um fecho que não veio de nós (o `close()` do `App` ao mudar de página) deixava o
+  // `indiceAberto` definido e o travão no `<body>`. Se o diálogo fechou com o estado
+  // ainda aberto, pede-se o fecho ao dono do estado; é idempotente com o `Esc`.
+  function aoFecharNativo(): void {
+    if (indiceAberto !== null) aoFechar();
+  }
+
   const ultimoIndiceValido = Math.max(fotos.length - 1, 0);
   const indice =
     indiceAberto === null ? 0 : Math.min(Math.max(indiceAberto, 0), ultimoIndiceValido);
@@ -142,6 +149,7 @@ export function VisualizadorDeFotos({
       aria-modal="true"
       aria-labelledby={idDaPosicao}
       onCancel={aoFechar}
+      onClose={aoFecharNativo}
       onClick={aoTocarNoFundo}
       onKeyDown={aoTeclar}
       className="superficie-escura fixed inset-0 m-0 h-full max-h-none w-full max-w-none border-0 bg-fundo p-0 open:flex open:flex-col"

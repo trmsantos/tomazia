@@ -22,6 +22,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TEXTOS_DA_GESTAO as T, abrirEm } from "./testes/gestao";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 const estado = vi.hoisted(() => ({
   carregamentos: 0,
   falhar: false,
@@ -65,16 +67,66 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   document.body.innerHTML = "";
 });
 
 describe("o público abre o App público e nunca carrega a gestão", () => {
-  it.each(["/", "/gestaoX", "/gestao-antiga", "/qualquer", "/ementa"])("%s", async (caminho) => {
-    await arrancar(caminho);
+  it.each(["/", "/gestaoX", "/gestao-antiga", "/qualquer", "/menu", "/ementa"])(
+    "%s",
+    async (caminho) => {
+      await arrancar(caminho);
 
+      expect(await screen.findByText("MARCA DO APP PUBLICO")).toBeInTheDocument();
+      expect(screen.queryByText("MARCA DO APP DA GESTAO")).toBeNull();
+      expect(estado.carregamentos, "o módulo da gestão não pode ser pedido").toBe(0);
+    },
+  );
+});
+
+// P-01 (ADR 0025): o site novo ainda não foi partilhado, isto é proteção barata.
+describe("os endereços antigos com #ementa passam a /menu, antes do primeiro render", () => {
+  it("/#ementa-cafes -> /menu#ementa-cafes, com um replaceState e nenhum pushState", async () => {
+    const substituir = vi.spyOn(history, "replaceState");
+    const empurrar = vi.spyOn(history, "pushState");
+    await arrancar("/#ementa-cafes");
+    // O `abrirEm` também escreve com replaceState: contam-se só as chamadas do main.
+    expect(location.pathname + location.hash).toBe("/menu#ementa-cafes");
+    expect(substituir).toHaveBeenLastCalledWith({ tomazia: 1 }, "", "/menu#ementa-cafes");
+    expect(empurrar).not.toHaveBeenCalled();
     expect(await screen.findByText("MARCA DO APP PUBLICO")).toBeInTheDocument();
-    expect(screen.queryByText("MARCA DO APP DA GESTAO")).toBeNull();
-    expect(estado.carregamentos, "o módulo da gestão não pode ser pedido").toBe(0);
+  });
+
+  it("/#ementa -> /menu, sem fragmento", async () => {
+    await arrancar("/#ementa");
+    expect(location.pathname).toBe("/menu");
+    expect(location.hash).toBe("");
+  });
+
+  // P-01, Menu (Tomás 2026-11-30): o endereço `/ementa` passou a `/menu`.
+  it("/ementa -> /menu, com um replaceState e nenhum pushState", async () => {
+    const substituir = vi.spyOn(history, "replaceState");
+    const empurrar = vi.spyOn(history, "pushState");
+    await arrancar("/ementa?x=1#ementa-cafes");
+    expect(location.pathname + location.search + location.hash).toBe("/menu?x=1#ementa-cafes");
+    expect(substituir).toHaveBeenLastCalledWith({ tomazia: 1 }, "", "/menu?x=1#ementa-cafes");
+    expect(empurrar).not.toHaveBeenCalled();
+    expect(await screen.findByText("MARCA DO APP PUBLICO")).toBeInTheDocument();
+  });
+
+  it("/#eventos fica como está, sem replaceState do main", async () => {
+    const substituir = vi.spyOn(history, "replaceState");
+    await arrancar("/#eventos");
+    expect(location.pathname + location.hash).toBe("/#eventos");
+    expect(substituir).not.toHaveBeenCalledWith({ tomazia: 1 }, "", expect.anything());
+  });
+
+  it("/gestao#ementa fica como está e abre a gestão", async () => {
+    const substituir = vi.spyOn(history, "replaceState");
+    await arrancar("/gestao#ementa");
+    expect(await screen.findByText("MARCA DO APP DA GESTAO")).toBeInTheDocument();
+    expect(location.pathname + location.hash).toBe("/gestao#ementa");
+    expect(substituir).not.toHaveBeenCalledWith({ tomazia: 1 }, "", expect.anything());
   });
 });
 

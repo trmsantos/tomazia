@@ -740,7 +740,13 @@ export function EmentaGestao(): ReactElement {
               parado={ocupadoComOrdem}
               aoMudar={setTermo}
             />
-            <p role="status" className="min-h-contagem text-nota text-texto-suave">
+            {/*
+             * Sem `min-h-contagem` (R-03, ronda 1 da Task 15): no público a reserva
+             * evita o salto da contagem que chega 500 ms depois; aqui chega no mesmo
+             * render que o filtro e a reserva só deixava um buraco de ~40 px. O `<p>`
+             * fica no DOM vazio, para o `role="status"` existir antes do texto.
+             */}
+            <p role="status" className="text-nota text-texto-suave">
               {comTermo && totalEncontrado > 0 && fase.estado === "pronta"
                 ? encontrados(totalEncontrado)
                 : ""}

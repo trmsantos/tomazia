@@ -38,6 +38,8 @@ import {
   type ServidorDeDefinicoes,
 } from "./apoio/gestao-definicoes";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F4-05a — as definições da gestão no browser, a 390 × 844 com toque (e a
  * 1024 × 768 para o rato). API fingida com **estado partilhado** entre
@@ -422,7 +424,7 @@ test.describe("sair com alterações por guardar", () => {
     await abrir(page);
     await campo(page, T.etiquetaRede).fill("alterada");
 
-    await navegacao(page).getByRole("link", { name: "Ementa" }).tap();
+    await navegacao(page).getByRole("link", { name: "Menu" }).tap();
     const dialogo = page.getByRole("dialog", { name: T.saidaTitulo });
     await expect(dialogo).toBeVisible();
     await expect(dialogo).toContainText(T.saidaLinha);
@@ -434,9 +436,9 @@ test.describe("sair com alterações por guardar", () => {
     expect(new URL(page.url()).pathname).toBe("/gestao/mais/definicoes");
     await expect(campo(page, T.etiquetaRede)).toHaveValue("alterada");
 
-    await navegacao(page).getByRole("link", { name: "Ementa" }).tap();
+    await navegacao(page).getByRole("link", { name: "Menu" }).tap();
     await page.getByRole("dialog").getByRole("button", { name: T.saidaSair }).tap();
-    await expect(page.getByRole("heading", { level: 1, name: "Ementa" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
     expect(new URL(page.url()).pathname).toBe("/gestao/ementa");
   });
 
@@ -461,8 +463,8 @@ test.describe("sair com alterações por guardar", () => {
 
   test("sem alterações, vai direto", async ({ page }) => {
     await abrir(page);
-    await navegacao(page).getByRole("link", { name: "Ementa" }).tap();
-    await expect(page.getByRole("heading", { level: 1, name: "Ementa" })).toBeVisible();
+    await navegacao(page).getByRole("link", { name: "Menu" }).tap();
+    await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 });
@@ -662,7 +664,7 @@ test.describe("alvos de 44 × 44 (Q-04) e foco visível, a 390 × 844", () => {
     await exigir44("interruptor da folha", page.getByRole("dialog").locator("label").first());
     await page.getByRole("dialog").getByRole("button", { name: T.cancelar }).tap();
 
-    await navegacao(page).getByRole("link", { name: "Ementa" }).tap();
+    await navegacao(page).getByRole("link", { name: "Menu" }).tap();
     for (const nome of [T.saidaSair, T.saidaContinuar]) {
       await exigir44(nome, page.getByRole("dialog").getByRole("button", { name: nome }));
     }
@@ -710,7 +712,7 @@ test.describe("nenhum style inline", () => {
     await grupo(page, "terca").getByRole("button", { name: T.copiarParaOutrosDias }).tap();
     expect(await semEstilo(page)).toBe(0);
     await page.getByRole("dialog").getByRole("button", { name: T.cancelar }).tap();
-    await navegacao(page).getByRole("link", { name: "Ementa" }).tap();
+    await navegacao(page).getByRole("link", { name: "Menu" }).tap();
     expect(await semEstilo(page)).toBe(0);
   });
 });
@@ -739,7 +741,7 @@ test.describe("rato, 1024 × 768", () => {
     expect(pedidosDe(servidor, "PUT")).toHaveLength(1);
 
     await campo(page, T.etiquetaRede).fill("outra");
-    await navegacao(page).getByRole("link", { name: "Ementa" }).click();
+    await navegacao(page).getByRole("link", { name: "Menu" }).click();
     await expect(page.getByRole("dialog", { name: T.saidaTitulo })).toBeVisible();
     await semViolacoesGraves(page, "folha de saída a 1024");
   });

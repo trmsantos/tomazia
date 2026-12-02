@@ -6,6 +6,8 @@ import { guardar } from "./apoio/capturas";
 import { fingirApiDeSessao } from "./apoio/gestao";
 import { fingirApiDeEmenta } from "./apoio/gestao-ementa";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F4-02 — as capturas que a revisão ui-ux e o PR abrem (390 × 844 e 1024 × 768).
  * Não comparam com imagem de referência. Vão para `test-results/capturas/`.
@@ -20,7 +22,7 @@ async function abrir(
   const sessao = await fingirApiDeSessao(page, { sessaoAberta: true });
   await fingirApiDeEmenta(page, { sessao, ...opcoes });
   await page.goto(caminho);
-  await expect(page.getByRole("heading", { level: 1, name: "Ementa" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Menu" })).toBeVisible();
 }
 
 async function mudarPreco(page: Page, valor: string): Promise<void> {

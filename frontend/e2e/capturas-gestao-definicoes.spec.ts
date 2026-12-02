@@ -17,6 +17,8 @@ import { guardar } from "./apoio/capturas";
 import { fingirApiDeSessao } from "./apoio/gestao";
 import { fingirApiDeDefinicoes, type Falha } from "./apoio/gestao-definicoes";
 
+// P-01, Menu (Tomás 2026-11-30): o texto visível diz «menu» e o endereço é `/menu`; os nomes internos ficam.
+
 /**
  * F4-05a — as capturas que a revisão ui-ux e o PR abrem (390 × 844 e 1024 × 768).
  * Não comparam com imagem de referência. Vão para `test-results/capturas/`.
@@ -92,7 +94,7 @@ async function sequencia(page: Page, tamanho: "390" | "1024"): Promise<void> {
   // Folha de saída.
   await page
     .getByRole("navigation", { name: "Gestão" })
-    .getByRole("link", { name: "Ementa" })
+    .getByRole("link", { name: "Menu" })
     .click();
   await expect(page.getByRole("dialog", { name: T.saidaTitulo })).toBeVisible();
   await tirar(page, "folha-sair", tamanho);
