@@ -10,6 +10,13 @@ import { CampoDeHora } from "../definicoes/CampoDeHora";
 import { definirGuardaDeSaida } from "../navegacao";
 import { CampoDeData } from "./CampoDeData";
 import {
+  type AvisoDoCartaz,
+  CartazDoEvento,
+  type CartazEscolhido,
+  type MotivoDeRecarregar,
+  type OcupacaoDoCartaz,
+} from "./CartazDoEvento";
+import {
   type CampoDoFormulario,
   corpoDoPatch,
   corpoDoPost,
@@ -35,9 +42,17 @@ import { TEXTOS } from "./textos";
  *    evento): quem grava recarrega a lista e a folha diz o que encontrou.
  *  - **Editar**: pré-preenchida com a hora **de Lisboa**; o `PATCH` leva só o que mudou; um
  *    rascunho tem os dois botões, um publicado só «Guardar alterações» (nunca despublica); o
- *    estado muda-se pelo interruptor da linha. O cartaz só se lê.
+ *    estado muda-se pelo interruptor da linha.
+ *  - **O cartaz, ao editar** (F4-07, ADR 0028; `docs/ecras/F4-07.md`): a secção `CartazDoEvento`
+ *    envia, troca e retira **na hora**, à parte de «Guardar alterações». O evento que volta
+ *    atualiza a folha (o `aberto`) sem a remontar (a `key` é o id), por isso o que se escreveu
+ *    fica. O `escolhido` (o ficheiro preparado e ainda não enviado) guarda-se aqui, por abertura.
+ *    Com um escolhido, guardar não faz pedido: a secção diz porquê e o foco vai a «Enviar
+ *    cartaz» (6.5). A preparar, os botões de guardar param; a enviar, para também tudo o que
+ *    fecha a folha (6.2).
  *  - **Sair com alterações** (7.6): a guarda de saída da F4-05a, mais uma pergunta numa segunda
- *    folha empilhada para «Cancelar», `Esc` e a cortina.
+ *    folha empilhada para «Cancelar», `Esc` e a cortina. Conta o cartaz escolhido e não enviado
+ *    (e a preparar), nunca um já enviado; a linha da pergunta diz o que se perde (F4-07 9).
  *
  * A validação é só ao guardar, com o foco no primeiro campo com erro. A `mensagem` do backend
  * nunca aparece: um 422 com `campo` vira a frase do campo.
@@ -58,7 +73,13 @@ export type ResultadoDaFolha =
 /** Uma linha de erro que vem de fora da folha (a eliminação que falhou), com identidade própria. */
 export type FalhaDeFora = { texto: string };
 
-type SaidaPendente = { seguir: () => void; modo: ModoDaFolha };
+/** A pergunta de sair é desta abertura (`chave`) e diz o que se perde (`linha`). */
+type SaidaPendente = { seguir: () => void; chave: string; linha: string };
+
+/** Uma abertura da folha: o evento (pelo id) ou «criar». Igual à `key` do formulário. */
+function chaveDe(modo: ModoDaFolha): string {
+  return modo.tipo === "editar" ? `editar-${String(modo.evento.id)}` : "criar";
+}
 
 const FUSO_DO_BAR = "Europe/Lisbon";
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -76,6 +97,10 @@ export function FolhaDoEvento({
   aoCriar,
   aoEditar,
   aoPedirEliminar,
+  noSite,
+  aoMudarCartaz,
+  aoDesatualizarCartaz,
+  aoPerderSessao,
 }: {
   /** `null` = fechada. */
   modo: ModoDaFolha | null;
@@ -85,11 +110,31 @@ export function FolhaDoEvento({
   aoCriar: (novo: NovoEvento) => Promise<ResultadoDaFolha>;
   aoEditar: (evento: EventoGestao, corpo: AlteracaoDeEvento) => Promise<ResultadoDaFolha>;
   aoPedirEliminar: (evento: EventoGestao) => void;
+  /** O evento aberto está publicado e nos Próximos (a lista é que sabe): o aviso do cartaz leva a frase do minuto. */
+  noSite: boolean;
+  /** O cartaz foi enviado, trocado ou retirado: o evento que o servidor devolveu. */
+  aoMudarCartaz: (atualizado: EventoGestao, aviso: AvisoDoCartaz) => void;
+  /** `404` no cartaz (fechar e recarregar) ou `409` (recarregar e ficar). */
+  aoDesatualizarCartaz: (motivo: MotivoDeRecarregar) => void;
+  aoPerderSessao: () => void;
 }): ReactElement {
+  const chave = modo === null ? null : chaveDe(modo);
   const [pendente, setSaida] = useState<SaidaPendente | null>(null);
-  // A pergunta é desta abertura da folha: uma folha que fecha por fora (um 404, um sucesso)
-  // leva-a consigo, e a abertura seguinte (um `modo` novo) nunca a herda.
-  const saida = pendente !== null && pendente.modo === modo ? pendente : null;
+  const [escolhidoDe, setEscolhidoDe] = useState<{
+    chave: string;
+    escolhido: CartazEscolhido;
+  } | null>(null);
+  // Fechada a folha, a pergunta e o cartaz escolhido vão com ela: a abertura seguinte, mesmo do
+  // mesmo evento, começa limpa.
+  if (modo === null && (pendente !== null || escolhidoDe !== null)) {
+    setSaida(null);
+    setEscolhidoDe(null);
+  }
+  // A pergunta é desta abertura da folha. Pela `chave` e não pelo objeto `modo`: enviar o cartaz
+  // traz um evento novo para a mesma abertura, e isso não é outra folha.
+  const saida = pendente !== null && pendente.chave === chave ? pendente : null;
+  const escolhido =
+    escolhidoDe !== null && escolhidoDe.chave === chave ? escolhidoDe.escolhido : null;
   // O formulário regista aqui o seu «fechar com pergunta»: quem fecha a `Folha` (Esc, cortina,
   // a cruz) é de fora dele, mas quem sabe se há alterações é ele.
   const pedirFechar = useRef<(() => void) | null>(null);
@@ -114,8 +159,9 @@ export function FolhaDoEvento({
       >
         {modo !== null && (
           <Formulario
-            // Cada abertura é um formulário novo: nada do que se escreveu antes volta.
-            key={modo.tipo === "editar" ? `editar-${String(modo.evento.id)}` : "criar"}
+            // Cada abertura é um formulário novo: nada do que se escreveu antes volta. A `key` é
+            // o id e não o evento: o cartaz enviado muda o `aberto` sem remontar (F4-07).
+            key={chaveDe(modo)}
             aberto={modo.tipo === "editar" ? modo.evento : null}
             agora={agora}
             falhaDeFora={falhaDeFora}
@@ -123,8 +169,16 @@ export function FolhaDoEvento({
             aoCriar={aoCriar}
             aoEditar={aoEditar}
             aoPedirEliminar={aoPedirEliminar}
-            aoPedirSaida={(seguir) => {
-              setSaida({ seguir, modo });
+            escolhido={escolhido}
+            aoEscolher={(novo) => {
+              setEscolhidoDe(novo === null ? null : { chave: chaveDe(modo), escolhido: novo });
+            }}
+            noSite={noSite}
+            aoMudarCartaz={aoMudarCartaz}
+            aoDesatualizarCartaz={aoDesatualizarCartaz}
+            aoPerderSessao={aoPerderSessao}
+            aoPedirSaida={(seguir, linha) => {
+              setSaida({ seguir, chave: chaveDe(modo), linha });
             }}
             registarFechar={(fechar) => {
               pedirFechar.current = fechar;
@@ -143,7 +197,7 @@ export function FolhaDoEvento({
       >
         {saida !== null && (
           <>
-            <p>{TEXTOS.saidaLinha}</p>
+            <p>{saida.linha}</p>
             <Botao
               variante="perigo"
               larguraTotal
@@ -188,6 +242,12 @@ function Formulario({
   aoCriar,
   aoEditar,
   aoPedirEliminar,
+  escolhido,
+  aoEscolher,
+  noSite,
+  aoMudarCartaz,
+  aoDesatualizarCartaz,
+  aoPerderSessao,
   aoPedirSaida,
   registarFechar,
 }: {
@@ -198,7 +258,14 @@ function Formulario({
   aoCriar: (novo: NovoEvento) => Promise<ResultadoDaFolha>;
   aoEditar: (evento: EventoGestao, corpo: AlteracaoDeEvento) => Promise<ResultadoDaFolha>;
   aoPedirEliminar: (evento: EventoGestao) => void;
-  aoPedirSaida: (seguir: () => void) => void;
+  escolhido: CartazEscolhido | null;
+  aoEscolher: (escolhido: CartazEscolhido | null) => void;
+  noSite: boolean;
+  aoMudarCartaz: (atualizado: EventoGestao, aviso: AvisoDoCartaz) => void;
+  aoDesatualizarCartaz: (motivo: MotivoDeRecarregar) => void;
+  aoPerderSessao: () => void;
+  /** `linha`: o que se perde (F4-07 9). */
+  aoPedirSaida: (seguir: () => void, linha: string) => void;
   registarFechar: (fechar: (() => void) | null) => void;
 }): ReactElement {
   const base = useId();
@@ -220,6 +287,12 @@ function Formulario({
   const [foco, setFoco] = useState<{ campo: CampoDoFormulario | "geral" } | null>(null);
   const [falhaVista, setFalhaVista] = useState(falhaDeFora);
   const geral = useRef<HTMLDivElement>(null);
+  // O que a secção do cartaz está a fazer (F4-07 4, 6.2). Em estado para desenhar os botões e num
+  // `ref` para os guardas lerem já, sem esperar pelo desenho seguinte.
+  const [ocupacao, setOcupacao] = useState<OcupacaoDoCartaz>("livre");
+  const ocupacaoAgora = useRef<OcupacaoDoCartaz>("livre");
+  // Cada «Guardar» com um cartaz por enviar é um pedido novo à secção (6.5).
+  const [pedidoDeEnvio, setPedidoDeEnvio] = useState(0);
 
   // Uma falha que veio de fora (eliminar com 5xx) entra na linha de estado, uma vez.
   if (falhaDeFora !== falhaVista) {
@@ -238,26 +311,35 @@ function Formulario({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [foco]);
 
-  const ha = haAlteracoes(f, aberto);
+  // A preparar conta como escolhido (F4-07 9): o ficheiro já saiu do seletor.
+  const cartazPorGuardar = escolhido !== null || ocupacao === "a-preparar";
+  const camposMudaram = haAlteracoes(f, aberto, false);
+  const ha = haAlteracoes(f, aberto, cartazPorGuardar);
+  let linhaDaSaida: string = TEXTOS.saidaLinha;
+  if (cartazPorGuardar)
+    linhaDaSaida = camposMudaram ? TEXTOS.saidaLinhaTudo : TEXTOS.saidaLinhaCartaz;
 
   // --- Sair com alterações por guardar --------------------------------------
 
   const aoFecharAgora = useRef(aoFechar);
   const aoPedirSaidaAgora = useRef(aoPedirSaida);
   const haAgora = useRef(ha);
+  const linhaAgora = useRef(linhaDaSaida);
   const aGuardarAgora = useRef(aGuardar);
   useEffect(() => {
     aoFecharAgora.current = aoFechar;
     aoPedirSaidaAgora.current = aoPedirSaida;
     haAgora.current = ha;
+    linhaAgora.current = linhaDaSaida;
     aGuardarAgora.current = aGuardar;
   });
 
   /** «Cancelar», `Esc`, a cortina e a cruz: com alterações pergunta; a meio de um pedido, espera. */
   function fecharComPergunta(): void {
-    // A folha não fecha antes da resposta de um pedido que já partiu.
-    if (aGuardarAgora.current) return;
-    if (haAgora.current) aoPedirSaidaAgora.current(aoFecharAgora.current);
+    // A folha não fecha antes da resposta de um pedido que já partiu: o `PATCH` ou o `PUT` do
+    // cartaz (fechar a meio deixava o ecrã sem saber se o cartaz chegou, F4-07 6.2).
+    if (aGuardarAgora.current || ocupacaoAgora.current === "a-enviar") return;
+    if (haAgora.current) aoPedirSaidaAgora.current(aoFecharAgora.current, linhaAgora.current);
     else aoFecharAgora.current();
   }
 
@@ -274,7 +356,7 @@ function Formulario({
   useEffect(() => {
     if (!ha) return;
     definirGuardaDeSaida((seguir) => {
-      aoPedirSaidaAgora.current(seguir);
+      aoPedirSaidaAgora.current(seguir, linhaAgora.current);
       return true;
     });
     const aoDescarregar = (evento: BeforeUnloadEvent): void => {
@@ -307,6 +389,14 @@ function Formulario({
 
   async function guardar(intencao: Intencao): Promise<void> {
     if (aGuardar) return;
+    // A preparar ou a enviar o cartaz, os botões de guardar estão parados (F4-07 4, 6.2).
+    if (ocupacaoAgora.current !== "livre") return;
+    // Um cartaz escolhido e não enviado: nenhum pedido. «Guardar alterações» sem alterações
+    // fechava a folha e largava-o sem pergunta; a secção diz porquê e foca «Enviar cartaz» (6.5).
+    if (aberto !== null && escolhido !== null) {
+      setPedidoDeEnvio((n) => n + 1);
+      return;
+    }
     // `value === ""` com `validity.badInput` não dispara `change` (de vazio para vazio): lê-se
     // do DOM aqui, para «escreveu metade» nunca se ler como «não escreveu» (regra 10).
     const lido: EstadoDoFormulario = {
@@ -411,7 +501,7 @@ function Formulario({
       <Botao
         variante={intencao === "rascunho" ? "secundario" : "principal"}
         larguraTotal
-        desativado={aGuardar}
+        desativado={aGuardar || ocupacao !== "livre"}
         aTrabalhar={aGuardar && emCurso === intencao}
         textoATrabalhar={TEXTOS.aGuardar}
         onClick={() => {
@@ -471,13 +561,34 @@ function Formulario({
         </p>
       )}
 
+      {aberto !== null && (
+        <CartazDoEvento
+          evento={aberto}
+          escolhido={escolhido}
+          aoEscolher={aoEscolher}
+          erroInicial={null}
+          noSite={noSite}
+          aoMudar={aoMudarCartaz}
+          aoPerderSessao={aoPerderSessao}
+          aoDesatualizar={aoDesatualizarCartaz}
+          aoMudarOcupacao={(nova) => {
+            ocupacaoAgora.current = nova;
+            setOcupacao(nova);
+          }}
+          pedidoDeEnvio={pedidoDeEnvio}
+        />
+      )}
+
       <PreVisualizacao
         titulo={f.titulo}
         descricao={f.descricao}
         inicio={inicioDoCartao}
         agora={agora}
         publicado={publicado}
-        temCartaz={aberto !== null && aberto.imagem !== null && aberto.imagem !== ""}
+        // O cartaz atual ou o escolhido por enviar (F4-07 3.3).
+        temCartaz={
+          (aberto !== null && aberto.imagem !== null && aberto.imagem !== "") || escolhido !== null
+        }
       />
 
       {aberto !== null && (
@@ -502,7 +613,11 @@ function Formulario({
           {botaoDeGuardar("rascunho", TEXTOS.guardarRascunho)}
         </>
       )}
-      <Botao larguraTotal desativado={aGuardar} onClick={fecharComPergunta}>
+      <Botao
+        larguraTotal
+        desativado={aGuardar || ocupacao === "a-enviar"}
+        onClick={fecharComPergunta}
+      >
         {TEXTOS.cancelar}
       </Botao>
 
@@ -511,8 +626,9 @@ function Formulario({
           <Botao
             variante="perigo"
             larguraTotal
-            desativado={aGuardar}
+            desativado={aGuardar || ocupacao === "a-enviar"}
             onClick={() => {
+              if (ocupacaoAgora.current === "a-enviar") return;
               aoPedirEliminar(aberto);
             }}
           >

@@ -37,7 +37,7 @@ import {
   tocar,
   tocarDuasVezes,
 } from "../../../testes/comum-gestao";
-import { type CartazEscolhido, CartazDoEvento } from "./CartazDoEvento";
+import { type CartazEscolhido, CartazDoEvento, type OcupacaoDoCartaz } from "./CartazDoEvento";
 import { TEXTOS } from "./textos";
 
 vi.mock("../../../lib/api/gestao-eventos", async (importOriginal) => ({
@@ -72,6 +72,7 @@ const aoEscolher = vi.fn<(e: CartazEscolhido | null) => void>();
 const aoMudar = vi.fn<(e: EventoGestao, aviso: "enviado" | "trocado" | "retirado") => void>();
 const aoPerderSessao = vi.fn<() => void>();
 const aoDesatualizar = vi.fn<(motivo: "evento-inexistente" | "cartaz-mudou") => void>();
+const aoMudarOcupacao = vi.fn<(o: OcupacaoDoCartaz) => void>();
 /** O evento que a lista traz quando recarrega (409). */
 let recarregado: EventoGestao | null = null;
 
@@ -80,11 +81,13 @@ function Banco({
   escolhido: escolhidoInicial = null,
   erroInicial = null,
   noSite = true,
+  pedidoDeEnvio = 0,
 }: {
   evento: EventoGestao | null;
   escolhido?: CartazEscolhido | null;
   erroInicial?: string | null;
   noSite?: boolean;
+  pedidoDeEnvio?: number;
 }): ReactElement {
   const [evento, setEvento] = useState(inicial);
   const [escolhido, setEscolhido] = useState(escolhidoInicial);
@@ -103,6 +106,8 @@ function Banco({
         setEvento(atualizado);
       }}
       aoPerderSessao={aoPerderSessao}
+      aoMudarOcupacao={aoMudarOcupacao}
+      pedidoDeEnvio={pedidoDeEnvio}
       aoDesatualizar={(motivo) => {
         aoDesatualizar(motivo);
         if (motivo === "cartaz-mudou" && recarregado !== null) setEvento(recarregado);
@@ -124,6 +129,7 @@ beforeEach(() => {
     aoMudar,
     aoPerderSessao,
     aoDesatualizar,
+    aoMudarOcupacao,
   ]) {
     f.mockReset();
   }
@@ -960,5 +966,101 @@ describe("nenhum dourado (R-03 D1)", () => {
     expect(secao().innerHTML).not.toMatch(/dourad/);
     await escolher();
     expect(secao().innerHTML).not.toMatch(/dourad/);
+  });
+});
+
+// F4-07, Task 10: o que a folha do evento precisa de saber e de pedir à secção.
+
+describe("`aoMudarOcupacao`: a folha sabe quando a secção prepara ou envia (4, 6.2)", () => {
+  function ultimas(): OcupacaoDoCartaz[] {
+    return aoMudarOcupacao.mock.calls.map(([o]) => o);
+  }
+
+  it("livre → a-preparar → livre ao escolher; → a-enviar → livre ao enviar", async () => {
+    montar({ evento: eventoDeTeste() });
+    expect(ultimas().at(-1)).toBe("livre");
+    const reducao = pendente<Awaited<ReturnType<typeof imagens.reduzir>>>();
+    reduzirFalso.mockReturnValueOnce(reducao.promessa);
+    await escolherSemEsperar();
+    expect(ultimas().at(-1)).toBe("a-preparar");
+    await act(async () => {
+      reducao.resolver({ estado: "reduzida", ficheiro: REDUZIDA });
+      await Promise.resolve();
+    });
+    for (let i = 0; i < 10 && aPreparar(); i += 1) await umaTarefa();
+    await assentar();
+    expect(ultimas().at(-1)).toBe("livre");
+
+    const envio = pendente<EventoGestao>();
+    enviarFalso.mockReturnValueOnce(envio.promessa);
+    await tocar(botaoDaSecao(TEXTOS.enviarCartaz));
+    expect(ultimas().at(-1)).toBe("a-enviar");
+    await act(async () => {
+      envio.resolver(eventoDeTeste({ imagem: NOME_NOVO }));
+      await Promise.resolve();
+    });
+    await assentar();
+    expect(ultimas().at(-1)).toBe("livre");
+  });
+
+  it("uma preparação que falha volta a livre", async () => {
+    reduzirFalso.mockResolvedValueOnce({ estado: "nao-descodificou" });
+    montar({ evento: eventoDeTeste() });
+    await escolher();
+    expect(ultimas().at(-1)).toBe("livre");
+  });
+
+  it("não repete a mesma ocupação a cada desenho", async () => {
+    montar({ evento: eventoDeTeste() });
+    await escolher();
+    const antes = aoMudarOcupacao.mock.calls.length;
+    await tocar(botaoDaSecao(TEXTOS.deixarSemCartaz));
+    expect(aoMudarOcupacao.mock.calls.length).toBe(antes);
+  });
+});
+
+describe("`pedidoDeEnvio`: guardar com um cartaz por enviar (6.5)", () => {
+  function Pedinte({ evento }: { evento: EventoGestao | null }): ReactElement {
+    const [pedido, setPedido] = useState(0);
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            setPedido((n) => n + 1);
+          }}
+        >
+          Guardar de fora
+        </button>
+        <Banco evento={evento} pedidoDeEnvio={pedido} />
+      </>
+    );
+  }
+
+  it("com um escolhido: a frase na linha de erro e o foco em «Enviar cartaz», a cada pedido", async () => {
+    render(<Pedinte evento={eventoDeTeste()} />);
+    await escolher();
+    await tocar(screen.getByRole("button", { name: "Guardar de fora" }));
+    expect(linhaDeErro()).toHaveTextContent(TEXTOS.cartazPorEnviar);
+    expect(document.activeElement).toBe(botaoDaSecao(TEXTOS.enviarCartaz));
+    expect(enviarFalso).not.toHaveBeenCalled();
+
+    screen.getByRole("button", { name: "Guardar de fora" }).focus();
+    await tocar(screen.getByRole("button", { name: "Guardar de fora" }));
+    expect(document.activeElement).toBe(botaoDaSecao(TEXTOS.enviarCartaz));
+  });
+
+  it("sem escolhido, ou ao criar, o pedido não mostra nada", async () => {
+    render(<Pedinte evento={eventoDeTeste()} />);
+    await tocar(screen.getByRole("button", { name: "Guardar de fora" }));
+    expect(linhaDeErro()).toBeNull();
+  });
+
+  it("a frase limpa-se ao enviar com sucesso", async () => {
+    render(<Pedinte evento={eventoDeTeste()} />);
+    await escolher();
+    await tocar(screen.getByRole("button", { name: "Guardar de fora" }));
+    await tocar(botaoDaSecao(TEXTOS.enviarCartaz));
+    expect(linhaDeErro()).toBeNull();
   });
 });

@@ -45,6 +45,14 @@ export type AvisoDoCartaz = "enviado" | "trocado" | "retirado";
 /** O que a secção não resolve sozinha: a lista tem de recarregar. */
 export type MotivoDeRecarregar = "evento-inexistente" | "cartaz-mudou";
 
+/**
+ * O que a secção está a fazer, para a folha de cima (4, 6.2, 9): **a preparar**, os botões de
+ * guardar o evento ficam inertes e a guarda de saída conta o cartaz como escolhido; **a enviar**,
+ * fica inerte também tudo o que fecha a folha. Retirar não entra: a folha de retirar já cobre a de
+ * baixo (é modal), e é ela que fica parada a meio do `DELETE`.
+ */
+export type OcupacaoDoCartaz = "livre" | "a-preparar" | "a-enviar";
+
 type AlvoDeFoco = "campo" | "enviar" | "retirar" | "erro";
 type Erro = { texto: string; daImagem: boolean };
 type Retirar = { aberta: boolean; ocupado: boolean; erro: string | null };
@@ -73,6 +81,8 @@ export function CartazDoEvento({
   aoMudar,
   aoPerderSessao,
   aoDesatualizar,
+  aoMudarOcupacao,
+  pedidoDeEnvio = 0,
 }: {
   /** `null` ao criar: só escolhe e pré-visualiza, nunca pede nada. */
   evento: EventoGestao | null;
@@ -90,6 +100,13 @@ export function CartazDoEvento({
   aoPerderSessao: () => void;
   /** `404` (fecha a folha e recarrega) ou `409` (recarrega; a secção fica com o erro). */
   aoDesatualizar: (motivo: MotivoDeRecarregar) => void;
+  /** Chamada só quando a ocupação muda (e uma vez ao montar, com `"livre"`). */
+  aoMudarOcupacao?: (ocupacao: OcupacaoDoCartaz) => void;
+  /**
+   * Um contador da folha: cada valor novo é um «Guardar» tocado com um cartaz escolhido e não
+   * enviado (6.5). Com um escolhido, a secção mostra `cartazPorEnviar` e foca «Enviar cartaz».
+   */
+  pedidoDeEnvio?: number;
 }): ReactElement {
   const base = useId();
   const idDoTitulo = `${base}-titulo`;
@@ -120,10 +137,29 @@ export function CartazDoEvento({
   const ocupadoAgora = useRef(false);
   const vivo = useRef(true);
   const escolhidoAgora = useRef(escolhido);
+  const aoMudarOcupacaoAgora = useRef(aoMudarOcupacao);
+  const [pedidoVisto, setPedidoVisto] = useState(pedidoDeEnvio);
 
   useEffect(() => {
     escolhidoAgora.current = escolhido;
+    aoMudarOcupacaoAgora.current = aoMudarOcupacao;
   });
+
+  // Guardar o evento com um cartaz por enviar (6.5): a folha não faz pedido e pede aqui a frase e
+  // o foco. Lê-se durante o desenho (como a `falhaDeFora` da folha), uma vez por pedido.
+  if (pedidoDeEnvio !== pedidoVisto) {
+    setPedidoVisto(pedidoDeEnvio);
+    if (evento !== null && escolhido !== null && !aPreparar && !aEnviar) {
+      setErro({ texto: TEXTOS.cartazPorEnviar, daImagem: false });
+      setSucesso(null);
+      setFoco({ alvo: "enviar" });
+    }
+  }
+
+  const ocupacao: OcupacaoDoCartaz = aEnviar ? "a-enviar" : aPreparar ? "a-preparar" : "livre";
+  useEffect(() => {
+    aoMudarOcupacaoAgora.current?.(ocupacao);
+  }, [ocupacao]);
 
   useEffect(() => {
     vivo.current = true;

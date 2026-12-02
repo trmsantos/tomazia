@@ -32,6 +32,7 @@ import {
   type ModoDaFolha,
   type ResultadoDaFolha,
 } from "./FolhaDoEvento";
+import type { MotivoDeRecarregar } from "./CartazDoEvento";
 import { FolhaDuplicar } from "./FolhaDuplicar";
 import { FolhaEliminarEvento } from "./FolhaEliminarEvento";
 import type { CampoDoFormulario } from "./formulario";
@@ -54,6 +55,12 @@ import { ERRO_422_POR_CAMPO, TEXTOS } from "./textos";
  *  - as três listas são do servidor (o corte do dia do bar, ADR 0010): depois de cada gravação
  *    com sucesso a lista **recarrega**, e é a lista recarregada que diz em que parte o evento
  *    ficou — e, por isso, que aviso se dá. O ecrã nunca classifica um evento sozinho.
+ *
+ * **O cartaz** (F4-07, ADR 0028) muda-se dentro da folha de editar, na hora. O evento que o
+ * servidor devolve substitui o da lista **na parte onde já estava** (o cartaz não muda o evento de
+ * parte) e o da folha aberta, sem a fechar; o aviso fica na secção, não no `AvisoTemporario`
+ * (tapado pela folha modal). Um `404` fecha a folha e recarrega, como o `PATCH`; um `409`
+ * recarrega e a folha fica, com o evento que a lista trouxe.
  *
  * **O «agora» lê-se num só sítio**: ao montar e no `visibilitychange`. Nenhuma função de
  * `eventos/` lê o relógio; o `agora` entra por argumento.
@@ -658,6 +665,54 @@ export function EventosGestao(): ReactElement {
     return erroDaFolha(r.falha, TEXTOS.semRespostaGuardar);
   }
 
+  // --- O cartaz (F4-07) -----------------------------------------------------
+
+  /** O evento que o servidor devolveu, no lugar do de antes, na parte da lista onde estava. */
+  function substituirNaLista(atualizado: EventoGestao): void {
+    const mexer = (e: EventoGestao): EventoGestao => (e.id === atualizado.id ? atualizado : e);
+    const nova: ListaDeEventos = {
+      proximos: listaAgora.current.proximos.map(mexer),
+      rascunhos: listaAgora.current.rascunhos.map(mexer),
+      arquivo: listaAgora.current.arquivo.map(mexer),
+    };
+    listaAgora.current = nova;
+    setLista(nova);
+  }
+
+  /** A folha aberta passa a mostrar este evento, se for o dela; a `key` (o id) não muda. */
+  function atualizarAFolha(atualizado: EventoGestao): void {
+    setFolha((f) =>
+      f?.tipo === "editar" && f.evento.id === atualizado.id ? { ...f, evento: atualizado } : f,
+    );
+  }
+
+  function aoMudarCartaz(atualizado: EventoGestao): void {
+    substituirNaLista(atualizado);
+    atualizarAFolha(atualizado);
+  }
+
+  async function aoDesatualizarCartaz(motivo: MotivoDeRecarregar): Promise<void> {
+    if (motivo === "evento-inexistente") {
+      fecharFolha();
+      mostrar("erro", TEXTOS.jaNaoExiste);
+      await recarregar();
+      return;
+    }
+    // `409`: o cartaz mudou noutro aparelho. A folha fica; a lista diz qual ficou.
+    const id = folha?.tipo === "editar" ? folha.evento.id : null;
+    const lido = await recarregar();
+    if (!lido.ok || id === null) return;
+    const l = lido.lista;
+    const noServidor = [...l.proximos, ...l.rascunhos, ...l.arquivo].find((e) => e.id === id);
+    if (noServidor !== undefined) {
+      atualizarAFolha(noServidor);
+      return;
+    }
+    // Eliminado entretanto: como o 404.
+    fecharFolha();
+    mostrar("erro", TEXTOS.jaNaoExiste);
+  }
+
   // --- Eliminar -------------------------------------------------------------
 
   async function confirmarEliminar(): Promise<void> {
@@ -923,6 +978,13 @@ export function EventosGestao(): ReactElement {
         aoPedirEliminar={(evento) => {
           setEliminarAberto(evento);
         }}
+        // Publicado e nos Próximos: a parte da lista, que só o servidor decide (ADR 0010).
+        noSite={folha?.tipo === "editar" && ondeEsta(lista, folha.evento.id)?.parte === "proximos"}
+        aoMudarCartaz={aoMudarCartaz}
+        aoDesatualizarCartaz={(motivo) => {
+          void aoDesatualizarCartaz(motivo);
+        }}
+        aoPerderSessao={aoPerderSessao}
       />
 
       <FolhaDuplicar
