@@ -461,6 +461,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Faz:** upload do cartaz na folha do evento, validação e redimensionamento no backend com Pillow como nas fotos da F2-06, e retirar o cartaz.
 - **Feito quando:** um cartaz enviado aparece no cartão público e um ficheiro que não é imagem é recusado — teste em `backend/tests/seguranca/`.
 - **Decidido pelo Tomás em 2026-11-18:** o cartaz ficou fora da F4-03 (a imagem só se lê, F2-05). Precisa de um ADR ao planear: onde se guarda e o tamanho.
+- **Plano:** `docs/superpowers/plans/2026-12-02-F4-07-cartaz-do-evento.md`; ADR 0028.
 
 ### F4-08 Evento cancelado ou adiado
 

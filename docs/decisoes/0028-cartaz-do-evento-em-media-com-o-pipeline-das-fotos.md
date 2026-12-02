@@ -66,7 +66,8 @@ Três factos do código que pesam:
 
 - **Upload até 8 MiB** no ficheiro e 8 MiB + 64 KiB no corpo, os mesmos
   números das fotos e do `LimitRequestBody`. `Content-Length` obrigatório
-  (`411` sem ele), `413` acima.
+  (`411` sem ele), `413` acima, os dois com mensagens próprias do cartaz (nem «foto»
+  nem «Tenta outra foto»): o `413` diz «O limite é de 8 MB. Escolhe outro.».
 - **O mesmo `recodificar`**, com um parâmetro novo só de palavra-chave,
   `lado_maior`, cujo valor por omissão é o de hoje (`LADO_MAIOR_MAXIMO`,
   2000): as fotos saem byte a byte iguais. O cartaz usa
@@ -164,6 +165,11 @@ Enquanto o `POST` ou o `PUT` estão no ar, os botões ficam ocupados e um
 segundo toque não faz pedido nenhum. A guarda de sair com alterações conta um
 cartaz escolhido e ainda não enviado, nos dois modos.
 
+Ao editar, «Guardar alterações» **não envia** um cartaz escolhido e ainda não
+enviado: aparece uma frase a dizê-lo e o foco vai a «Enviar cartaz». Decisão do
+controlador da tarefa, que o Tomás pode corrigir (por exemplo, para o «Guardar»
+enviar também o cartaz).
+
 Ao editar, as ações do cartaz continuam imediatas («Enviar cartaz»,
 «Trocar cartaz», «Retirar cartaz»), independentes de «Guardar alterações».
 
@@ -185,6 +191,10 @@ isso fica só mais baixo.
   substituição e insira depois do passo 5 deixa o rascunho a apontar para um
   ficheiro apagado. O cartão esconde a imagem que falha (F3-04, 6.3), e o dono
   repõe o cartaz no rascunho. Com um só dono, aceitável.
+- Corrida rara, a par da anterior: um `PUT` do cartaz que corra ao mesmo tempo que
+  o «Eliminar» do evento pode deixar o ficheiro novo órfão em `media/` (o evento
+  já não existe, ninguém o referencia). Inofensivo: o nome tem 128 bits
+  aleatórios e não aparece em lado nenhum.
 - O `media/` não está no `backup.py`, como as fotos. Um cartaz perdido no
   servidor volta-se a enviar.
 - O pico de memória é o das fotos (o pior caso medido, um JPEG de 30 MP, fica
