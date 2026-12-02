@@ -485,51 +485,61 @@ test.describe("Q-03 e Q-04", () => {
     expect(daBorda, `borda × destaque dá ${daBorda.toFixed(2)}`).toBeGreaterThanOrEqual(3);
   });
 
-  // P-01 (Task 15, ui-ux sugestão 1, Tomás 2026-11-30): o «Voltar» puxa-se 12 px
-  // para a esquerda (`-ml-3`), para o texto ficar mais perto do início do `<h1>`.
-  // O risco é o anel de foco (largura + afastamento) sair do ecrã a 360 px.
-  test("«Voltar» alinhado com o título, e a 360 px o anel cabe no ecrã", async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 800 });
-    await abrirAEmentaDireto(page);
-    await focarPorTeclado(page, voltar(page));
-    const medida = await voltar(page).evaluate((el) => {
-      const caixa = el.getBoundingClientRect();
-      const estilo = getComputedStyle(el);
-      const titulo = document.querySelector("h1:not([hidden] *)");
-      const coluna = el.parentElement?.getBoundingClientRect();
-      return {
-        foco: el.matches(":focus-visible"),
-        estiloDoAnel: estilo.outlineStyle,
-        esquerda: caixa.left,
-        direita: caixa.right,
-        anel:
-          Number.parseFloat(estilo.outlineWidth) + Number.parseFloat(estilo.outlineOffset || "0"),
-        margem: Number.parseFloat(estilo.marginLeft),
-        inicioDaColuna:
-          coluna === undefined
-            ? null
-            : coluna.left +
-              Number.parseFloat(getComputedStyle(el.parentElement as Element).paddingLeft),
-        inicioDoTitulo: titulo?.getBoundingClientRect().left ?? null,
-        larguraDoEcra: document.documentElement.clientWidth,
-      };
+  // P-01 (Task 15, ronda 1 da ui-ux): o texto do «Voltar» começa onde começa o
+  // texto do `<h1>` (±2 px), e o anel de foco fica a ≥ 4 px da borda do ecrã.
+  // Mede-se o **texto** dos dois com um `Range`, não as caixas: o `<h1>` tem
+  // `px-4` dentro da caixa e o «Voltar» tem borda e padding.
+  for (const largura of [360, 390]) {
+    test(`«Voltar» alinhado com o título, e a ${String(largura)} px o anel cabe`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: largura, height: 800 });
+      await abrirAEmentaDireto(page);
+      const alturaDoBotao = await voltar(page).evaluate((el) => el.getBoundingClientRect().height);
+      await focarPorTeclado(page, voltar(page));
+      const medida = await voltar(page).evaluate((el) => {
+        const inicioDoTexto = (elemento: Element | null): number | null => {
+          if (elemento === null) return null;
+          const intervalo = document.createRange();
+          intervalo.selectNodeContents(elemento);
+          const caixas = intervalo.getClientRects();
+          return caixas.length === 0 ? null : (caixas[0]?.left ?? null);
+        };
+        const caixa = el.getBoundingClientRect();
+        const estilo = getComputedStyle(el);
+        const main = el.closest("main");
+        return {
+          foco: el.matches(":focus-visible"),
+          estiloDoAnel: estilo.outlineStyle,
+          esquerda: caixa.left,
+          direita: caixa.right,
+          largura: caixa.width,
+          anel:
+            Number.parseFloat(estilo.outlineWidth) + Number.parseFloat(estilo.outlineOffset || "0"),
+          textoDoVoltar: inicioDoTexto(el),
+          inicioDoTitulo: inicioDoTexto(main?.querySelector("h1") ?? null),
+          larguraDoEcra: document.documentElement.clientWidth,
+        };
+      });
+      expect(medida.foco, "guarda: o «Voltar» tem de ter o foco visível").toBe(true);
+      expect(medida.estiloDoAnel, "guarda: sem anel não há nada a medir").not.toBe("none");
+      expect(medida.anel, "guarda: não consegui ler o anel").toBeGreaterThan(0);
+      expect(medida.textoDoVoltar, "guarda: não medi o texto do «Voltar»").not.toBeNull();
+      expect(medida.inicioDoTitulo, "guarda: não medi o texto do `<h1>`").not.toBeNull();
+      expect(
+        Math.abs((medida.textoDoVoltar ?? 0) - (medida.inicioDoTitulo ?? 0)),
+        `o texto do «Voltar» (${String(medida.textoDoVoltar)}) e o do <h1> ` +
+          `(${String(medida.inicioDoTitulo)}) começam no mesmo sítio`,
+      ).toBeLessThanOrEqual(2);
+      expect(
+        medida.esquerda - medida.anel,
+        `o anel fica a menos de 4 px da borda (${String(medida.esquerda)} − ${String(medida.anel)})`,
+      ).toBeGreaterThanOrEqual(4);
+      expect(medida.direita + medida.anel, "o anel sai do ecrã à direita").toBeLessThanOrEqual(
+        medida.larguraDoEcra,
+      );
+      expect(medida.largura, "o alvo tem 44 px de largura").toBeGreaterThanOrEqual(44 - PIXEL);
+      expect(alturaDoBotao, "o alvo tem 44 px de altura").toBeGreaterThanOrEqual(44 - PIXEL);
     });
-    expect(medida.foco, "guarda: o «Voltar» tem de ter o foco visível").toBe(true);
-    expect(medida.estiloDoAnel, "guarda: sem anel não há nada a medir").not.toBe("none");
-    expect(medida.anel, "guarda: não consegui ler o anel").toBeGreaterThan(0);
-    expect(medida.margem, "o «Voltar» puxa-se 12 px (`-ml-3`)").toBeCloseTo(-12, 1);
-    expect(medida.inicioDaColuna, "guarda: não encontrei a coluna").not.toBeNull();
-    expect(
-      Math.abs(medida.esquerda - ((medida.inicioDaColuna ?? 0) - 12)),
-      "a caixa do «Voltar» começa 12 px antes da coluna",
-    ).toBeLessThanOrEqual(1);
-    expect(medida.inicioDoTitulo, "guarda: não encontrei o `<h1>`").not.toBeNull();
-    expect(
-      medida.esquerda - medida.anel,
-      `o anel sai do ecrã à esquerda (${medida.esquerda} − ${medida.anel})`,
-    ).toBeGreaterThanOrEqual(0);
-    expect(medida.direita + medida.anel, "o anel sai do ecrã à direita").toBeLessThanOrEqual(
-      medida.larguraDoEcra,
-    );
-  });
+  }
 });
