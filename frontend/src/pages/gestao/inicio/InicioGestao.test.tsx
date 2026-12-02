@@ -161,7 +161,8 @@ describe("a data de hoje no cabeçalho (R-03, Tarefa 12, decisão 2)", () => {
     ).toBeTruthy();
     expect(data.className).toMatch(/text-nota text-texto-suave/);
     // Na mesma linha do <h1>: o cabeçalho é uma fila com o título à esquerda e a data à direita.
-    expect(h1().parentElement).toBe(data.parentElement);
+    // (o <h1> está num invólucro com o espaço, R-03b: o invólucro é que é irmão da data)
+    expect(h1().parentElement?.parentElement).toBe(data.parentElement);
     expect(data.parentElement?.className).toMatch(/flex/);
     expect(data.parentElement?.className).toMatch(/justify-between/);
   });

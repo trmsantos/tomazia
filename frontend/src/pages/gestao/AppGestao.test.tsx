@@ -661,7 +661,8 @@ describe("Mais e «Sair» (7.2 a 7.4)", () => {
   // R-03, D5: o `<h1>` de «Mais» vem do `TituloDoDestino`.
   it("o <h1> de «Mais» tem as classes do `TituloDoDestino`", async () => {
     await abrir("/gestao/mais");
-    expect(h1().className).toBe("pb-3 pt-4 font-titulo text-titulo text-texto lg:pt-8");
+    expect(h1().className).toBe("w-fit font-titulo text-titulo text-texto");
+    expect(h1().parentElement?.className).toBe("pb-3 pt-4 lg:pt-8");
   });
 
   it("sem «Sair» fora de «Mais»", async () => {
