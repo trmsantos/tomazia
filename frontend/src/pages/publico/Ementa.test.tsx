@@ -460,7 +460,7 @@ describe("erro: duas frases diferentes, porque são duas coisas diferentes", () 
   });
 
   it("a mensagem crua do servidor nunca aparece", async () => {
-    const { container } = await desenharComErro(500, "FastAPI: ValidationError em /menu");
+    const { container } = await desenharComErro(500, "FastAPI: ValidationError em /ementa");
 
     expect(
       container.textContent,
