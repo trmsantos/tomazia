@@ -18,6 +18,8 @@ function minuscula(texto: string): string {
 
 /** Os pedaços de frase que mais de uma frase usa (uma só escrita de cada). */
 const SITE_UM_MINUTO_A_APARECER = "No site, pode levar um minuto a aparecer.";
+const SITE_UM_MINUTO_A_MUDAR = "No site, pode levar um minuto a mudar.";
+const SITE_UM_MINUTO_A_DESAPARECER = "No site, pode levar um minuto a desaparecer.";
 const SO_TRES = "o site só mostra os três primeiros eventos.";
 const NO_ARQUIVO = "ficou no arquivo: a data já passou e o site não o mostra.";
 const SEM_DATA = "Sem data, não se pode publicar. Abre o evento e escolhe uma.";
@@ -87,7 +89,8 @@ export const TEXTOS = {
   assimApareceTitulo: "Assim aparece no site.",
   legendaPublicado: "É assim que o site mostra este evento.",
   legendaRascunho: "Assim vai aparecer no site, quando o publicares.",
-  temCartaz: "Este evento tem cartaz, que não se pode mudar por aqui.",
+  /** F4-07 (ADR 0028): a frase antiga («…que não se pode mudar por aqui.») deixou de ser verdade. */
+  temCartaz: "No site, o cartaz aparece no fim do cartão.",
   estadoRascunho: "Rascunho. Não aparece no site.",
   estadoPublicado: "Publicado. Para o despublicar, usa o interruptor da lista.",
   publicar: "Publicar",
@@ -140,15 +143,15 @@ export const TEXTOS = {
   publicadoSoTres: (titulo: string): string => `Publiquei «${titulo}», mas ${SO_TRES}`,
   publicadoNoArquivo: (titulo: string): string => `«${titulo}» ${NO_ARQUIVO}`,
   despublicadoDoSite: (titulo: string): string =>
-    `«${titulo}» passou a rascunho. No site, pode levar um minuto a desaparecer.`,
+    `«${titulo}» passou a rascunho. ${SITE_UM_MINUTO_A_DESAPARECER}`,
   rascunhoGuardado: "Rascunho guardado. Ainda não aparece no site.",
-  eventoAtualizado: "Evento atualizado. No site, pode levar um minuto a mudar.",
+  eventoAtualizado: `Evento atualizado. ${SITE_UM_MINUTO_A_MUDAR}`,
   eventoAtualizadoSoTres: "Evento atualizado, mas o site só mostra os três primeiros eventos.",
   rascunhoAtualizado: "Rascunho atualizado.",
   rascunhoCriadoPara: (data: string): string => `Rascunho criado para ${minuscula(data)}.`,
   rascunhoCriadoSemData: "Rascunho criado, ainda sem data.",
   eventoEliminado: "Evento eliminado.",
-  eventoEliminadoNoSite: "Evento eliminado. No site, pode levar um minuto a desaparecer.",
+  eventoEliminadoNoSite: `Evento eliminado. ${SITE_UM_MINUTO_A_DESAPARECER}`,
   eventoGuardadoSemResposta: "O evento ficou guardado. Atualizei a lista.",
 
   // --- Avisos de erro e «não sei» -------------------------------------------
@@ -189,6 +192,79 @@ export const TEXTOS = {
   saidaLinha: "Se saíres agora, perdes o que escreveste.",
   saidaSair: "Sair sem guardar",
   saidaContinuar: "Continuar a editar",
+
+  // --- O cartaz (F4-07, `docs/ecras/F4-07.md` 11; dominio-bar, 2026-12-02) --------------
+  cartazTitulo: "Cartaz",
+  semCartaz: "Sem cartaz.",
+  escolherCartaz: "Escolher cartaz",
+  escolherOutro: "Escolher outro",
+  trocarCartaz: "Trocar cartaz",
+  enviarCartaz: "Enviar cartaz",
+  aEnviarCartaz: "A enviar…",
+  retirarCartaz: "Retirar cartaz",
+  aRetirarCartaz: "A retirar…",
+  /** Larga o cartaz escolhido; o evento fica sem cartaz. Nada saiu do telemóvel: sem pergunta. */
+  deixarSemCartaz: "Deixar sem cartaz",
+  /** Larga o cartaz escolhido; fica o que já estava no site. */
+  manterOAtual: "Manter o atual",
+  altCartazAtual: "Cartaz atual",
+  altCartazEscolhido: "Cartaz escolhido",
+  corteDoCartaz: "É este o corte que o site mostra.",
+  cartazVaiComOEvento: "O cartaz vai com o evento quando publicares ou guardares o rascunho.",
+  aPrepararCartaz: "A preparar o cartaz…",
+  demoraCartaz: "Pode demorar um pouco em imagens grandes.",
+  cartazNaoSeMostra:
+    "Não consegui mostrar o cartaz. Se a ligação estiver boa, o site também não o mostra: troca-o.",
+
+  // Sucesso, dentro da secção: a forma longa num publicado nos Próximos, a curta no resto (6.4).
+  cartazEnviado: `Cartaz enviado. ${SITE_UM_MINUTO_A_APARECER}`,
+  cartazTrocado: `Cartaz trocado. ${SITE_UM_MINUTO_A_MUDAR}`,
+  cartazRetirado: `Cartaz retirado. ${SITE_UM_MINUTO_A_DESAPARECER}`,
+  cartazEnviadoCurto: "Cartaz enviado.",
+  cartazTrocadoCurto: "Cartaz trocado.",
+  cartazRetiradoCurto: "Cartaz retirado.",
+
+  // Erros, ao editar (6.3): o `erro` do backend vira uma destas, nunca a `mensagem`.
+  cartazNaoAbre: "Não consegui abrir esta imagem. Escolhe outra.",
+  cartazInvalido: "Não consegui usar esta imagem. Escolhe outra.",
+  cartazPixeisAMais: "Esta imagem é demasiado grande para o site. Escolhe outra.",
+  cartazGrandeDemais: "O ficheiro é demasiado grande. O limite é de 8 MB. Escolhe outro.",
+  cartazMudou: "O cartaz mudou entretanto, noutro aparelho. Vê qual ficou e tenta outra vez.",
+  cartazSemResposta:
+    "Não sei se o cartaz ficou guardado. Toca em Enviar cartaz outra vez: enviar duas vezes dá o mesmo resultado.",
+  cartazServidor:
+    "Não consegui guardar o cartaz. O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
+  cartazNaoEnviado: "Não consegui enviar o cartaz. Tenta outra vez.",
+  cartazPorEnviar: "Ainda não enviaste o cartaz. Envia-o, ou desiste dele, antes de guardar.",
+
+  // A folha de retirar (7).
+  retirarTitulo: "Tem a certeza?",
+  vaisRetirar: (titulo: string): string =>
+    `Vais retirar o cartaz de «${titulo}». Se o evento estiver publicado, o cartaz deixa de aparecer no site.`,
+  retirarAviso: "Para o voltar a pôr, tens de o escolher outra vez.",
+  retirarSemResposta:
+    "Não sei se o cartaz foi retirado. Toca em Retirar cartaz outra vez: repetir dá o mesmo resultado.",
+  retirarServidor:
+    "Não consegui retirar o cartaz. O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
+
+  // Ao criar (8.4, 8.5): começam sempre por dizer que o evento ficou guardado.
+  criadoCartazInvalido:
+    "O evento ficou guardado, mas o cartaz não: não consegui usar esta imagem. Escolhe outra.",
+  criadoCartazPixeis:
+    "O evento ficou guardado, mas o cartaz não: esta imagem é demasiado grande para o site. Escolhe outra.",
+  criadoCartazGrande:
+    "O evento ficou guardado, mas o cartaz não: o ficheiro é demasiado grande. O limite é de 8 MB. Escolhe outro.",
+  criadoCartazSemResposta:
+    "O evento ficou guardado, mas não sei se o cartaz também. Toca em Enviar cartaz: enviar duas vezes dá o mesmo resultado.",
+  criadoCartazFalhou:
+    "O evento ficou guardado, mas o cartaz não. Toca em Enviar cartaz para tentar outra vez.",
+  guardadoSemCartaz: "O evento ficou guardado, sem o cartaz. Abre-o para o juntar.",
+  criarSemSaberCartaz:
+    "Não sei se o evento ficou guardado. Verifica a ligação e atualiza a lista. Se ficou, o cartaz não foi com ele: abre-o depois para o juntar.",
+
+  // Sair com um cartaz por enviar (9).
+  saidaLinhaCartaz: "Se saíres agora, o cartaz que escolheste não fica guardado.",
+  saidaLinhaTudo: "Se saíres agora, perdes o que escreveste e o cartaz que escolheste.",
 } as const;
 
 /** O `campo` de um 422 → a frase junto do campo (10.2). `evento_sem_data` tem a sua própria. */
