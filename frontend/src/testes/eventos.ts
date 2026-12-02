@@ -173,6 +173,13 @@ export const SELETOR_DA_CAIXA_DO_CARTAZ = `#${ID_DA_SECCAO} .aspect-cartaz`;
 export const CARTAZ_DE_TESTE = "cartaz-de-teste.png";
 
 /**
+ * O nome que o servidor dá a um cartaz enviado pela gestão (F4-07, ADR 0028): `cartaz-`, 32
+ * hexadecimais e `.webp`. É a forma que o público passa a pedir a `/media/` depois de o dono pôr
+ * um cartaz; os nomes importados do site antigo (como o `CARTAZ_DE_TESTE`) não a têm.
+ */
+export const NOME_DE_CARTAZ_DA_APP = /^cartaz-[0-9a-f]{32}\.webp$/;
+
+/**
  * Um evento, com o mínimo escrito à mão.
  *
  * `descricao` e `imagem` ficam a `null` por omissão porque é a forma mais
