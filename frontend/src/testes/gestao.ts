@@ -20,8 +20,8 @@ export const TEXTOS_DA_GESTAO = {
   nomeDoBar: "Bar da Tomazia",
   // R-03, Tarefa 12 (decisão 1 do Tomás, 2026-11-30): era «Entrar na gestão».
   tituloDoLogin: "Gestão do Bar da Tomazia",
-  etiquetaUtilizador: "Utilizador (obrigatório)",
-  etiquetaPassword: "Password (obrigatória)",
+  etiquetaUtilizador: "Utilizador",
+  etiquetaPassword: "Password",
   erroUtilizadorVazio: "Escreve o utilizador.",
   erroPasswordVazia: "Escreve a password.",
   botaoEntrar: "Entrar",

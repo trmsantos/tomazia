@@ -43,8 +43,8 @@ import { useSessaoOpcional } from "./SessaoDaGestao";
  */
 const TEXTOS = {
   titulo: "Gestão do Bar da Tomazia",
-  etiquetaUtilizador: "Utilizador (obrigatório)",
-  etiquetaPassword: "Password (obrigatória)",
+  etiquetaUtilizador: "Utilizador",
+  etiquetaPassword: "Password",
   erroUtilizador: "Escreve o utilizador.",
   erroPassword: "Escreve a password.",
   entrar: "Entrar",
