@@ -12,6 +12,11 @@ os erros.
 
 Sem lógica aqui: o trabalho é de `app/services/gestao.py` e
 `app/services/fotos.py`, no mesmo padrão de `app/routers/publico.py`.
+
+O `PUT /eventos/{id}/cartaz` (F4-07) recebe o `Request` em bruto, como o
+`POST /fotos`, e só lê o corpo dentro da função: assim o `exigir_admin` do
+router e o teto do `Content-Length` correm antes de um byte do multipart ser
+lido (o porquê, no docstring de `app/routers/fotos.py`).
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.routing import APIRoute
 
+from app import envio
 from app.dependencias import IdDaBD, SessaoDaBD
 from app.models.admins import Admin
 from app.schemas.auth import RespostaAdmin
@@ -52,6 +58,7 @@ from app.schemas.gestao import (
     RespostaResumo,
 )
 from app.services import auth as servico_auth
+from app.services import cartazes as servico_cartazes
 from app.services import clientes as servico_clientes
 from app.services import definicoes as servico_definicoes
 from app.services import eventos as servico_eventos
@@ -367,6 +374,93 @@ def duplicar_evento(
     """
     semanas = 1 if corpo is None else corpo.semanas
     return servico_eventos.duplicar_evento(sessao, id_evento, semanas)
+
+
+def _verificar_content_length_do_cartaz(request: Request) -> None:
+    """`411`/`413` do `Content-Length`, com as mensagens do cartaz."""
+    envio.verificar_content_length(
+        request,
+        mensagem_em_falta=servico_cartazes.MENSAGEM_CARTAZ_TAMANHO_EM_FALTA,
+        mensagem_grande_demais=servico_cartazes.MENSAGEM_CARTAZ_FICHEIRO_GRANDE_DEMAIS,
+    )
+
+
+#: O corpo multipart, descrito à mão para o OpenAPI (a rota não declara
+#: `File(...)`, ver o docstring do módulo), no molde de `_ESQUEMA_DO_CORPO`
+#: de `app/routers/fotos.py`.
+_CORPO_DO_CARTAZ: dict[str, Any] = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            "multipart/form-data": {
+                "schema": {
+                    "type": "object",
+                    "properties": {
+                        envio.CAMPO_FICHEIRO: {"type": "string", "format": "binary"},
+                    },
+                    "required": [envio.CAMPO_FICHEIRO],
+                }
+            }
+        },
+    }
+}
+
+_409_CARTAZ = (
+    409,
+    "O cartaz mudou entretanto, noutro pedido: `cartaz_mudou`.",
+)
+
+
+@router.put(
+    "/eventos/{id}/cartaz",
+    response_model=EventoGestao,
+    dependencies=[Depends(_verificar_content_length_do_cartaz)],
+    openapi_extra=_CORPO_DO_CARTAZ,
+    responses=_respostas(
+        (
+            400,
+            "A imagem é inválida (`imagem_invalida`) ou tem mais píxeis do que "
+            "o limite (`imagem_demasiado_grande`).",
+        ),
+        _404_EVENTO,
+        _409_CARTAZ,
+        (
+            411,
+            "Falta o `Content-Length`, ou não é um número: `tamanho_do_pedido_em_falta`.",
+        ),
+        (
+            413,
+            "O ficheiro passa dos 8 MB (`ficheiro_grande_demais`) ou o corpo "
+            "passa do teto (`corpo_demasiado_grande`).",
+        ),
+        (422, "Falta o campo `ficheiro`, ou o id é inválido: `dados_invalidos`."),
+        (500, "O disco recusou o ficheiro: `cartaz_nao_guardado`."),
+    ),
+)
+async def enviar_cartaz(
+    request: Request, id_evento: IdDaBD, sessao: SessaoDaBD
+) -> EventoGestao:
+    """Põe ou troca o cartaz do evento (ADR 0028). Devolve o evento com a `imagem` nova.
+
+    O nome e o `Content-Type` do ficheiro são ignorados: é o Pillow quem
+    decide, e o que fica no disco é um WebP novo, sem metadados. O antigo,
+    se era da app e já ninguém o usa, sai depois de o novo estar gravado.
+    """
+    conteudo = await envio.ler_ficheiro(
+        request,
+        mensagem_grande_demais=servico_cartazes.MENSAGEM_CARTAZ_FICHEIRO_GRANDE_DEMAIS,
+    )
+    return servico_cartazes.guardar_cartaz(sessao, id_evento, conteudo)
+
+
+@router.delete(
+    "/eventos/{id}/cartaz",
+    response_model=EventoGestao,
+    responses=_respostas(_404_EVENTO, _409_CARTAZ, _422),
+)
+def retirar_cartaz(id_evento: IdDaBD, sessao: SessaoDaBD) -> EventoGestao:
+    """Tira o cartaz do evento. Devolve o evento com `imagem: null`, também se já não tinha."""
+    return servico_cartazes.retirar_cartaz(sessao, id_evento)
 
 
 @router.get("/resumo", response_model=RespostaResumo)

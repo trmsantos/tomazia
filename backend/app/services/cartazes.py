@@ -92,6 +92,15 @@ MENSAGEM_CARTAZ_MUDOU = (
 MENSAGEM_CARTAZ_NAO_GUARDADO = (
     "Não consegui guardar o cartaz. Tenta outra vez daqui a pouco."
 )
+#: O `413` da rota do cartaz (11.7): não a das fotos, que diz «Tenta outra foto.».
+MENSAGEM_CARTAZ_FICHEIRO_GRANDE_DEMAIS = (
+    "O ficheiro é demasiado grande. O limite é de 8 MB. Escolhe outro."
+)
+#: O `411` da rota do cartaz. Não fixado em 11.7 (o frontend mostra a sua
+#: frase a partir do `erro`); neutro, sem «foto», para não falar de outra coisa.
+MENSAGEM_CARTAZ_TAMANHO_EM_FALTA = (
+    "Não consegui perceber o tamanho deste envio. Tenta outra vez."
+)
 
 registo = logging.getLogger(__name__)
 

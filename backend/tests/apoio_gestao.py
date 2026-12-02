@@ -166,10 +166,23 @@ MUTACOES_SEM_CORPO: frozenset[tuple[str, str]] = frozenset(
         ("DELETE", "/gestao/clientes/{id}"),
         ("DELETE", "/gestao/fotos/{id}"),
         ("POST", "/gestao/eventos/{id}/duplicar"),
+        # F4-07 (ADR 0028): retirar o cartaz.
+        ("DELETE", "/gestao/eventos/{id}/cartaz"),
         ("POST", "/gestao/fotos/{id}/aprovar"),
         ("POST", "/gestao/fotos/{id}/rejeitar"),
     }
 )
+
+#: F4-07 (ADR 0028): pôr ou trocar o cartaz, a primeira mutação de gestão com
+#: corpo `multipart/form-data`.
+PUT_DO_CARTAZ: tuple[str, str] = ("PUT", "/gestao/eventos/{id}/cartaz")
+
+#: Mutações com corpo multipart, não JSON. Ficam fora de `CORPOS_VALIDOS` e de
+#: `MUTACOES_SEM_CORPO`: `corpo_valido` rebenta com elas, para que cada teste
+#: que manda JSON a todas as mutações tenha de as tratar **por nome** (saltar
+#: com a razão escrita, ou mandar `ficheiro_multipart_valido`), nunca por
+#: omissão.
+MUTACOES_MULTIPART: frozenset[tuple[str, str]] = frozenset({PUT_DO_CARTAZ})
 
 #: Um id que existe no cenário e que a mutação consegue alterar. `DELETE` de
 #: categoria usa a vazia: se vazasse, a contagem mudava.
@@ -182,10 +195,17 @@ _ID_CONCRETO: dict[tuple[str, str], int] = {
 
 
 def corpo_valido(metodo: str, caminho: str) -> dict[str, Any] | None:
-    """O corpo válido de `(metodo, caminho)`, `None` se a rota não leva corpo."""
+    """O corpo JSON válido de `(metodo, caminho)`, `None` se a rota não leva corpo."""
     chave = (metodo.upper(), caminho)
     if chave in CORPOS_VALIDOS:
         return CORPOS_VALIDOS[chave]
+    if chave in MUTACOES_MULTIPART:
+        raise AssertionError(
+            f"{metodo} {caminho} leva um corpo multipart, não JSON (está em "
+            "`MUTACOES_MULTIPART` de `tests/apoio_gestao.py`). O teste tem de a "
+            "tratar por nome: mandar `ficheiro_multipart_valido(...)` em "
+            "`files=`, ou saltá-la com a razão escrita."
+        )
     if chave in MUTACOES_SEM_CORPO or chave[0] in ("GET", "HEAD"):
         return None
     raise AssertionError(
@@ -194,6 +214,20 @@ def corpo_valido(metodo: str, caminho: str) -> dict[str, Any] | None:
         "nova tem de ser classificada ali: saltá-la daria o mesmo resultado a "
         "'esta rota não precisa de teste' e 'ninguém reparou nela'."
     )
+
+
+def ficheiro_multipart_valido(metodo: str, caminho: str) -> dict[str, Any]:
+    """O `files=` de um pedido válido a uma rota de `MUTACOES_MULTIPART`.
+
+    Um PNG pequeno e genuíno no campo `ficheiro`: o pedido passa a sessão, o
+    `X-Tomazia` e o Pillow, para ser a guarda em teste a decidir o resultado.
+    """
+    chave = (metodo.upper(), caminho)
+    if chave not in MUTACOES_MULTIPART:
+        raise AssertionError(f"{metodo} {caminho} não está em `MUTACOES_MULTIPART`.")
+    from tests import apoio_fotos
+
+    return {"ficheiro": ("cartaz.png", apoio_fotos.png_valido(), "image/png")}
 
 
 def caminho_concreto(metodo: str, caminho: str) -> str:

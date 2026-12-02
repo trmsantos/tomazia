@@ -11,11 +11,17 @@ ementa tem de ficar tal e qual.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from tests.apoio_gestao import caminho_concreto, corpo_valido, fotografia
+from tests.apoio_gestao import (
+    PUT_DO_CARTAZ,
+    caminho_concreto,
+    corpo_valido,
+    ficheiro_multipart_valido,
+    fotografia,
+)
 from tests.apoio_rotas import rotas_declaradas
 
 if TYPE_CHECKING:
@@ -42,6 +48,9 @@ NOVAS: tuple[tuple[str, str], ...] = (
     ("POST", "/gestao/conta/password"),
     # F4-04b
     ("DELETE", "/gestao/fotos/{id}"),
+    # F4-07 (ADR 0028)
+    PUT_DO_CARTAZ,
+    ("DELETE", "/gestao/eventos/{id}/cartaz"),
 )
 
 
@@ -62,8 +71,13 @@ def test_sem_x_tomazia_e_403_e_nada_muda(
     gestao: TestClient, motor: Engine, metodo: str, caminho: str
 ) -> None:
     antes = fotografia(motor)
-    corpo = corpo_valido(metodo, caminho)
-    pedido = {"json": corpo} if corpo is not None else {}
+    pedido: dict[str, Any]
+    if (metodo, caminho) == PUT_DO_CARTAZ:
+        # F4-07 (ADR 0028): multipart, não JSON — um PNG válido no `ficheiro`.
+        pedido = {"files": ficheiro_multipart_valido(metodo, caminho)}
+    else:
+        corpo = corpo_valido(metodo, caminho)
+        pedido = {"json": corpo} if corpo is not None else {}
     resposta = gestao.request(metodo, caminho_concreto(metodo, caminho), **pedido)
     assert resposta.status_code == 403, resposta.text
     assert resposta.json()["erro"] == "cabecalho_x_tomazia_em_falta"
