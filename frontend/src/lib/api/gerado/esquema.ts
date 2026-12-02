@@ -427,6 +427,34 @@ export interface paths {
         patch: operations["alterar_evento_gestao_eventos__id__patch"];
         trace?: never;
     };
+    "/gestao/eventos/{id}/cartaz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enviar Cartaz
+         * @description Põe ou troca o cartaz do evento (ADR 0028). Devolve o evento com a `imagem` nova.
+         *
+         *     O nome e o `Content-Type` do ficheiro são ignorados: é o Pillow quem
+         *     decide, e o que fica no disco é um WebP novo, sem metadados. O antigo,
+         *     se era da app e já ninguém o usa, sai depois de o novo estar gravado.
+         */
+        put: operations["enviar_cartaz_gestao_eventos__id__cartaz_put"];
+        post?: never;
+        /**
+         * Retirar Cartaz
+         * @description Tira o cartaz do evento. Devolve o evento com `imagem: null`, também se já não tinha.
+         */
+        delete: operations["retirar_cartaz_gestao_eventos__id__cartaz_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/gestao/eventos/{id}/duplicar": {
         parameters: {
             query?: never;
@@ -2328,6 +2356,169 @@ export interface operations {
                 };
             };
             /** @description Corpo inválido (`dados_invalidos`) ou publicar sem data (`evento_sem_data`, com `campo` = `inicio`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+        };
+    };
+    enviar_cartaz_gestao_eventos__id__cartaz_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: {
+                "__Host-sessao_tomazia"?: string | null;
+            };
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    ficheiro: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventoGestao"];
+                };
+            };
+            /** @description A imagem é inválida (`imagem_invalida`) ou tem mais píxeis do que o limite (`imagem_demasiado_grande`). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description Sem sessão válida. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description O evento não existe: `evento_inexistente`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description O cartaz mudou entretanto, noutro pedido: `cartaz_mudou`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description Falta o `Content-Length`, ou não é um número: `tamanho_do_pedido_em_falta`. */
+            411: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description O ficheiro passa dos 8 MB (`ficheiro_grande_demais`) ou o corpo passa do teto (`corpo_demasiado_grande`). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description Falta o campo `ficheiro`, ou o id é inválido: `dados_invalidos`. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description O disco recusou o ficheiro: `cartaz_nao_guardado`. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+        };
+    };
+    retirar_cartaz_gestao_eventos__id__cartaz_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: {
+                "__Host-sessao_tomazia"?: string | null;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventoGestao"];
+                };
+            };
+            /** @description Sem sessão válida. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description O evento não existe: `evento_inexistente`. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description O cartaz mudou entretanto, noutro pedido: `cartaz_mudou`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description Corpo ou parâmetros inválidos: `erro` é `dados_invalidos`. */
             422: {
                 headers: {
                     [name: string]: unknown;
