@@ -213,15 +213,26 @@ const SENTINELAS = [
  */
 export function ementaVisivel(fonte: string): { linha: number; texto: string }[] {
   const encontrados: { linha: number; texto: string }[] = [];
-  fonte.split("\n").forEach((linhaCrua, indice) => {
-    const aparada = linhaCrua.trim();
-    if (/^(?:\/\/|\*|\/\*|\{\/\*)/.test(aparada)) return;
+  const limpa = semComentarios(fonte);
+
+  // Nós de texto do JSX sobre o ficheiro inteiro, e não linha a linha: um
+  // `<p>` com o texto na linha de baixo (o Prettier faz isto às frases
+  // compridas) não tem `>` nem `<` na linha do texto.
+  for (const no of limpa.matchAll(/>([^<>{}]+)</g)) {
+    const bruto = no[1] ?? "";
+    const texto = bruto.trim();
+    if (!/\bementas?\b/i.test(texto)) continue;
+    // Entre o `>` de um genérico (`Readonly<…>`, `=> x`) e o `<` seguinte há
+    // código, não texto: `;`, `=` e `"` não aparecem no texto de um ecrã
+    // (as aspas do ecrã são «»).
+    if (/[;="]/.test(texto)) continue;
+    const inicio = (no.index ?? 0) + 1 + bruto.indexOf(texto);
+    encontrados.push({ linha: limpa.slice(0, inicio).split("\n").length, texto });
+  }
+
+  limpa.split("\n").forEach((linha, indice) => {
+    const aparada = linha.trim();
     if (/^import\b/.test(aparada) || /\bfrom\s+["']/.test(aparada)) return;
-    const linha = linhaCrua.replace(/\s\/\/\s.*$/, "");
-    for (const no of linha.matchAll(/>([^<>{}]+)</g)) {
-      const texto = (no[1] ?? "").trim();
-      if (/\bementas?\b/i.test(texto)) encontrados.push({ linha: indice + 1, texto });
-    }
     for (const cadeia of linha.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`/g)) {
       const texto = cadeia[1] ?? cadeia[2] ?? cadeia[3] ?? "";
       const comEspaco = /\s/.test(texto) && /\bementas?\b/i.test(texto);
@@ -229,7 +240,20 @@ export function ementaVisivel(fonte: string): { linha: number; texto: string }[]
       if (comEspaco || rotulo) encontrados.push({ linha: indice + 1, texto });
     }
   });
-  return encontrados;
+  return encontrados.sort((um, outro) => um.linha - outro.linha);
+}
+
+/**
+ * O código sem comentários, com as quebras de linha no sítio (os números de
+ * linha continuam certos). Os comentários falam dos nomes internos e de
+ * frases antigas, e um `>` de uma seta (`=>`) seguido de um `<` num comentário
+ * parecia um nó de texto. O `//` só conta no início ou depois de espaço, para
+ * um `https://` dentro de uma cadeia não ser tomado por comentário.
+ */
+function semComentarios(fonte: string): string {
+  return fonte
+    .replace(/\/\*[\s\S]*?\*\//g, (bloco) => bloco.replace(/[^\n]/g, " "))
+    .replace(/(^|\s)\/\/.*$/gm, "$1");
 }
 
 /** O título do separador vive no encaminhamento, fora das pastas dos ecrãs. */
@@ -352,6 +376,13 @@ describe("autoteste do leitor de texto visível", () => {
       "// a ementa toda, num comentário",
       "export function EmentaGestao() {}",
       "<Ementa aoVoltar={voltar} />",
+      "<p>",
+      "  Não há ementa hoje",
+      "</p>",
+      "/* um bloco que fala da",
+      " * ementa toda */",
+      "const seta = (a: number) => a > 1; // a ementa < b",
+      'const conjunto: Readonly<Set<string>> = new Set(["/ementa"]); const x: Array<number>;',
     ].join("\n");
 
     const achados = ementaVisivel(fonte).map((achado) => achado.texto);
@@ -361,6 +392,7 @@ describe("autoteste do leitor de texto visível", () => {
       "Ainda não há ementa.",
       "Ver a ementa",
       "Pesquisar na ementa",
+      "Não há ementa hoje",
     ]);
   });
 
