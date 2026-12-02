@@ -350,6 +350,64 @@ class TestCorrida:
         assert ac.temporarios_em_media() == []
 
 
+class TestCorridaNoRetirar:
+    """`UPDATE … SET imagem = NULL WHERE id = :id AND imagem IS :antigo` (ADR 0028, Retirar).
+
+    Sem a condição, um retirar que perdesse a corrida com um `PUT` desfazia o
+    cartaz novo e deixava-o órfão no disco. O retirar não tem `os.replace`
+    onde enganchar: o "outro pedido" escreve imediatamente antes do `UPDATE`
+    da app (`ac.antes_do_update_da_imagem`).
+    """
+
+    def test_a_imagem_mudou_entretanto_e_409_e_o_cartaz_do_outro_fica(
+        self, gestao: TestClient, motor: Engine
+    ) -> None:
+        _enviar_ok(gestao, ID_EVT_PUBLICADO)
+        do_outro = ac.nome_de_cartaz_falso(0xB1)
+        ficheiro_do_outro = ac.semear_ficheiro_em_media(do_outro)
+
+        def outro_pedido() -> None:
+            ac.executar_sql_a_parte(
+                motor,
+                "UPDATE eventos SET imagem = :nome WHERE id = :id",
+                nome=do_outro,
+                id=ID_EVT_PUBLICADO,
+            )
+
+        with ac.antes_do_update_da_imagem(outro_pedido) as apanhadas:
+            resposta = ac.retirar_cartaz(gestao, ID_EVT_PUBLICADO)
+
+        assert apanhadas, (
+            "o gancho não viu nenhum `UPDATE eventos … imagem`: "
+            f"{resposta.status_code} {resposta.text}"
+        )
+        corpo = exigir_erro(resposta, 409, "cartaz_mudou")
+        assert corpo["mensagem"] == ac.MENSAGEM_CARTAZ_MUDOU
+        assert ac.imagem_na_bd(motor, ID_EVT_PUBLICADO) == do_outro, (
+            "o retirar desfez o cartaz que o outro pedido tinha posto"
+        )
+        assert ficheiro_do_outro.read_bytes() == ac.BYTES_FALSOS
+
+    def test_o_evento_desapareceu_entretanto_e_404(
+        self, gestao: TestClient, motor: Engine
+    ) -> None:
+        _enviar_ok(gestao, ID_EVT_PUBLICADO)
+
+        def outro_pedido() -> None:
+            ac.executar_sql_a_parte(
+                motor, "DELETE FROM eventos WHERE id = :id", id=ID_EVT_PUBLICADO
+            )
+
+        with ac.antes_do_update_da_imagem(outro_pedido) as apanhadas:
+            resposta = ac.retirar_cartaz(gestao, ID_EVT_PUBLICADO)
+
+        assert apanhadas, (
+            "o gancho não viu nenhum `UPDATE eventos … imagem`: "
+            f"{resposta.status_code} {resposta.text}"
+        )
+        exigir_erro(resposta, 404, "evento_inexistente")
+
+
 class TestEliminarEDuplicar:
     def test_eliminar_o_evento_apaga_o_seu_cartaz(self, gestao: TestClient) -> None:
         nome = _enviar_ok(gestao, ID_EVT_PUBLICADO)["imagem"]

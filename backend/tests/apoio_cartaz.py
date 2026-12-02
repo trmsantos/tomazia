@@ -17,14 +17,15 @@ lados de divergirem.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import text
+from sqlalchemy import Engine, event, text
 
 from tests import apoio_fotos
 from tests.apoio_gestao import CABECALHO_MUTACAO
@@ -33,7 +34,6 @@ if TYPE_CHECKING:  # pragma: no cover - só para anotações
     import httpx
     import pytest
     from fastapi.testclient import TestClient
-    from sqlalchemy import Engine
 
 #: ADR 0028: `cartaz-<uuid4 hex>.webp`.
 PADRAO_NOME_DO_CARTAZ = re.compile(r"^cartaz-[0-9a-f]{32}\.webp$")
@@ -241,3 +241,43 @@ def substituir_unlink(
     monkeypatch.setattr(os, "unlink", _fabricar(original_unlink))
     monkeypatch.setattr(os, "remove", _fabricar(original_remove))
     return chamadas
+
+
+@contextlib.contextmanager
+def antes_do_update_da_imagem(acao: Callable[[], None]) -> Iterator[list[str]]:
+    """Corre `acao()` uma só vez, imediatamente antes do `UPDATE eventos … imagem …` da app.
+
+    Para a corrida do retirar, que não tem `os.replace` onde enganchar. Escuta
+    `before_cursor_execute` em **todos** os `Engine` (não depende de como o
+    serviço escreve o `UPDATE`) e dispara no primeiro `UPDATE` à tabela
+    `eventos` que mexa em `imagem`. A `acao` escreve por uma ligação `sqlite3`
+    à parte (`executar_sql_a_parte`), que não passa por aqui. Em WAL e com o
+    pysqlite em modo legado, essa escrita entra antes do `BEGIN` implícito do
+    DML da app, e o `UPDATE` condicional vê `rowcount == 0`.
+
+    Devolve a lista das instruções apanhadas: vazia quer dizer que o gancho
+    nunca disparou, que é diferente de "disparou e a app ignorou" (regra 10).
+    """
+    apanhadas: list[str] = []
+
+    def ouvinte(
+        _ligacao: Any,
+        _cursor: Any,
+        instrucao: str,
+        _parametros: Any,
+        _contexto: Any,
+        _varias: bool,
+    ) -> None:
+        normalizada = " ".join(instrucao.split()).lower()
+        if apanhadas or not normalizada.startswith("update eventos"):
+            return
+        if "imagem" not in normalizada:
+            return
+        apanhadas.append(instrucao)
+        acao()
+
+    event.listen(Engine, "before_cursor_execute", ouvinte)
+    try:
+        yield apanhadas
+    finally:
+        event.remove(Engine, "before_cursor_execute", ouvinte)
