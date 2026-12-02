@@ -8,7 +8,7 @@
  * a API fingida; a sessão por contexto).
  *
  * **Regra 10, o que mais importa aqui:** falha de rede, timeout e 5xx **nunca**
- * se desenham como «Ainda não há menu.». O vazio só vem de um `200` com
+ * se desenham como «O menu ainda está vazio.». O vazio só vem de um `200` com
  * `categorias: []`. E um `TypeError` do nosso código dá o ecrã de erro, não o
  * esqueleto para sempre.
  *
@@ -182,7 +182,7 @@ describe("a carregar (8.1)", () => {
 });
 
 describe("ementa vazia (8.2): só um 200 com a lista vazia", () => {
-  it("«Ainda não há menu.» e a linha, sem nenhum botão, sem chips e sem «Adicionar produto»", async () => {
+  it("«O menu ainda está vazio.» e a linha, sem nenhum botão, sem chips e sem «Adicionar produto»", async () => {
     obterFalso.mockResolvedValue({ categorias: [] });
     await abrirEmenta();
 

@@ -66,7 +66,7 @@ export const TEXTOS = {
   erro404Produto: "Este produto já não existe. Atualizei o menu.",
   erro404Categoria: "Esta categoria já não existe. Atualizei o menu.",
 
-  vazioTitulo: "Ainda não há menu.",
+  vazioTitulo: "O menu ainda está vazio.",
   vazioLinha: "Ainda não há categorias para mostrar.",
   erroDeCarregarTitulo: "Não consegui carregar o menu.",
   erroDeCarregarSemResposta: "Verifica a ligação e tenta outra vez.",

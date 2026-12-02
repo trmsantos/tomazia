@@ -256,7 +256,7 @@ export const TEXTOS_DA_EMENTA_GESTAO = {
   erro404Produto: "Este produto já não existe. Atualizei o menu.",
   erro404Categoria: "Esta categoria já não existe. Atualizei o menu.",
   erro422SemCampo: "Não consegui guardar. Confirma os campos e tenta outra vez.",
-  vazioTitulo: "Ainda não há menu.",
+  vazioTitulo: "O menu ainda está vazio.",
   vazioLinha: "Ainda não há categorias para mostrar.",
   erroDeCarregarTitulo: "Não consegui carregar o menu.",
   erroDeCarregarSemResposta: "Verifica a ligação e tenta outra vez.",

@@ -69,7 +69,7 @@ export const TEXTOS_DA_EMENTA = {
   semResultadosTitulo: "Não encontrei nada com esse nome.",
   semResultadosLinha: "Tenta outra palavra ou limpa a pesquisa para veres o menu todo.",
   limparPesquisa: "Limpar pesquisa",
-  vaziaTitulo: "Ainda não há menu para mostrar.",
+  vaziaTitulo: "Ainda não há produtos no menu.",
   vaziaLinha: "Pergunta no balcão.",
   erroTitulo: "Não consegui carregar o menu.",
   erroSemResposta: "Verifica a ligação e tenta outra vez.",

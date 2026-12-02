@@ -487,7 +487,7 @@ test.describe("pesquisa e estados", () => {
     await expect(page.getByText(T.vazioTitulo)).toHaveCount(0);
   });
 
-  test("lista vazia: «Ainda não há menu.», sem botões", async ({ page }) => {
+  test("lista vazia: «O menu ainda está vazio.», sem botões", async ({ page }) => {
     await abrir(page, "/gestao/ementa", { categorias: [], esperarLista: false });
     await expect(page.getByText(T.vazioTitulo)).toBeVisible();
     await expect(page.getByText(T.erroDeCarregarTitulo)).toHaveCount(0);
