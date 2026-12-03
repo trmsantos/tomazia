@@ -80,10 +80,10 @@ export const TEXTOS = {
 
   tituloAdicionar: "Adicionar produto",
   tituloEditar: "Editar produto",
-  etiquetaNome: "Nome (obrigatório)",
+  etiquetaNome: "Nome",
   etiquetaDescricao: "Descrição (opcional)",
-  etiquetaPrecoDaFolha: "Preço, em euros, com IVA (obrigatório)",
-  etiquetaCategoria: "Categoria (obrigatória)",
+  etiquetaPrecoDaFolha: "Preço, em euros, com IVA",
+  etiquetaCategoria: "Categoria",
   escolheACategoria: "Escolhe a categoria",
   guardarProduto: "Guardar produto",
   guardarAlteracoes: "Guardar alterações",
