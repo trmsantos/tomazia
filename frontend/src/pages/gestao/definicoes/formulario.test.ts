@@ -33,6 +33,7 @@ import {
   type DefinicoesGestao,
 } from "../../../testes/gestao";
 import { comDia, diaDe, periodoNoFormulario, type Editar } from "../../../testes/horario";
+import { MAPA_DE_TESTE } from "../../../testes/visita-nos";
 import { corpoDoPut, formularioDaApi, haAlteracoes } from "./formulario";
 import { comecarHorario, daApi } from "./horario-do-formulario";
 
@@ -62,6 +63,13 @@ describe("corpoDoPut", () => {
 
     const mudado = corpoDoPut({ ...formularioDaApi(get), wifi_rede: "outra-rede" });
     expect(mudado).toEqual({ ...semEstado(get), wifi_rede: "outra-rede" });
+  });
+
+  it("um maps_embed_url guardado atravessa o formulário e chega ao corpo, mesmo ao mudar outro campo", () => {
+    const get = { ...definicoesConfiguradas(), maps_embed_url: MAPA_DE_TESTE };
+    expect(corpoDoPut(formularioDaApi(get)).maps_embed_url).toBe(MAPA_DE_TESTE);
+    const mudado = corpoDoPut({ ...formularioDaApi(get), wifi_rede: "outra-rede" });
+    expect(mudado.maps_embed_url).toBe(MAPA_DE_TESTE);
   });
 
   it("nunca leva horario_estado, em nenhum dos três estados", () => {

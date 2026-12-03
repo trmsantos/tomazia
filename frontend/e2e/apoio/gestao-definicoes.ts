@@ -125,7 +125,9 @@ function campoRecusado(corpo: unknown): string | null {
   for (const chave of OITO_CHAVES) if (!chaves.includes(chave)) return chave;
   for (const chave of chaves) if (!(OITO_CHAVES as readonly string[]).includes(chave)) return chave;
   const c = corpo as Record<string, unknown>;
-  for (const chave of OITO_CHAVES.slice(0, 7)) if (typeof c[chave] !== "string") return chave;
+  for (const chave of OITO_CHAVES) {
+    if (chave !== "horario" && typeof c[chave] !== "string") return chave;
+  }
   const horario = c["horario"];
   if (horario === null) return null;
   if (!Array.isArray(horario) || horario.length !== 7) return "horario";

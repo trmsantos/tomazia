@@ -31,6 +31,7 @@ import {
   definicoesVazias,
   type DefinicoesGestao,
 } from "../../testes/gestao";
+import { MAPA_DE_TESTE } from "../../testes/visita-nos";
 import { criarFetchFalso, respostaDe, respostaJson } from "../../testes/pedidos";
 import { CAMINHO_BASE, ErroDaApi } from "./cliente";
 import * as gestaoDefinicoes from "./gestao-definicoes";
@@ -198,6 +199,15 @@ describe("guardarDefinicoes", () => {
       morada: " Rua ",
       telefone: "",
     });
+  });
+
+  it("um maps_embed_url não vazio chega ao corpo do PUT tal e qual", async () => {
+    const pedidos = instalar(() => respostaJson(definicoesConfiguradas()));
+    await gestaoDefinicoes.guardarDefinicoes({
+      ...definicoesConfiguradas(),
+      maps_embed_url: MAPA_DE_TESTE,
+    });
+    expect(corpoDe(pedidos[0])["maps_embed_url"]).toBe(MAPA_DE_TESTE);
   });
 
   it("o horário vai como está, dia a dia", async () => {
