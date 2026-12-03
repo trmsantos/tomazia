@@ -43,7 +43,9 @@ import {
   ID_DO_TITULO,
   INSTAGRAM_DE_TESTE,
   LINHAS_DO_MOMENTO,
+  MAPA_DE_TESTE,
   MAPS_DE_TESTE,
+  TEXTOS_DO_MAPA,
   MORADA_DE_TESTE,
   MOMENTOS,
   NOMES_DOS_DIAS_NA_TABELA,
@@ -53,6 +55,7 @@ import {
   horarioFechadoASemanaToda,
   horarioPadrao,
   infoCom,
+  infoComMapa,
   infoCompleta,
   infoVazia,
   pronto,
@@ -997,5 +1000,83 @@ describe("texto português de Portugal, sem setas nem emoji (Q-05)", () => {
     expect(texto.length).toBeGreaterThan(0);
     expect(texto).not.toMatch(/—|→|\p{Extended_Pictographic}/u);
     expect(texto).not.toMatch(/cardápio|arquivo|deletar/i);
+  });
+});
+
+describe("o mapa que só carrega ao tocar (P-05, 8.3)", () => {
+  const MORADA_EM_TEXTO = "Rua de Exemplo, 12";
+
+  function aCaixa(container: HTMLElement): HTMLElement {
+    return within(seccao(container)).getByText(TEXTOS_DO_MAPA.notaDoMapa);
+  }
+
+  it("com morada e mapa: morada, caixa e «Abrir no Google Maps», por esta ordem", () => {
+    const { container } = desenhar(pronto(infoComMapa()));
+    const s = seccao(container);
+    const morada = within(s).getByText(MORADA_EM_TEXTO, { exact: false });
+    const caixa = aCaixa(container);
+    const abrir = ligacao(container, T.abrirNoMaps);
+    const antes = Node.DOCUMENT_POSITION_FOLLOWING;
+
+    expect(morada.compareDocumentPosition(caixa) & antes).toBeTruthy();
+    expect(caixa.compareDocumentPosition(abrir) & antes).toBeTruthy();
+  });
+
+  it("sem morada e com mapa: o par chama-se «Localização» e tem a caixa", () => {
+    const { container } = desenhar(
+      pronto(infoCom({ maps_embed_url: MAPA_DE_TESTE, maps_url: MAPS_DE_TESTE })),
+    );
+
+    expect(etiquetas(container)).toEqual([T.etiquetaLocalizacao]);
+    expect(aCaixa(container)).toBeTruthy();
+  });
+
+  it("com morada e sem mapa: sem caixa", () => {
+    const { container } = desenhar(pronto(infoCompleta()));
+
+    expect(container.textContent).not.toContain(TEXTOS_DO_MAPA.notaDoMapa);
+    expect(container.querySelector("iframe")).toBeNull();
+  });
+
+  it("sem morada nem mapa, mas com telefone: sem caixa", () => {
+    const { container } = desenhar(pronto(infoCom({ telefone: TELEFONE_DE_TESTE })));
+
+    expect(etiquetas(container)).toEqual([T.etiquetaTelefone]);
+    expect(container.textContent).not.toContain(TEXTOS_DO_MAPA.notaDoMapa);
+  });
+
+  it("endereço fora da regra: sem caixa e sem frase de erro", () => {
+    const { container } = desenhar(
+      pronto({ ...infoCompleta(), maps_embed_url: "https://evil.example.test/maps/embed?pb=x" }),
+    );
+
+    expect(container.textContent).not.toContain(TEXTOS_DO_MAPA.notaDoMapa);
+    expect(container.textContent).not.toMatch(/inválid|mapa/i);
+    expect(container.querySelector("iframe")).toBeNull();
+  });
+
+  it.each([
+    ["a carregar", A_CARREGAR],
+    ["falhou", falhou(500)],
+  ])("%s: sem caixa", (_nome, estado) => {
+    const { container } = desenhar(estado);
+
+    expect(container.textContent).not.toContain(TEXTOS_DO_MAPA.notaDoMapa);
+  });
+
+  it("só o mapa: a secção existe", () => {
+    const { container } = desenhar(pronto(infoCom({ maps_embed_url: MAPA_DE_TESTE })));
+
+    expect(seccao(container)).toBeTruthy();
+    expect(aCaixa(container)).toBeTruthy();
+  });
+
+  it("o «Abrir no Google Maps» existe antes e depois do toque", () => {
+    const { container } = desenhar(pronto(infoComMapa()));
+
+    expect(ligacao(container, T.abrirNoMaps)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: TEXTOS_DO_MAPA.mostrarOMapa }));
+    expect(container.querySelector("iframe")).not.toBeNull();
+    expect(ligacao(container, T.abrirNoMaps)).toBeTruthy();
   });
 });

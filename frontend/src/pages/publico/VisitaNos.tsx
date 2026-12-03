@@ -12,14 +12,20 @@ import {
   textoDoPeriodo,
 } from "../../lib/horario/nomes-e-textos";
 import { useMomento } from "../../lib/horario/useMomento";
-import { ligacaoDoInstagram, ligacaoDoMaps, ligacaoDoTelefone } from "../../lib/ligacoes/contactos";
+import {
+  enderecoDoMapa,
+  ligacaoDoInstagram,
+  ligacaoDoMaps,
+  ligacaoDoTelefone,
+} from "../../lib/ligacoes/contactos";
+import { MapaAoTocar } from "./MapaAoTocar";
 import { TEXTOS } from "./textos-do-visita-nos";
 
 /**
  * «Visita-nos» — a sexta secção da página pública (`docs/ecras/F3-06a.md`).
  *
  * Horário dos sete dias com a linha do momento, morada com o botão do Google
- * Maps, telefone e Instagram. Não pede nada à rede: o `App.tsx` pede o `/info`
+ * Maps, telefone e Instagram. Não pede nada à rede antes do toque no mapa: o `App.tsx` pede o `/info`
  * uma vez e passa o mesmo estado ao cabeçalho e a esta secção (2.3).
  *
  * **É a secção onde «não sei» e «não há» mais se parecem**, e a regra é uma:
@@ -284,27 +290,33 @@ function Par({ etiqueta, children }: { etiqueta: string; children: ReactNode }):
 type Contactos = {
   morada: string | null;
   maps: string | null;
+  mapa: string | null;
   telefone: string | null;
   instagram: { href: string; rotulo: string } | null;
 };
 
-function CartaoDosContactos({ morada, maps, telefone, instagram }: Contactos): ReactElement {
+function CartaoDosContactos({ morada, maps, mapa, telefone, instagram }: Contactos): ReactElement {
   const hrefDoTelefone = ligacaoDoTelefone(telefone);
 
   return (
     <Cartao>
       <h3 className={TITULO_DO_CARTAO}>{TEXTOS.tituloDosContactos}</h3>
       <dl className="mt-3 flex flex-col gap-4">
-        {(morada !== null || maps !== null) && (
-          // Sem morada mas com Maps o par chama-se «Localização» e só tem o botão.
+        {(morada !== null || maps !== null || mapa !== null) && (
+          // Sem morada mas com Maps ou mapa o par chama-se «Localização».
           <Par etiqueta={morada !== null ? TEXTOS.etiquetaMorada : TEXTOS.etiquetaLocalizacao}>
             {morada !== null && (
               <span className="block whitespace-pre-line [overflow-wrap:anywhere]">{morada}</span>
             )}
+            {mapa !== null && (
+              <div className={morada !== null ? "mt-3" : undefined}>
+                <MapaAoTocar endereco={mapa} />
+              </div>
+            )}
             {maps !== null && (
               <a
                 href={maps}
-                className={`${COMO_BOTAO_SECUNDARIO}${morada !== null ? " mt-3" : ""}`}
+                className={`${COMO_BOTAO_SECUNDARIO}${morada !== null || mapa !== null ? " mt-3" : ""}`}
               >
                 {TEXTOS.abrirNoMaps}
               </a>
@@ -351,6 +363,7 @@ function Pronta({ info }: { info: Info }): ReactElement | null {
   const contactos: Contactos = {
     morada: comTexto(info.morada),
     maps: ligacaoDoMaps(info.maps_url ?? null),
+    mapa: enderecoDoMapa(info.maps_embed_url),
     telefone: comTexto(info.telefone),
     instagram: ligacaoDoInstagram(info.instagram ?? null),
   };

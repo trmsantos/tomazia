@@ -49,6 +49,17 @@ export const TEXTOS_DO_VISITA_NOS = {
   aTentar: "A tentar…",
 } as const;
 
+/**
+ * O texto do mapa que só carrega ao tocar (P-05, `docs/ecras/P-05.md`, secção
+ * 5), validado pelo dominio-bar. Fica à parte da tabela da F3-06a.
+ */
+export const TEXTOS_DO_MAPA = {
+  mostrarOMapa: "Mostrar o mapa",
+  notaDoMapa:
+    "O mapa é do Google. Ao mostrá-lo, o Google recebe o teu endereço IP e dados do teu navegador, e pode guardar cookies.",
+  tituloDoMapa: "Mapa com a localização do Bar da Tomazia",
+} as const;
+
 /** Segunda a domingo, tal como a tabela os escreve (5.2). */
 export const NOMES_DOS_DIAS_NA_TABELA = [
   "Segunda-feira",

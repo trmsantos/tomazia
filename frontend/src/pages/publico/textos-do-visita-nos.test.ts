@@ -25,6 +25,7 @@ import { RAIZ_FRONTEND, RAIZ_REPOSITORIO, lerTexto } from "../../testes/percorre
 import {
   LINHAS_DO_MOMENTO,
   NOMES_DOS_DIAS_NA_TABELA,
+  TEXTOS_DO_MAPA,
   TEXTOS_DO_VISITA_NOS,
 } from "../../testes/visita-nos";
 
@@ -137,6 +138,28 @@ describe("o ficheiro de produção tem os mesmos textos", () => {
   it.each(Object.entries(TEXTOS_DO_VISITA_NOS))(
     "«%s» está escrito em textos-do-visita-nos.ts",
     (chave, valor) => {
+      expect(
+        origem.includes(valor),
+        `«${valor}» (${chave}) não está em textos-do-visita-nos.ts`,
+      ).toBe(true);
+    },
+  );
+});
+
+describe("o texto do mapa é o da secção 5 de docs/ecras/P-05.md", () => {
+  const especificacao = lerTexto(
+    join(RAIZ_REPOSITORIO, "docs/ecras/P-05.md"),
+    "a especificação do ecrã (docs/ecras/P-05.md)",
+  );
+  const origem = lerTexto(
+    join(RAIZ_FRONTEND, "src/pages/publico/textos-do-visita-nos.ts"),
+    "os textos da secção Visita-nos (textos-do-visita-nos.ts)",
+  );
+
+  it.each(Object.entries(TEXTOS_DO_MAPA))(
+    "«%s» está na especificação e no código",
+    (chave, valor) => {
+      expect(especificacao.includes(valor), `«${valor}» (${chave}) não está em P-05.md`).toBe(true);
       expect(
         origem.includes(valor),
         `«${valor}» (${chave}) não está em textos-do-visita-nos.ts`,
