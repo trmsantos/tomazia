@@ -49,6 +49,7 @@ from typing import Any, cast
 from sqlalchemy import CursorResult, Delete, Update, delete, select, update
 from sqlalchemy.orm import Session
 
+from app import envio
 from app.config import obter_definicoes
 from app.erros import ErroDaApi
 from app.models.fotos import EstadoFoto, Foto
@@ -62,10 +63,10 @@ from app.schemas.fotos import (
 from app.services import imagens
 
 #: `docs/ESPECIFICACAO.md`: "8 MB". A verificação autoritária sobre os
-#: bytes do ficheiro — não confundir com o teto de `Content-Length` de
-#: `app/routers/fotos.py`, que é maior de propósito (o corpo multipart
-#: inteiro é maior do que o ficheiro que leva lá dentro).
-LIMITE_DE_BYTES_DO_FICHEIRO = 8 * 1024 * 1024
+#: bytes do ficheiro — não confundir com o teto de `Content-Length`, que é
+#: maior de propósito. O número vive em `app/envio.py`, partilhado com o
+#: cartaz do evento (F4-07).
+LIMITE_DE_BYTES_DO_FICHEIRO = envio.LIMITE_DE_BYTES_DA_IMAGEM
 
 #: `fotos.descricao` e `fotos.enviada_por` (`app/models/fotos.py`): o
 #: SQLite não impõe o `String(255)`/`String(60)` do modelo — guarda

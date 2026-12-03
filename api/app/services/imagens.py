@@ -67,6 +67,18 @@ redescobrir):
 `Image.MAX_IMAGE_PIXELS` fica fixado ao `LIMITE_DE_PIXEIS` à importação
 deste módulo — como segunda camada, não a única: quem decide é mesmo a
 comparação explícita.
+
+**F4-07 (ADR 0028).** O cartaz do evento passa por este mesmo pipeline,
+com o lado maior a 1600 px (`app.services.cartazes.LADO_MAIOR_DO_CARTAZ`).
+Por isso `recodificar` ganhou `lado_maior`, só por palavra-chave, que
+substitui `LADO_MAIOR_MAXIMO` no `draft()` e no `thumbnail()` e mais nada:
+o limite de píxeis e o orçamento sem `draft` são os mesmos para todos. Só
+aceita valores entre 1 e `LADO_MAIOR_MAXIMO` — nunca uma imagem maior do
+que a das fotos. Sem o argumento, a saída é a de antes, byte a byte
+(`tests/fotos/test_recodificar_lado_maior.py`). Um lado menor nunca
+aumenta o custo: o `draft()` do JPEG só pode encolher mais (a escala é a
+que cabe nos **dois** lados), e o orçamento continua a ser verificado
+sobre o tamanho que o `load()` vai mesmo descomprimir.
 """
 
 from __future__ import annotations
@@ -128,7 +140,7 @@ class ImagemComDemasiadosPixeis(Exception):
     """
 
 
-def recodificar(origem: bytes) -> bytes:
+def recodificar(origem: bytes, *, lado_maior: int = LADO_MAIOR_MAXIMO) -> bytes:
     """Abre, valida e devolve um WebP novo, sem metadados, pronto a guardar.
 
     **Nunca copia um byte de `origem`**: a imagem que sai nasce de
@@ -140,7 +152,15 @@ def recodificar(origem: bytes) -> bytes:
     Levanta `ImagemInvalida` (formato não reconhecido, fora da lista
     branca, ou dados truncados/corrompidos) e `ImagemComDemasiadosPixeis`
     (acima de `LIMITE_DE_PIXEIS`). Nunca escreve nada em disco.
+
+    `lado_maior`: o lado maior da saída, entre 1 e `LADO_MAIOR_MAXIMO`
+    (`ValueError` fora disso: quem chama é código nosso, não um pedido).
+    Nunca aumenta uma imagem mais pequena.
     """
+    if not 0 < lado_maior <= LADO_MAIOR_MAXIMO:
+        raise ValueError(
+            f"lado_maior tem de estar entre 1 e {LADO_MAIOR_MAXIMO}: {lado_maior}"
+        )
     try:
         imagem = Image.open(io.BytesIO(origem))
     except UnidentifiedImageError as erro:
@@ -182,7 +202,7 @@ def recodificar(origem: bytes) -> bytes:
     # resultado real pode diferir e é o `convert("RGB")`, mais abaixo, que
     # o garante de qualquer forma.
     tamanho_antes_do_draft = imagem.size
-    imagem.draft("RGB", (LADO_MAIOR_MAXIMO, LADO_MAIOR_MAXIMO))
+    imagem.draft("RGB", (lado_maior, lado_maior))
 
     if imagem.size == tamanho_antes_do_draft:
         # O `draft()` não encolheu nada: ou o formato não o suporta (PNG,
@@ -214,9 +234,9 @@ def recodificar(origem: bytes) -> bytes:
     # imagem em que correm. Com o `draft()` acima, isto já não é o
     # tamanho declarado original — mas reduzir de novo aqui apanha os
     # formatos sem `draft` (PNG, WebP) e qualquer JPEG em que o `draft`
-    # tenha ficado acima de `LADO_MAIOR_MAXIMO` (ele escolhe só potências
+    # tenha ficado acima de `lado_maior` (ele escolhe só potências
     # de 1/2, 1/4, 1/8...).
-    imagem.thumbnail((LADO_MAIOR_MAXIMO, LADO_MAIOR_MAXIMO))
+    imagem.thumbnail((lado_maior, lado_maior))
 
     # Aplica a rotação da etiqueta EXIF `Orientation` aos píxeis **antes**
     # de o `frombytes`, mais abaixo, apagar essa etiqueta para sempre — o

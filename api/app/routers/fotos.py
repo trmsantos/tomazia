@@ -31,6 +31,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy.orm import Session
 from starlette.datastructures import UploadFile
 
+from app import envio
 from app.dependencias import SessaoDaBD
 from app.erros import MENSAGEM_CORPO_INVALIDO, ErroDaApi
 from app.models.admins import Admin
@@ -57,14 +58,13 @@ CAMPO_ENVIADA_POR = "enviada_por"
 #: O campo escondido contra bots: um formulário normal deixa-o vazio.
 CAMPO_ISCO = "website"
 
-#: 8 MiB (o teto autoritário sobre o ficheiro, `services/fotos.py`) + 64
-#: KiB de margem para o resto do corpo multipart — fronteira, cabeçalhos
-#: dos campos, o próprio nome do ficheiro. Dois números de propósito: o
-#: corpo multipart é sempre maior do que o ficheiro que leva lá dentro, e
-#: um teto de exatamente 8 MiB sobre o `Content-Length` rejeitaria um
-#: ficheiro de exatamente 8 MiB.
-MARGEM_MULTIPART_BYTES = 64 * 1024
-LIMITE_CONTENT_LENGTH = servico.LIMITE_DE_BYTES_DO_FICHEIRO + MARGEM_MULTIPART_BYTES
+#: Sinónimos dos números de `app/envio.py`, partilhados com o cartaz do
+#: evento (F4-07). Ficam com estes nomes porque
+#: `tests/seguranca/test_htaccess_limita_o_corpo_da_api.py` e
+#: `tests/seguranca/test_content_length_acima_do_limite_e_413.py` os importam
+#: daqui.
+MARGEM_MULTIPART_BYTES = envio.MARGEM_MULTIPART_BYTES
+LIMITE_CONTENT_LENGTH = envio.LIMITE_CONTENT_LENGTH_DA_IMAGEM
 
 MENSAGEM_FICHEIRO_GRANDE_DEMAIS = servico.MENSAGEM_FICHEIRO_GRANDE_DEMAIS
 #: Texto do dominio-bar: "demasiadas fotos" acusava de excesso quem teve
@@ -72,14 +72,8 @@ MENSAGEM_FICHEIRO_GRANDE_DEMAIS = servico.MENSAGEM_FICHEIRO_GRANDE_DEMAIS
 MENSAGEM_LIMITE_DE_ENVIOS = (
     "Já chegaste ao limite de 5 fotos nesta hora. Tenta outra vez daqui a pouco."
 )
-#: Medido: o `max_part_size` do Starlette só limita campos de texto — o
-#: código em `starlette/formparsers.py::MultiPartParser.on_part_data` só
-#: compara contra o teto quando `self._current_part.file is None`, ou
-#: seja, nunca para a parte que é mesmo o ficheiro. Sem `Content-Length`
-#: (`Transfer-Encoding: chunked`), nada limitava o corpo de um ficheiro
-#: antes de ele estar todo em memória — medido, `+194 MB` de RSS com 64
-#: MiB em troços. Por isso um `Content-Length` ausente ou não numérico é
-#: uma recusa, não um "deixa passar".
+#: O `411` sem `Content-Length` (porquê recusar: o docstring de
+#: `app.envio.verificar_content_length`).
 MENSAGEM_TAMANHO_EM_FALTA = (
     "Não consegui perceber o tamanho deste envio. Tenta enviar a foto outra vez."
 )
@@ -93,23 +87,13 @@ router = APIRouter(tags=["fotos"])
 def _verificar_content_length(request: Request) -> None:
     """`411` sem `Content-Length` (ou não numérico); `413` acima do teto.
 
-    Corre antes de o FastAPI sequer começar a interpretar o multipart — e
-    é por isso que tem de ser **recusa**, não "deixa passar", quando o
-    cabeçalho falta: um corpo em troços (`Transfer-Encoding: chunked`,
-    sem `Content-Length`) não tem outro teto nenhum a protegê-lo — ver o
-    docstring de `MENSAGEM_TAMANHO_EM_FALTA`.
+    `app.envio.verificar_content_length` com as mensagens das fotos.
     """
-    bruto = request.headers.get("content-length")
-    if bruto is None:
-        raise ErroDaApi(411, "tamanho_do_pedido_em_falta", MENSAGEM_TAMANHO_EM_FALTA)
-    try:
-        tamanho = int(bruto)
-    except ValueError as erro:
-        raise ErroDaApi(
-            411, "tamanho_do_pedido_em_falta", MENSAGEM_TAMANHO_EM_FALTA
-        ) from erro
-    if tamanho > LIMITE_CONTENT_LENGTH:
-        raise ErroDaApi(413, "ficheiro_grande_demais", MENSAGEM_FICHEIRO_GRANDE_DEMAIS)
+    envio.verificar_content_length(
+        request,
+        mensagem_em_falta=MENSAGEM_TAMANHO_EM_FALTA,
+        mensagem_grande_demais=MENSAGEM_FICHEIRO_GRANDE_DEMAIS,
+    )
 
 
 def _admin_da_sessao(request: Request, sessao: Session) -> Admin | None:
