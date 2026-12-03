@@ -21,10 +21,7 @@
   O backend acrescenta-lhe um máximo de 1000 caracteres, e vazio quer dizer "sem mapa". Esta regra fixa o esquema, o anfitrião, o caminho e o parâmetro exatos. Por isso não há utilizador, porta, fragmento, outro parâmetro nem `pb` vazio. É mais estrita do que "um parâmetro `pb` não vazio" (desenho 8.2), de propósito: a origem exata é a mesma que a CSP abre, e o código "Incorporar um mapa" do Google só traz o `pb`. Fica no Foco da revisão, ponto 2.
 - **Leitura pública:** o `GET /info` devolve o texto guardado tal como está (S-09, como o `maps_url`). Quem decide se ele chega ao `src` é o frontend, com `enderecoDoMapa`, a mesma fronteira que o `contactos.ts` já é para os `href`. Um valor que não passa na regra conta como vazio: não aparece caixa nem mensagem de erro (F3-06a, 4.4).
 - **Nenhum teste fala com o Google:** todos os e2e que mostram o mapa intercetam `https://www.google.com/**` com uma página falsa. Os testes de componente correm em jsdom, que não carrega `<iframe>`.
-- **Q-02:** a P-01 deixou o tecto de vigilância (`TECTO_DO_PACOTE_PUBLICO`) em 89 000 bytes, e a folga hoje é de cerca de 360. A estimativa da P-05 é **+0,6 a +0,9 kB**: o componente com o estado e o foco, cerca de 0,45 kB; `enderecoDoMapa`, cerca de 0,1 kB; os três textos, cerca de 0,15 kB. Nada disto entra no pacote da gestão, que é carregado à parte. A regra segue a decisão do Tomás de 2026-11-30 (desenho, secção 9):
-  - medida ≤ 89 000: o tecto fica;
-  - 89 000 < medida ≤ 90 000: o tecto passa a **90 000**, com um parágrafo "P-05" no comentário, e o PR diz a subida;
-  - medida > 90 000: **parar** e reportar.
+- **Q-02:** a P-01 deixou o tecto de vigilância (`TECTO_DO_PACOTE_PUBLICO`) em 89 000 bytes, e a folga hoje é de cerca de 360. A estimativa da P-05 é **+0,6 a +0,9 kB**: o componente com o estado e o foco, cerca de 0,45 kB; `enderecoDoMapa`, cerca de 0,1 kB; os três textos, cerca de 0,15 kB. Nada disto entra no pacote da gestão, que é carregado à parte. **Decidido pelo Tomás em 2026-12-03:** o tecto passa a **90 000**, com um parágrafo "P-05" no comentário a dizer o porquê, e o PR diz a subida. Se a medida passar de 90 000, **para-se e pergunta-se ao Tomás**.
 
   O critério Q-02, 100 kB, não muda.
 - **Regra 10 nos testes:** cada contagem de pedidos e cada "não há" tem um controlo positivo. Por exemplo, o pedido ao Google tem de chegar a 1 depois do toque, e a CSP tem de bloquear um `<iframe>` de outra origem. Sem isso, "zero pedidos" não prova nada.
@@ -52,7 +49,7 @@
    - `referrerPolicy="no-referrer"`.
    - O `title` existe e não há `loading` nem `style`.
 
-   A Task 15 confirma com o endereço real que o mapa funciona assim. Se não funcionar, o PR diz o que mudou e porquê (ADR 0026, ponto 4). Responsável: Task 10.
+   A Task 15 confirma com o endereço real que o mapa funciona assim. Se não funcionar, corrige-se **no mesmo PR**, e o PR diz o que mudou e porquê (ADR 0026, ponto 4; decidido pelo Tomás em 2026-12-03). Responsável: Task 10.
 4. **O contrato de oito campos.** O `PUT` recusa campos desconhecidos, por isso o backend, o `gerar-api` e o ecrã da gestão vão no mesmo PR (desenho 8.2). Colar o `<iframe …>` inteiro na gestão guarda só o `src`. Responsáveis: Tasks 6, 7 e 9.
 5. **O foco e o teclado.** Depois do toque, o foco passa para o `<iframe>`. O "Abrir no Google Maps" continua na ordem de Tab, antes e depois do toque, porque é a alternativa para quem não usa o mapa (Q-03, Q-04). Responsáveis: Tasks 10 e 11.
 
@@ -137,11 +134,11 @@ Ponto de partida do arquiteto, que a ui-ux confirma ou corrige:
 | --- | --- |
 | Onde | No par "Morada" (ou "Localização", sem morada) do cartão "Morada e contactos". A ordem é a morada em texto, depois a caixa, depois o "Abrir no Google Maps" |
 | Caixa (antes do toque) | `<div>` com `aspect-[4/3] w-full rounded-cartao`, uma superfície que se distinga do papel do cartão (por exemplo, `border border-fio-interno` sobre o papel; a ui-ux escolhe o token) e o conteúdo centrado com `flex flex-col items-center justify-center gap-3 p-4 text-center` |
-| Dentro da caixa | A nota em `text-nota text-texto-suave` e o `Botao variante="secundario"` "Mostrar o mapa" |
+| Dentro da caixa | Sem a morada (Tomás, 2026-12-03). A nota em `text-nota text-texto-suave` e o `Botao variante="secundario"` "Mostrar o mapa" |
 | `<iframe>` (depois do toque) | `aspect-[4/3] w-full rounded-cartao border-0`, no mesmo sítio e do mesmo tamanho, para nada saltar |
 | Gestão | Um campo novo por baixo do "Link do Google Maps", no painel "Morada e contactos", com a etiqueta e a ajuda do desenho 8.2 |
 
-- [ ] **Decidir se a morada se repete dentro da caixa** (pergunta 1 ao Tomás, no fim do plano). O desenho (8.3) põe "a morada, a nota e «Mostrar o mapa»" dentro da caixa. Mas a caixa fica *a seguir* à morada, que já está escrita por cima dela, e depois do toque a caixa desaparece. Proposta: a morada fica só em texto, por cima, e a caixa leva apenas a nota e o botão. Assim, o leitor de ecrã não lê a morada duas vezes e ela não some com o toque. Se o Tomás disser outra coisa, a ui-ux escreve-o aqui.
+- [ ] **A morada não se repete dentro da caixa** (decidido pelo Tomás em 2026-12-03). O desenho (8.3) punha "a morada, a nota e «Mostrar o mapa»" dentro da caixa. Fica assim: a morada só em texto, por cima, antes e depois do toque, e a caixa leva apenas a nota e o botão. A ui-ux escreve-o no `P-05.md` como decisão do Tomás.
 - [ ] Hierarquia: há dois secundários seguidos, "Mostrar o mapa" e "Abrir no Google Maps". A ui-ux confirma ou diz qual muda. Continua a não haver dourado na secção (o teste "nenhum elemento da secção é dourado" de `visita-nos.spec.ts` mantém-se).
 - [ ] Contrastes, pela fórmula do R-01.md 7: a nota contra a superfície da caixa (≥ 4,5), a borda da caixa contra o papel (≥ 3, se a borda for o que a distingue) e o anel de foco do "Mostrar o mapa" e do `<iframe>` focado (≥ 3).
 - [ ] O foco no `<iframe>` depois do toque: a ui-ux diz se o anel global (`:focus-visible`) chega ou se o `<iframe>` precisa de uma classe de anel. O critério Q-04 é que o foco seja visível.
@@ -503,10 +500,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 **Ficheiros:** Modificar `frontend/src/orcamento-q02.test.ts`, só se a regra o pedir.
 
 - [ ] Correr `cd frontend && VITE_URL_PUBLICA=https://new.bardatomazia.pt npm run build && npm run size` e `npm test -- --run src/orcamento-q02.test.ts`. Copiar a medida para a descrição do PR, com a de antes, que se mede na `main`.
-- [ ] Aplicar a regra das Restrições globais. Se o tecto subir para 90 000, acrescentar ao comentário de `TECTO_DO_PACOTE_PUBLICO` um parágrafo `**90 000 bytes (P-05, ADR 0026).**` com:
+- [ ] Aplicar a decisão do Tomás de 2026-12-03 (Restrições globais). Se a medida passar de 90 000, parar e perguntar ao Tomás. Senão, o tecto passa a 90 000, e acrescenta-se ao comentário de `TECTO_DO_PACOTE_PUBLICO` um parágrafo `**90 000 bytes (P-05, ADR 0026).**` com:
   - a medida antes e depois;
   - o que entrou: `MapaAoTocar`, `enderecoDoMapa` e três textos;
-  - "Decisão do Tomás de 2026-11-30: o tecto sobe quando um PR o ultrapassa".
+  - "Decisão do Tomás de 2026-12-03: o tecto sobe para 90 000; o critério Q-02 continua a ser 100 kB".
 - [ ] Confirmar no `dist/` que o `extrairEnderecoDoIframe` e os textos da gestão **não** estão no pacote de entrada, só no da gestão. Faz-se com um `grep -c "Incorporar um mapa"` nos `.js` de entrada, a dar 0. O estado de saída lê-se à mão (regra 10): 1 é o esperado, e 2 falha.
 - [ ] Commit, só se houve mudança:
 ```
@@ -560,11 +557,11 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 O desenho, secção 11, ponto 2, e o ADR 0026, ponto 4.
 
 - [ ] **Antes do merge:** acrescentar `frame-src https://www.google.com` à linha da CSP do `.htaccess` real, igual à do `htaccess.exemplo`.
-- [ ] **Antes do merge, recomendado (pergunta 2):** com o `npm run dev` e a API local, colar nas Definições de desenvolvimento o endereço de incorporação real da ficha do bar, tocar em "Mostrar o mapa" e confirmar que o mapa aparece com `referrerPolicy="no-referrer"` e com o `sandbox`.
+- [ ] **Antes do merge (decidido pelo Tomás em 2026-12-03):** com o `npm run dev` e a API local, colar nas Definições de desenvolvimento o endereço de incorporação real da ficha do bar, tocar em "Mostrar o mapa" e confirmar que o mapa aparece com `referrerPolicy="no-referrer"` e com o `sandbox`.
   - Se o Google recusar sem `Referer`, muda-se para `strict-origin`.
   - Se o `sandbox` partir alguma coisa, larga-se só o que for preciso.
 
-  O PR regista o que se viu, e o teste da Task 10 muda com isso. No `new.<domínio>` repete-se depois do deploy.
+  O PR regista o resultado. Se falhar, corrige-se **no mesmo PR**, e o teste da Task 10 muda com isso. No `new.<domínio>` repete-se depois do deploy.
 - [ ] **Depois do merge:** colar o endereço em Mais › Definições, em produção, ou pedir ao dono que o faça.
 - [ ] **P-03:** a política de privacidade fala do mapa do Google. Fica registado aqui, mas é a P-03 que o faz.
 
@@ -587,7 +584,8 @@ Esta tarefa não toca em `backend/app/main.py`, `limite_do_corpo.py`, na gestão
 
 **Não tocar:** o que está em "Não tocar" nas Restrições globais. Se a implementação contradisser a `ESPECIFICACAO.md` acertada na Task 2 ou o ADR 0026, para-se e pergunta-se ao Tomás. A especificação não muda para bater com o código.
 
-## Perguntas ao Tomás que mudam o que se constrói
+## Decisões do Tomás (2026-12-03)
 
-1. **A morada repete-se dentro da caixa?** O desenho, em 8.3, põe a morada dentro da caixa, mas a caixa fica por baixo da morada já escrita e desaparece com o toque. **Recomendação:** não se repete. A caixa leva só a nota e "Mostrar o mapa", e a morada fica em texto, por cima, antes e depois do toque.
-2. **Experimentas o endereço real antes do merge?** O `referrerPolicy="no-referrer"` e o `sandbox` só se provam com o Google a sério, e nenhum agente fala com ele. Se o problema só aparecer no `new.<domínio>`, a correção já precisa de outro PR. **Recomendação:** experimentar no teu browser, com o servidor de desenvolvimento, antes do merge (Task 15), e o PR regista o resultado.
+1. **Morada:** não se repete. A caixa leva só a nota e "Mostrar o mapa" (Task 1).
+2. **Teste real:** o Tomás experimenta no browser dele, com o servidor de desenvolvimento local e um endereço real, antes do merge. O PR regista o resultado, e se falhar corrige-se no mesmo PR (Task 15).
+3. **Q-02:** o tecto sobe para 90 000, com o porquê no comentário e no PR. Se a medida passar de 90 000, para-se e pergunta-se (Restrições globais, Task 12).
