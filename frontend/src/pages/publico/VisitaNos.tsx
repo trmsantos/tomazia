@@ -25,8 +25,9 @@ import { TEXTOS } from "./textos-do-visita-nos";
  * «Visita-nos» — a sexta secção da página pública (`docs/ecras/F3-06a.md`).
  *
  * Horário dos sete dias com a linha do momento, morada com o botão do Google
- * Maps, telefone e Instagram. Não pede nada à rede antes do toque no mapa: o `App.tsx` pede o `/info`
- * uma vez e passa o mesmo estado ao cabeçalho e a esta secção (2.3).
+ * Maps, telefone e Instagram. Não pede nada à rede antes do toque no mapa: o
+ * `App.tsx` pede o `/info` uma vez e passa o mesmo estado ao cabeçalho e a
+ * esta secção (2.3).
  *
  * **É a secção onde «não sei» e «não há» mais se parecem**, e a regra é uma:
  * «Fechado» só se escreve quando o dono disse que está fechado. Nunca por

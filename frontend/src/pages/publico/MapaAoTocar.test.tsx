@@ -80,6 +80,16 @@ describe("depois do toque", () => {
     expect(document.activeElement).toBe(iframe(container));
   });
 
+  it("o invólucro do <iframe> leva o anel de foco com as classes do anel global", () => {
+    const { container } = render(<MapaAoTocar endereco={MAPA_DE_TESTE} />);
+    mostrar();
+    const involucro = iframe(container).parentElement;
+
+    expect(involucro?.classList.contains("outline-foco")).toBe(true);
+    expect(involucro?.classList.contains("outline-offset-foco")).toBe(true);
+    expect(involucro?.hasAttribute("style")).toBe(false);
+  });
+
   it("o <iframe> tem 4:3 e nenhum style", () => {
     const { container } = render(<MapaAoTocar endereco={MAPA_DE_TESTE} />);
     mostrar();

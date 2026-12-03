@@ -1016,10 +1016,10 @@ describe("o mapa que só carrega ao tocar (P-05, 8.3)", () => {
     const morada = within(s).getByText(MORADA_EM_TEXTO, { exact: false });
     const caixa = aCaixa(container);
     const abrir = ligacao(container, T.abrirNoMaps);
-    const antes = Node.DOCUMENT_POSITION_FOLLOWING;
+    const depois = Node.DOCUMENT_POSITION_FOLLOWING;
 
-    expect(morada.compareDocumentPosition(caixa) & antes).toBeTruthy();
-    expect(caixa.compareDocumentPosition(abrir) & antes).toBeTruthy();
+    expect(morada.compareDocumentPosition(caixa) & depois).toBeTruthy();
+    expect(caixa.compareDocumentPosition(abrir) & depois).toBeTruthy();
   });
 
   it("sem morada e com mapa: o par chama-se «Localização» e tem a caixa", () => {
@@ -1076,7 +1076,13 @@ describe("o mapa que só carrega ao tocar (P-05, 8.3)", () => {
 
     expect(ligacao(container, T.abrirNoMaps)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: TEXTOS_DO_MAPA.mostrarOMapa }));
-    expect(container.querySelector("iframe")).not.toBeNull();
-    expect(ligacao(container, T.abrirNoMaps)).toBeTruthy();
+    const quadro = container.querySelector("iframe");
+    const abrir = ligacao(container, T.abrirNoMaps);
+
+    expect(quadro).not.toBeNull();
+    expect(abrir.getAttribute("tabindex")).not.toBe("-1");
+    expect(
+      (quadro as Node).compareDocumentPosition(abrir) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

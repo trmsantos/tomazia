@@ -254,22 +254,18 @@ test.describe("o mapa só pede ao Google depois do toque (dev, 390 × 844)", () 
     ).toBeGreaterThanOrEqual(3);
   });
 
-  // ACHADO (Task 11): no Chromium o `<iframe>` nunca casa com `:focus` nem com
-  // `:focus-visible` no documento pai, porque o foco passa para o documento de
-  // dentro (medido: `matches(":focus-visible")` é false com `activeElement ===
-  // iframe`, depois do toque e por ida-e-volta de teclado). O anel global de
-  // `global.css` não aparece, e a classe `focus-visible:outline-*` que o
-  // `P-05.md` (secção 1, ponto 4) manda juntar não resolveria: usa o mesmo
-  // seletor. Este teste mede o critério tal como está escrito e **falha hoje**;
-  // `test.fail` regista isso sem deixar a corrida vermelha, e vira vermelho
-  // (aviso para tirar a anotação) no dia em que o anel passar a aparecer.
+  // No Chromium o `<iframe>` nunca casa com `:focus-visible` no documento pai
+  // (o foco passa para o documento de dentro) e o pai nunca casa com
+  // `:focus-within`, por isso o anel é do invólucro,
+  // que o mostra a partir dos eventos de foco da janela (decisão do controlador, 2026-12-03,
+  // `P-05.md` 1.4). Mede-se no invólucro, com o iframe a ter o foco.
   test("Q-04: o iframe focado por teclado tem anel visível, com contraste", async ({ page }) => {
-    test.fail(true, "o iframe não casa com :focus-visible no pai (ver o comentário acima)");
     await abrirComMapa(page);
     await tocarNoMapa(page);
     await focarPorTeclado(page, iframes(page));
-    const anelDoIframe = await medirAnel(iframes(page));
-    expect(anelDoIframe.estilo, "o iframe focado por teclado tem anel visível").not.toBe("none");
+    expect(await focoNoIframe(page), "guarda: o foco tem de estar no iframe").toBe(true);
+    const anelDoIframe = await medirAnel(iframes(page).locator(".."));
+    expect(anelDoIframe.estilo, "o invólucro do iframe focado tem anel visível").not.toBe("none");
     expect(anelDoIframe.espessura).toBeGreaterThanOrEqual(2);
     expect(
       anelDoIframe.afastamento,
@@ -282,6 +278,12 @@ test.describe("o mapa só pede ao Google depois do toque (dev, 390 × 844)", () 
       contrasteDeCores(anelDoIframe.cor, anelDoIframe.fundo),
       "anel do iframe contra o painel",
     ).toBeGreaterThanOrEqual(3);
+
+    // Sai do iframe (Shift+Tab não, Tab: o «Abrir» vem depois) e o anel vai-se embora.
+    await page.keyboard.press("Tab");
+    expect(await focoNoIframe(page), "guarda: o foco saiu do iframe").toBe(false);
+    const depois = await medirAnel(iframes(page).locator(".."));
+    expect(depois.estilo, "sem foco no iframe o invólucro não tem anel").toBe("none");
   });
 
   test("Q-03: o axe não acha violações graves antes nem depois do toque", async ({ page }) => {
