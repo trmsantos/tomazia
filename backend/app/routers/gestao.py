@@ -388,7 +388,7 @@ _RESPOSTA_CSV: dict[int | str, dict[str, Any]] = {
 
 @router.get("/definicoes", response_model=DefinicoesGestao)
 def obter_definicoes(sessao: SessaoDaBD) -> DefinicoesGestao:
-    """As sete definições; texto vazio como `""`, e o estado do horário."""
+    """As oito definições; texto vazio como `""`, e o estado do horário."""
     return servico_definicoes.obter_definicoes(sessao)
 
 
@@ -399,15 +399,16 @@ def obter_definicoes(sessao: SessaoDaBD) -> DefinicoesGestao:
         (
             422,
             "Corpo inválido: `dados_invalidos`, com `campo`. O `maps_url` e o "
-            "`instagram` só aceitam `https://`; o horário tem os sete dias, "
-            "sem períodos sobrepostos.",
+            "`instagram` só aceitam `https://`; o `maps_embed_url` só aceita "
+            "`https://www.google.com/maps/embed?pb=…`; o horário tem os "
+            "sete dias, sem períodos sobrepostos.",
         )
     ),
 )
 def substituir_definicoes(
     sessao: SessaoDaBD, corpo: PedidoDefinicoes
 ) -> DefinicoesGestao:
-    """Substitui os sete campos numa só transação. `horario: null` apaga-o."""
+    """Substitui os oito campos numa só transação. `horario: null` apaga-o."""
     return servico_definicoes.substituir_definicoes(sessao, corpo)
 
 

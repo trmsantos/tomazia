@@ -1,6 +1,6 @@
 """As definições do bar na gestão (ADR 0011).
 
-`definicoes` é uma tabela chave/valor. Aqui só se lêem e escrevem as sete
+`definicoes` é uma tabela chave/valor. Aqui só se lêem e escrevem as oito
 chaves do contrato; qualquer outra linha fica como está e nunca sai.
 
 - **Texto vazio** vai como `""` (é assim que a BD diz "não há"); o `/info`
@@ -31,6 +31,7 @@ CHAVES_DE_TEXTO = (
     "telefone",
     "instagram",
     "maps_url",
+    "maps_embed_url",
 )
 CHAVE_HORARIO = "horario"
 
@@ -62,6 +63,7 @@ def obter_definicoes(sessao: Session) -> DefinicoesGestao:
         telefone=valores.get("telefone", ""),
         instagram=valores.get("instagram", ""),
         maps_url=valores.get("maps_url", ""),
+        maps_embed_url=valores.get("maps_embed_url", ""),
         horario=horario,
         horario_estado=estado,
     )
