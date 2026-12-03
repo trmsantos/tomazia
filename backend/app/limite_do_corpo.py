@@ -27,16 +27,31 @@ seria o buraco — um corpo em troços — fica coberto pela contagem.
 
 **O upload de fotos (`POST /fotos`) fica isento:** tem o seu teto, de 8 MiB
 mais margem, em `app/routers/fotos.py`. Dar-lhe 64 KiB partia-o.
+
+**O cartaz do evento (`PUT /gestao/eventos/<n>/cartaz`, F4-07, ADR 0028)
+não fica isento: tem teto próprio** (`TETOS_POR_CAMINHO`), o mesmo do
+`Content-Length` das fotos (`app.envio.LIMITE_CONTENT_LENGTH_DA_IMAGEM`,
+8 454 144), aplicado aqui pelos dois caminhos — o `Content-Length` e a
+contagem. A rota é de gestão: o `exigir_admin` corre antes de ela ler o
+corpo (recebe o `Request` em bruto), por isso quem não tem sessão leva `401`
+sem a app ler um byte; este teto vale para quem tem.
+
+O padrão casa com `fullmatch` sobre o caminho sem o `/api`, sem `rstrip`:
+o `$` de um `match` aceitava um `\\n` final, e qualquer outro caminho —
+sufixos, `//`, barra final, algarismos que não são `[0-9]`, outro recurso —
+fica com os 64 KiB.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from fastapi import HTTPException
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from app.envio import LIMITE_CONTENT_LENGTH_DA_IMAGEM
 from app.erros import caminho_de_gestao, caminho_sem_prefixo
 
 LIMITE_DO_CORPO_BYTES = 64 * 1024
@@ -47,6 +62,13 @@ METODOS_COM_CORPO = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 #: Caminhos (sem o prefixo `/api`) que têm o seu próprio teto.
 CAMINHOS_ISENTOS = frozenset({"/fotos"})
+
+#: Caminhos (sem o prefixo `/api`) com um teto diferente dos 64 KiB, com
+#: contagem. Cada padrão usa-se só com `fullmatch`, sobre o caminho tal como
+#: veio (sem `rstrip("/")`). O primeiro que casar ganha.
+TETOS_POR_CAMINHO: tuple[tuple[re.Pattern[str], int], ...] = (
+    (re.compile(r"^/gestao/eventos/[0-9]+/cartaz$"), LIMITE_CONTENT_LENGTH_DA_IMAGEM),
+)
 
 
 def _corpo_demasiado_grande() -> dict[str, str]:
@@ -61,6 +83,13 @@ class LimiteDoCorpo:
         self.app = app
         self.limite = limite
 
+    def _teto(self, caminho: str) -> int:
+        """O teto deste caminho: o de `TETOS_POR_CAMINHO` que casar, ou o geral."""
+        for padrao, teto in TETOS_POR_CAMINHO:
+            if padrao.fullmatch(caminho):
+                return teto
+        return self.limite
+
     async def __call__(self, escopo: Scope, receber: Receive, enviar: Send) -> None:
         if (
             escopo["type"] != "http"
@@ -70,13 +99,15 @@ class LimiteDoCorpo:
             await self.app(escopo, receber, enviar)
             return
 
+        limite = self._teto(caminho_sem_prefixo(escopo))
+
         for nome, valor in escopo["headers"]:
             if nome == b"content-length":
                 try:
                     declarado = int(valor)
                 except ValueError:
                     break  # a contagem abaixo protege na mesma
-                if declarado > self.limite:
+                if declarado > limite:
                     cabecalhos = (
                         {"Cache-Control": "no-store"}
                         if caminho_de_gestao(escopo)
@@ -96,7 +127,7 @@ class LimiteDoCorpo:
             mensagem = await receber()
             if mensagem["type"] == "http.request":
                 recebidos += len(mensagem.get("body", b""))
-                if recebidos > self.limite:
+                if recebidos > limite:
                     detalhe: Any = _corpo_demasiado_grande()
                     raise HTTPException(status_code=413, detail=detalhe)
             return mensagem

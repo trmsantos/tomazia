@@ -14,6 +14,7 @@ import {
   criarEvento,
   duplicarEvento,
   eliminarEvento,
+  enviarCartaz,
   type EventoGestao,
   type EventosGestao as ListaDeEventos,
   type NovoEvento,
@@ -32,6 +33,11 @@ import {
   type ModoDaFolha,
   type ResultadoDaFolha,
 } from "./FolhaDoEvento";
+import {
+  type CartazEscolhido,
+  type MotivoDeRecarregar,
+  PRAZO_DO_ENVIO_DO_CARTAZ_MS,
+} from "./CartazDoEvento";
 import { FolhaDuplicar } from "./FolhaDuplicar";
 import { FolhaEliminarEvento } from "./FolhaEliminarEvento";
 import type { CampoDoFormulario } from "./formulario";
@@ -54,6 +60,12 @@ import { ERRO_422_POR_CAMPO, TEXTOS } from "./textos";
  *  - as três listas são do servidor (o corte do dia do bar, ADR 0010): depois de cada gravação
  *    com sucesso a lista **recarrega**, e é a lista recarregada que diz em que parte o evento
  *    ficou — e, por isso, que aviso se dá. O ecrã nunca classifica um evento sozinho.
+ *
+ * **O cartaz** (F4-07, ADR 0028) muda-se dentro da folha de editar, na hora. O evento que o
+ * servidor devolve substitui o da lista **na parte onde já estava** (o cartaz não muda o evento de
+ * parte) e o da folha aberta, sem a fechar; o aviso fica na secção, não no `AvisoTemporario`
+ * (tapado pela folha modal). Um `404` fecha a folha e recarrega, como o `PATCH`; um `409`
+ * recarrega e a folha fica, com o evento que a lista trouxe.
  *
  * **O «agora» lê-se num só sítio**: ao montar e no `visibilitychange`. Nenhuma função de
  * `eventos/` lê o relógio; o `agora` entra por argumento.
@@ -583,7 +595,43 @@ export function EventosGestao(): ReactElement {
     return { tipo: "erro", texto: TEXTOS.servidorGuardar };
   }
 
-  async function criar(novo: NovoEvento): Promise<ResultadoDaFolha> {
+  /**
+   * O `PUT` do cartaz logo a seguir ao `POST` (ADR 0028, «Pôr o cartaz ao criar»; F4-07 8.4).
+   * Devolve `null` se correu bem, `"sessao"` num `401`, ou a frase e se o escolhido se descarta.
+   */
+  async function enviarCartazDoCriado(
+    id: number,
+    cartaz: CartazEscolhido,
+  ): Promise<null | "sessao" | { erro: string; descartar: boolean }> {
+    const controlador = new AbortController();
+    const desarmar = armarPrazo(controlador, PRAZO_DO_ENVIO_DO_CARTAZ_MS);
+    try {
+      await enviarCartaz(id, cartaz.imagem, { sinal: controlador.signal });
+      return null;
+    } catch (falha) {
+      if (!(falha instanceof ErroDaApi))
+        return { erro: TEXTOS.criadoCartazFalhou, descartar: false };
+      const { estado, codigo } = falha;
+      if (estado === 401) return "sessao";
+      if (estado === null) return { erro: TEXTOS.criadoCartazSemResposta, descartar: false };
+      // `400`/`413`: o servidor já disse que esta imagem não serve; larga-se (13.11).
+      if (estado === 400 && codigo === "imagem_invalida") {
+        return { erro: TEXTOS.criadoCartazInvalido, descartar: true };
+      }
+      if (estado === 400 && codigo === "imagem_demasiado_grande") {
+        return { erro: TEXTOS.criadoCartazPixeis, descartar: true };
+      }
+      if (estado === 413) return { erro: TEXTOS.criadoCartazGrande, descartar: true };
+      return { erro: TEXTOS.criadoCartazFalhou, descartar: false };
+    } finally {
+      desarmar();
+    }
+  }
+
+  async function criar(
+    novo: NovoEvento,
+    cartaz: CartazEscolhido | null,
+  ): Promise<ResultadoDaFolha> {
     // Os que já lá estavam: um evento «novo» é um id que não estava na lista de antes.
     const antes = todosOsIds(listaAgora.current);
     const r = await executar((o) => criarEvento(novo, o));
@@ -591,6 +639,28 @@ export function EventosGestao(): ReactElement {
 
     if (r.ok) {
       const criado = r.valor;
+      if (cartaz !== null) {
+        const falhou = await enviarCartazDoCriado(criado.id, cartaz);
+        if (falhou === "sessao") {
+          // O evento existe; o cartaz junta-se depois de entrar (8.6).
+          aoPerderSessao();
+          return { tipo: "fechou" };
+        }
+        if (falhou !== null) {
+          // A folha não fecha: passa a editar **este** evento, com o erro à vista. A partir daqui,
+          // guardar é `PATCH`, nunca um segundo `POST` (8.4). Sem `AvisoTemporario` (6.4).
+          await recarregar();
+          setFolha({
+            tipo: "editar",
+            evento: criado,
+            cartazPorEnviar: {
+              escolhido: falhou.descartar ? null : cartaz,
+              erro: falhou.erro,
+            },
+          });
+          return { tipo: "criado-sem-cartaz", evento: criado, erro: falhou.erro };
+        }
+      }
       fecharFolha();
       const lido = await recarregar();
       const onde = lido.ok ? ondeEsta(lido.lista, criado.id) : null;
@@ -603,7 +673,13 @@ export function EventosGestao(): ReactElement {
     if (r.falha.tipo === "sem-resposta") {
       // Não reenvia (criava o evento duas vezes): recarrega e procura-o na lista.
       const lido = await recarregar();
-      if (!lido.ok) return { tipo: "erro", texto: TEXTOS.criarSemSaber };
+      // Nunca reenvia, e o cartaz não foi (não há id para o `PUT`, 8.5).
+      if (!lido.ok) {
+        return {
+          tipo: "erro",
+          texto: cartaz !== null ? TEXTOS.criarSemSaberCartaz : TEXTOS.criarSemSaber,
+        };
+      }
       const todos = [...lido.lista.proximos, ...lido.lista.rascunhos, ...lido.lista.arquivo];
       const novoNaLista = todos.find(
         (e) =>
@@ -614,7 +690,10 @@ export function EventosGestao(): ReactElement {
       );
       if (novoNaLista === undefined) return { tipo: "erro", texto: TEXTOS.criarNaoEncontrado };
       fecharFolha();
-      mostrar("sucesso", TEXTOS.eventoGuardadoSemResposta);
+      mostrar(
+        "sucesso",
+        cartaz !== null ? TEXTOS.guardadoSemCartaz : TEXTOS.eventoGuardadoSemResposta,
+      );
       pedirFoco(`titulo-${String(novoNaLista.id)}`, "arquivo", "novo");
       return { tipo: "fechou" };
     }
@@ -656,6 +735,54 @@ export function EventosGestao(): ReactElement {
     // Sem resposta, num `PATCH` absoluto, repetir é seguro — mas só quando o dono o pedir.
     if (r.falha.tipo === "sem-resposta") void recarregar();
     return erroDaFolha(r.falha, TEXTOS.semRespostaGuardar);
+  }
+
+  // --- O cartaz (F4-07) -----------------------------------------------------
+
+  /** O evento que o servidor devolveu, no lugar do de antes, na parte da lista onde estava. */
+  function substituirNaLista(atualizado: EventoGestao): void {
+    const mexer = (e: EventoGestao): EventoGestao => (e.id === atualizado.id ? atualizado : e);
+    const nova: ListaDeEventos = {
+      proximos: listaAgora.current.proximos.map(mexer),
+      rascunhos: listaAgora.current.rascunhos.map(mexer),
+      arquivo: listaAgora.current.arquivo.map(mexer),
+    };
+    listaAgora.current = nova;
+    setLista(nova);
+  }
+
+  /** A folha aberta passa a mostrar este evento, se for o dela; a `key` (o id) não muda. */
+  function atualizarAFolha(atualizado: EventoGestao): void {
+    setFolha((f) =>
+      f?.tipo === "editar" && f.evento.id === atualizado.id ? { ...f, evento: atualizado } : f,
+    );
+  }
+
+  function aoMudarCartaz(atualizado: EventoGestao): void {
+    substituirNaLista(atualizado);
+    atualizarAFolha(atualizado);
+  }
+
+  async function aoDesatualizarCartaz(motivo: MotivoDeRecarregar): Promise<void> {
+    if (motivo === "evento-inexistente") {
+      fecharFolha();
+      mostrar("erro", TEXTOS.jaNaoExiste);
+      await recarregar();
+      return;
+    }
+    // `409`: o cartaz mudou noutro aparelho. A folha fica; a lista diz qual ficou.
+    const id = folha?.tipo === "editar" ? folha.evento.id : null;
+    const lido = await recarregar();
+    if (!lido.ok || id === null) return;
+    const l = lido.lista;
+    const noServidor = [...l.proximos, ...l.rascunhos, ...l.arquivo].find((e) => e.id === id);
+    if (noServidor !== undefined) {
+      atualizarAFolha(noServidor);
+      return;
+    }
+    // Eliminado entretanto: como o 404.
+    fecharFolha();
+    mostrar("erro", TEXTOS.jaNaoExiste);
   }
 
   // --- Eliminar -------------------------------------------------------------
@@ -923,6 +1050,13 @@ export function EventosGestao(): ReactElement {
         aoPedirEliminar={(evento) => {
           setEliminarAberto(evento);
         }}
+        // Publicado e nos Próximos: a parte da lista, que só o servidor decide (ADR 0010).
+        noSite={folha?.tipo === "editar" && ondeEsta(lista, folha.evento.id)?.parte === "proximos"}
+        aoMudarCartaz={aoMudarCartaz}
+        aoDesatualizarCartaz={(motivo) => {
+          void aoDesatualizarCartaz(motivo);
+        }}
+        aoPerderSessao={aoPerderSessao}
       />
 
       <FolhaDuplicar

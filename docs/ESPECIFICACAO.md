@@ -65,6 +65,7 @@ Caminhos relativos a `/api`. Erros em JSON: `{"erro": "codigo", "mensagem": "Tex
 | `/gestao/categorias`, `/gestao/produtos`, `/gestao/eventos` | CRUD e reordenação | Admin |
 | `GET /gestao/fotos`, `GET /gestao/fotos/{id}/imagem`, `POST .../aprovar`, `POST .../rejeitar` | Moderação | Admin |
 | `GET /gestao/fotos/aprovadas`, `DELETE /gestao/fotos/{id}` | Retirar da galeria uma foto já aprovada (apaga a linha e o ficheiro de `media/`); tarefa F4-04b | Admin |
+| `PUT`, `DELETE /gestao/eventos/{id}/cartaz` | Enviar, trocar e retirar o cartaz; ADR 0028 | Admin |
 | `GET`, `PUT /gestao/definicoes` | WiFi, horário, morada, redes | Admin |
 | `GET /gestao/clientes`, `GET /gestao/clientes.csv`, `DELETE /gestao/clientes/{id}` | Lista de novidades | Admin |
 | `POST /gestao/conta/password` | Mudar a password (pede a atual; ADR 0019) | Admin |
@@ -72,6 +73,8 @@ Caminhos relativos a `/api`. Erros em JSON: `{"erro": "codigo", "mensagem": "Tex
 Autenticação: argon2id; cookie de sessão assinado, `HttpOnly`, `Secure`, `SameSite=Strict`, 12 horas; cabeçalho `X-Tomazia: 1` obrigatório em mutações; bloqueio de 15 minutos após 5 falhas, contado por conta. O logout revoga a sessão a sério, incrementando `admins.sessao_versao`, e por isso termina todas as sessões daquele admin (ADR 0016) — um cookie assinado não tem como revogar só uma.
 
 Fotos: ignora nome e `Content-Type` do cliente; Pillow abre e valida (JPEG, PNG, WebP); 8 MB e limite de píxeis; recodifica para WebP sem EXIF; nome aleatório; guarda em `pendentes/`; ao aprovar, move para `public_html/media/`. O frontend reduz para 2000 px antes de enviar. Campo escondido contra bots.
+
+Cartaz: o mesmo pipeline das fotos (ignora nome e `Content-Type`, Pillow valida, WebP sem EXIF, 8 MB e limite de píxeis), com o lado maior em 1600 px; guarda-se inteiro, sem corte (o cartão público mostra-o em 3:2). Fica em `media/cartaz-<uuid>.webp`, mesmo num rascunho. Ao trocar ou retirar, o ficheiro antigo só se apaga depois do `commit`, se for da app (nome `cartaz-…`) e mais nenhum evento o usar; os nomes importados do site antigo nunca se apagam (ADR 0028).
 
 ## Critérios de segurança
 
@@ -168,7 +171,7 @@ Pensada para o telemóvel do dono. Navegação inferior: Início, Ementa, Evento
 | --- | --- | --- |
 | Início | Fotos à espera, próximos eventos, novos registos nos últimos 7 dias | Ir para a fila de fotos |
 | Ementa | Categorias e produtos, pesquisa | Preço editável na linha, interruptor "Disponível", arrastar para reordenar, adicionar |
-| Eventos | Próximos e rascunhos; "Arquivo" com os passados | Criar (data obrigatória), editar, publicar e despublicar, duplicar, eliminar |
+| Eventos | Próximos e rascunhos; "Arquivo" com os passados | Criar (data obrigatória; o cartaz pode pôr-se logo ao criar), editar, publicar e despublicar, duplicar, eliminar; enviar, trocar e retirar o cartaz |
 | Galeria | Pendentes primeiro, uma a uma; depois as aprovadas | Aprovar, rejeitar, enviar foto própria; retirar uma aprovada da galeria |
 | Mais › Clientes | Inscritos com data de consentimento | Exportar CSV, eliminar a pedido |
 | Mais › Definições | WiFi, horário por dia, morada, telefone, Instagram, link do Google Maps | Guardar |

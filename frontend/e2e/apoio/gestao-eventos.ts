@@ -1,6 +1,7 @@
-import type { Page, Route } from "@playwright/test";
+import { expect } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 
-import { AGORA } from "../../src/testes/eventos";
+import { AGORA, NOME_DE_CARTAZ_DA_APP } from "../../src/testes/eventos";
 import {
   eventosDeGestaoDeTeste,
   type EventoGestao,
@@ -35,6 +36,17 @@ import type { ServidorFingido } from "./gestao";
  *    falha por rota **e por ordem do pedido** (a ordem conta os pedidos que condizem com
  *    `metodo` + `caminho`, a partir de 1).
  *
+ * **O cartaz (F4-07, ADR 0028).** `PUT …/{id}/cartaz` (multipart, campo `ficheiro`) e
+ * `DELETE …/{id}/cartaz` mudam o `imagem` do mesmo estado, e por isso o `GET /api/eventos`
+ * seguinte já o traz. O `PUT` valida como o backend no que este lado consegue ver: `X-Tomazia`,
+ * `multipart/form-data` com fronteira, um campo `ficheiro`, e bytes que comecem como JPEG, PNG ou
+ * WebP (senão `400 imagem_invalida`); grava um nome novo `cartaz-<32 hex>.webp` em `ficheiros`
+ * (o «`MEDIA_DIR`») e tira o antigo, como o passo 5 do ADR. O `DELETE` é idempotente (200 com
+ * `imagem: null`). **`/media/cartaz-<32 hex>.webp`** serve um WebP de verdade (600 × 400, feito
+ * com o Pillow do backend) se o nome estiver em `ficheiros`, e `404` se não; qualquer outro
+ * `/media/…` segue para quem o registou antes (`fallback`), e os specs que já existiam não mudam.
+ * O corpo de um pedido multipart regista-se como `{ multipart: true, campos, bytes }`.
+ *
  * **Precedência das rotas (Playwright: a última registada ganha).** O `apoio/gestao-ementa.ts`
  * regista `**\/api/gestao/**`; quem usar também `fingirApiDeEmenta` tem de chamar **esta** função
  * **depois** dela. O `page.route` desliga a cache HTTP do browser: o e2e não vê o `max-age=60` do
@@ -48,7 +60,7 @@ export type PedidoObservado = {
 };
 
 export type Falha = {
-  metodo: "GET" | "POST" | "PATCH" | "DELETE";
+  metodo: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   /** Condiz com o caminho depois de `/api` (`/gestao/eventos`, `/gestao/eventos/11`, `/eventos`). */
   caminho: RegExp;
   /** O n-ésimo pedido que condiz (1 = o primeiro). Sem `ordem`, todos. */
@@ -64,11 +76,135 @@ export type ServidorDeEventos = {
   pedidos: PedidoObservado[];
   falhas: Falha[];
   atrasoMs: number;
+  /** Os cartazes «em `MEDIA_DIR`»: o que `/media/cartaz-*.webp` serve (F4-07). */
+  ficheiros: Set<string>;
+  /** Os nomes pedidos a `/media/cartaz-*.webp`, pela ordem. */
+  media: string[];
 };
 
+/** O corpo de um pedido `multipart/form-data`, como fica em `PedidoObservado.corpo`. */
+export type CorpoMultipart = { multipart: true; campos: string[]; bytes: number };
+
 export const ROTA_DOS_EVENTOS_DE_GESTAO =
-  /\/api\/gestao\/eventos(?:\/(\d+))?(\/duplicar)?(?:\?.*)?$/;
+  /\/api\/gestao\/eventos(?:\/(\d+))?(\/duplicar|\/cartaz)?(?:\?.*)?$/;
 export const ROTA_DOS_EVENTOS_PUBLICOS = "**/api/eventos";
+/** Só os cartazes que a app cria (ADR 0028); o resto de `/media/` não é deste servidor. */
+export const ROTA_DOS_CARTAZES = new RegExp(
+  `/media/(${NOME_DE_CARTAZ_DA_APP.source.replace(/^\^|\$$/g, "")})$`,
+);
+
+/**
+ * Um WebP de verdade, 600 × 400 (bordô com faixas), gerado uma vez com o Pillow do backend
+ * (`Image.new` + `ImageDraw`, `quality=80`). É o que o servidor devolveria depois de recodificar:
+ * a `<img>` tem de descodificar (`naturalWidth > 0`), e um PNG a fingir de WebP só o fazia porque
+ * o Chromium fareja o conteúdo.
+ */
+export const WEBP_DO_CARTAZ = Buffer.from(
+  "UklGRkQEAABXRUJQVlA4IDgEAACwTwCdASpYApABPm02mEi+IqKhI7+ow8ANiWlu4XaxApLdcNK5SZns+f/fUAE8sv5l" +
+    "/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/Mv5l/M" +
+    "v5l/Mv5l/Mv5l/Mv5l/Mvo1x8JALuz8r3ElTb74SAXdn5XuJKm33wkAu7PyvcSVNvvhIBd2fle4kqbfiQHjRymYI6v1l" +
+    "LxZqJf/fAZtLhICmX8y/mX8y/mX8y/mX8y/mX8MGt5FbE+v6r5FbE+v6r5FbE+v6r5FbE+v6r5FbE+v6r5FbE+v6r5FY" +
+    "iSfoANZkrQT246j45mIk5KWgntx1HxzMRJyUtBOSg8fFTs1+rP1Z+rP1Z+rP1Z+rL4FR9li8y/mX8y/mX8y/mX8y/mDT" +
+    "amcZ2a/Vn6s/Vn6s/Vn6s/Vl8Co+yxeZfzL+ZfzL+ZfzL+ZfzBptTOM7Nfqz9Wfqz9Wfqz9Wfqy+BUfZYvMv5l/Mv5l/" +
+    "Mv5l/Mv5g02pmejEE8p+J2POL+q+RWxPr+q+RWxPr+q+RWxPr+q+RWxPr+q+RWxPr+q+JSwAQ5L3lMv5l/Mv5l/Mv5l/" +
+    "Mv5mH3eUEC/K9xJU2++EgF3Z+V7iSpt98JALuz8r3ElTb74SAXdn5XctNlXfl/gUFQnnONntuOjtqzlT2n+yE1piy+iJ" +
+    "8YgHoZtDNoZtDNoZs9YIfH6ogY54pElTb74SAXdn5XuJKm33wkAu7PyvcSVNvvhIBd2fle4gD+f3UUQzaGbQzaGbQzaG" +
+    "bQzaGbQzaGbQzaGbQzaGbQzaGbQzaGbQzaGbQzaGbQzaGbQzaGbQzaGbQy0AAP7/v1//wbzh3TgvtnS2j0AAAAAAAAAA" +
+    "AAAAABFf9CW9z3/6u/qT/PXEYZkjSDoeji80KlrMI0RoJWmm/TIeji80KlrMI0RoJWmm/TIeji80KlrMI0RoJWmm/TIe" +
+    "ji80KlrMI0RoJWmm/TIeji80KlrMI0RoJWmm/TIeji80KlrMI0RoJWmcQAAAAAAAAAAAAl+0GMSGh59Wz4DEtzz6tnwG" +
+    "Jbnn1bPgMS3PPq2fAYlDkEIf3x0Moo/YO8eYZHiDvHmGR4g7x5hkeIO8eYZHiDvHmGRXWYAAAAEzWcAGvJGYAF6ccAGa" +
+    "6EAA4fFABNJ1QlwH5eQherxljwS35HXB5tcP6aS7eGgObWcBrSPWZY8Et+R1webXD+mku3hn9AAABkf9sXcn0dgNLaO7" +
+    "FeB+IsvuJYZuJe/F3EsM3Evfi7iWGbiXvxdxLDNxL34u4lhm4l78XcSs++j/BN/nO+y5c2Aeo72rMTXFNVdT7wAAAAAA" +
+    "IPvZbTM0CARNlZ/NV+4ff6fP0mPKlg9Kzh1w6LPnJ/OWO/GSXZImWICfPMqulIfsPX4GmX7A0AAAAAAAAAAAAAA=",
+  "base64",
+);
+
+/**
+ * A cor do meio do `WEBP_DO_CARTAZ` (a faixa escura), lida com o Pillow ao gerá-lo: (62, 15, 35).
+ * Um `naturalWidth > 0` não chega para dizer que a imagem descodificou: um WebP truncado também o
+ * dá, e mostra lixo (aconteceu a escrever estes testes). `exigirPixelDoCartaz` compara a cor.
+ */
+export const COR_DO_MEIO_DO_CARTAZ = [62, 15, 35] as const;
+
+/** Lê o píxel do meio da `<img>` (mesma origem: o `<canvas>` não fica sujo) e compara (± 12). */
+export async function exigirPixelDoCartaz(img: Locator): Promise<void> {
+  const perto = (lido: string): boolean => {
+    const rgb = lido.split(",").map(Number);
+    return (
+      rgb.length === 3 &&
+      rgb.every((c, k) => Math.abs(c - (COR_DO_MEIO_DO_CARTAZ[k] ?? Number.NaN)) <= 12)
+    );
+  };
+  await expect
+    .poll(
+      async () => {
+        const lido = await img.evaluate((i: HTMLImageElement) => {
+          if (!i.complete || i.naturalWidth === 0) return "ainda não descodificou";
+          const tela = document.createElement("canvas");
+          tela.width = i.naturalWidth;
+          tela.height = i.naturalHeight;
+          const ctx = tela.getContext("2d");
+          if (ctx === null) return "sem contexto 2d";
+          ctx.drawImage(i, 0, 0);
+          const meio = ctx.getImageData(i.naturalWidth / 2, i.naturalHeight / 2, 1, 1).data;
+          return [meio[0], meio[1], meio[2]].join(",");
+        });
+        // Na falha, a mensagem mostra a cor que se leu (ou porque não se leu).
+        return perto(lido) ? "a cor do WebP de teste" : lido;
+      },
+      { message: "o cartaz descodificou inteiro (o píxel do meio tem a cor do WebP de teste)" },
+    )
+    .toBe("a cor do WebP de teste");
+}
+
+/** O nome que o servidor dá ao n-ésimo cartaz: `cartaz-` + 32 hex + `.webp` (ADR 0028). */
+export function nomeDoCartaz(n: number): string {
+  return `cartaz-${n.toString(16).padStart(32, "0")}.webp`;
+}
+
+/**
+ * O campo `ficheiro` de um corpo multipart: os nomes dos campos e os primeiros bytes do
+ * ficheiro. Leitura mínima (um só ficheiro, como o cliente manda), não um parser geral.
+ */
+function lerMultipart(
+  corpo: Buffer,
+  tipo: string,
+): { campos: string[]; inicioDoFicheiro: Buffer | null } | null {
+  const fronteira = /boundary=(?:"([^"]+)"|([^;]+))/.exec(tipo);
+  const marca = fronteira?.[1] ?? fronteira?.[2];
+  if (!tipo.startsWith("multipart/form-data") || marca === undefined) return null;
+  const separador = Buffer.from(`--${marca}`);
+  const campos: string[] = [];
+  let inicioDoFicheiro: Buffer | null = null;
+  let pos = corpo.indexOf(separador);
+  while (pos !== -1) {
+    const seguinte = corpo.indexOf(separador, pos + separador.length);
+    if (seguinte === -1) break;
+    const parte = corpo.subarray(pos + separador.length, seguinte);
+    const fimDoCabecalho = parte.indexOf("\r\n\r\n");
+    if (fimDoCabecalho !== -1) {
+      const cabecalho = parte.subarray(0, fimDoCabecalho).toString("latin1");
+      const nome = /name="([^"]*)"/.exec(cabecalho)?.[1];
+      if (nome !== undefined) {
+        campos.push(nome);
+        if (nome === "ficheiro") inicioDoFicheiro = parte.subarray(fimDoCabecalho + 4);
+      }
+    }
+    pos = seguinte;
+  }
+  return { campos, inicioDoFicheiro };
+}
+
+/** JPEG, PNG ou WebP pelos primeiros bytes (o resto, o servidor recusa com `imagem_invalida`). */
+function pareceImagem(bytes: Buffer): boolean {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return true;
+  if (bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
+    return true;
+  return (
+    bytes.subarray(0, 4).toString("latin1") === "RIFF" &&
+    bytes.subarray(8, 12).toString("latin1") === "WEBP"
+  );
+}
 
 export function pedidosDe(
   servidor: ServidorDeEventos,
@@ -239,6 +375,29 @@ export function listasDe(eventos: EventoGestao[], agora: Date): RespostaEventosG
   };
 }
 
+/**
+ * A falha injetada para este pedido, se houver uma (a ordem conta os pedidos que condizem com
+ * `metodo` + `caminho`; `pedidos` já inclui o pedido corrente).
+ */
+async function falhaInjetada(
+  servidor: ServidorDeEventos,
+  sessao: ServidorFingido | undefined,
+  rota: Route,
+  metodo: string,
+  caminho: string,
+): Promise<boolean> {
+  const n = servidor.pedidos.filter((p) => p.metodo === metodo && p.caminho === caminho).length;
+  for (const falha of servidor.falhas) {
+    if (falha.metodo !== metodo || !falha.caminho.test(caminho)) continue;
+    if (falha.ordem !== undefined && falha.ordem !== n) continue;
+    if (falha.fechaSessao === true && sessao !== undefined) sessao.sessaoAberta = false;
+    if (falha.resposta === "abortar") await rota.abort("failed");
+    else await json(rota, falha.resposta.estado, falha.resposta.corpo);
+    return true;
+  }
+  return false;
+}
+
 export async function fingirApiDeEventos(
   pagina: Page,
   opcoes: {
@@ -256,36 +415,40 @@ export async function fingirApiDeEventos(
     pedidos: [],
     falhas: opcoes.falhas ?? [],
     atrasoMs: opcoes.atrasoMs ?? 0,
+    ficheiros: new Set<string>(),
+    media: [],
   };
-  let proximoId = Math.max(1000, ...servidor.eventos.map((e) => e.id + 1));
-
-  async function falhaInjetada(rota: Route, metodo: string, caminho: string): Promise<boolean> {
-    // `pedidos` já inclui o pedido corrente.
-    const n = servidor.pedidos.filter((p) => p.metodo === metodo && p.caminho === caminho).length;
-    for (const falha of servidor.falhas) {
-      if (falha.metodo !== metodo || !falha.caminho.test(caminho)) continue;
-      if (falha.ordem !== undefined && falha.ordem !== n) continue;
-      if (falha.fechaSessao === true && opcoes.sessao !== undefined)
-        opcoes.sessao.sessaoAberta = false;
-      if (falha.resposta === "abortar") await rota.abort("failed");
-      else await json(rota, falha.resposta.estado, falha.resposta.corpo);
-      return true;
-    }
-    return false;
+  for (const e of servidor.eventos) {
+    if (e.imagem !== null && ROTA_DOS_CARTAZES.test(`/media/${e.imagem}`))
+      servidor.ficheiros.add(e.imagem);
   }
+  let proximoCartaz = 1;
+  let proximoId = Math.max(1000, ...servidor.eventos.map((e) => e.id + 1));
 
   await pagina.route(ROTA_DOS_EVENTOS_DE_GESTAO, async (rota) => {
     const pedido = rota.request();
     const metodo = pedido.method();
     const url = new URL(pedido.url());
     const caminho = url.pathname.replace(/^\/api/, "");
-    const m = /^\/gestao\/eventos(?:\/(\d+))?(\/duplicar)?$/.exec(caminho);
+    const m = /^\/gestao\/eventos(?:\/(\d+))?(\/duplicar|\/cartaz)?$/.exec(caminho);
     const id = m?.[1] === undefined ? null : Number(m[1]);
-    const duplicar = m?.[2] !== undefined;
-    const texto = pedido.postData();
+    const duplicar = m?.[2] === "/duplicar";
+    const cartaz = m?.[2] === "/cartaz";
+    const tipo = pedido.headers()["content-type"] ?? "";
+    const bruto = pedido.postDataBuffer();
+    const eMultipart = tipo.startsWith("multipart/");
+    const multipart = eMultipart ? lerMultipart(bruto ?? Buffer.alloc(0), tipo) : null;
+    // Um corpo multipart tem bytes binários: nunca se lê como texto nem como JSON.
+    const texto = eMultipart ? null : pedido.postData();
     let corpo: unknown;
     let corpoIlegivel = false;
-    if (texto !== null && texto !== "") {
+    if (eMultipart) {
+      corpo = {
+        multipart: true,
+        campos: multipart?.campos ?? [],
+        bytes: bruto?.length ?? 0,
+      } satisfies CorpoMultipart;
+    } else if (texto !== null && texto !== "") {
       try {
         corpo = JSON.parse(texto);
       } catch {
@@ -295,7 +458,7 @@ export async function fingirApiDeEventos(
     servidor.pedidos.push({ metodo, caminho, corpo, cabecalhos: pedido.headers() });
     if (servidor.atrasoMs > 0) await new Promise((r) => setTimeout(r, servidor.atrasoMs));
 
-    if (await falhaInjetada(rota, metodo, caminho)) return;
+    if (await falhaInjetada(servidor, opcoes.sessao, rota, metodo, caminho)) return;
 
     if (opcoes.sessao !== undefined && !opcoes.sessao.sessaoAberta) {
       await json(rota, 401, { erro: "sessao_em_falta", mensagem: "Precisas de entrar." });
@@ -355,7 +518,39 @@ export async function fingirApiDeEventos(
       return;
     }
 
-    if (achado !== undefined && !duplicar && metodo === "PATCH") {
+    if (achado !== undefined && cartaz && metodo === "PUT") {
+      const ficheiro = multipart?.inicioDoFicheiro ?? null;
+      if (multipart === null || ficheiro === null || multipart.campos.length !== 1) {
+        const r = recusa({ erro: "dados_invalidos" });
+        await json(rota, r.estado, r.corpo);
+        return;
+      }
+      if (!pareceImagem(ficheiro)) {
+        const r = recusa({ erro: "imagem_invalida" }, 400);
+        await json(rota, r.estado, r.corpo);
+        return;
+      }
+      const antigo = achado.imagem;
+      const novo = nomeDoCartaz(proximoCartaz++);
+      servidor.ficheiros.add(novo);
+      achado.imagem = novo;
+      // O passo 5 do ADR 0028: o antigo sai do disco se nenhum evento o usar (só os `cartaz-…`).
+      if (antigo !== null && !servidor.eventos.some((e) => e.imagem === antigo))
+        servidor.ficheiros.delete(antigo);
+      await json(rota, 200, achado);
+      return;
+    }
+
+    if (achado !== undefined && cartaz && metodo === "DELETE") {
+      const antigo = achado.imagem;
+      achado.imagem = null;
+      if (antigo !== null && !servidor.eventos.some((e) => e.imagem === antigo))
+        servidor.ficheiros.delete(antigo);
+      await json(rota, 200, achado);
+      return;
+    }
+
+    if (achado !== undefined && !duplicar && !cartaz && metodo === "PATCH") {
       if (corpoIlegivel || !eObjeto(corpo)) {
         const r = recusa({ erro: "dados_invalidos" });
         await json(rota, r.estado, r.corpo);
@@ -391,8 +586,11 @@ export async function fingirApiDeEventos(
       return;
     }
 
-    if (achado !== undefined && !duplicar && metodo === "DELETE") {
+    if (achado !== undefined && !duplicar && !cartaz && metodo === "DELETE") {
       servidor.eventos.splice(servidor.eventos.indexOf(achado), 1);
+      const orfao = achado.imagem;
+      if (orfao !== null && !servidor.eventos.some((e) => e.imagem === orfao))
+        servidor.ficheiros.delete(orfao);
       await json(rota, 204);
       return;
     }
@@ -433,6 +631,24 @@ export async function fingirApiDeEventos(
     await json(rota, 405, { erro: "metodo_nao_permitido", mensagem: "x" });
   });
 
+  await fingirOSitePublicoDe(pagina, servidor, { agora, sessao: opcoes.sessao });
+
+  return servidor;
+}
+
+/**
+ * O lado público do mesmo estado: `GET /api/eventos` (os Próximos, sem `publicado`) e
+ * `/media/cartaz-<32 hex>.webp` (F4-07). O `fingirApiDeEventos` chama-a na sua página; um teste
+ * pode chamá-la **noutra página do mesmo contexto** para ver o site sem fechar a folha da
+ * gestão (o `page.route` é por página, o estado é o `servidor`). Não finge o resto do site
+ * (`info`, menu): isso é de quem abre a página.
+ */
+export async function fingirOSitePublicoDe(
+  pagina: Page,
+  servidor: ServidorDeEventos,
+  opcoes: { agora?: Date; sessao?: ServidorFingido } = {},
+): Promise<void> {
+  const agora = opcoes.agora ?? AGORA;
   await pagina.route(ROTA_DOS_EVENTOS_PUBLICOS, async (rota) => {
     const pedido = rota.request();
     servidor.pedidos.push({
@@ -441,7 +657,7 @@ export async function fingirApiDeEventos(
       corpo: undefined,
       cabecalhos: pedido.headers(),
     });
-    if (await falhaInjetada(rota, pedido.method(), "/eventos")) return;
+    if (await falhaInjetada(servidor, opcoes.sessao, rota, pedido.method(), "/eventos")) return;
     const { proximos } = listasDe(servidor.eventos, agora);
     await rota.fulfill({
       status: 200,
@@ -459,5 +675,52 @@ export async function fingirApiDeEventos(
     });
   });
 
-  return servidor;
+  await pagina.route(ROTA_DOS_CARTAZES, async (rota) => {
+    const nome = ROTA_DOS_CARTAZES.exec(new URL(rota.request().url()).pathname)?.[1];
+    if (nome === undefined) {
+      await rota.fallback();
+      return;
+    }
+    servidor.media.push(nome);
+    if (!servidor.ficheiros.has(nome)) {
+      await rota.fulfill({ status: 404, contentType: "text/plain", body: "não existe" });
+      return;
+    }
+    await rota.fulfill({
+      status: 200,
+      contentType: "image/webp",
+      headers: { "Cache-Control": "no-store" },
+      body: WEBP_DO_CARTAZ,
+    });
+  });
+}
+
+/**
+ * Um PNG a sério, feito num `<canvas>` da página (o `reduzir()` tem de o conseguir abrir), para o
+ * `setInputFiles` do cartaz (F4-07). Bordô com uma faixa creme: na captura vê-se o corte 3:2.
+ */
+export async function gerarPngNaPagina(page: Page, largura = 1200, altura = 800): Promise<Buffer> {
+  const bytes = await page.evaluate(
+    async ({ largura, altura }) => {
+      const tela = document.createElement("canvas");
+      tela.width = largura;
+      tela.height = altura;
+      const ctx = tela.getContext("2d");
+      if (ctx === null) throw new Error("sem contexto 2d: não consegui gerar o PNG de teste");
+      ctx.fillStyle = "#5d1f3a";
+      ctx.fillRect(0, 0, largura, altura);
+      ctx.fillStyle = "#f5e6d3";
+      ctx.fillRect(largura / 10, altura / 3, (largura * 8) / 10, altura / 3);
+      const blob = await new Promise<Blob | null>((r) => {
+        tela.toBlob(r, "image/png");
+      });
+      if (blob === null) throw new Error("toBlob devolveu null: não consegui gerar o PNG de teste");
+      return [...new Uint8Array(await blob.arrayBuffer())];
+    },
+    { largura, altura },
+  );
+  const png = Buffer.from(bytes);
+  // Regra 10: um «PNG» vazio ou que não é PNG dava o caminho do erro a passar por feliz.
+  expect(png.subarray(1, 4).toString("latin1"), "guarda: o ficheiro gerado é um PNG").toBe("PNG");
+  return png;
 }

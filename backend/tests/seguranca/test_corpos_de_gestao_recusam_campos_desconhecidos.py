@@ -8,6 +8,7 @@ serviço, são mass assignment. Um campo a mais e um erro de escrita
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -15,7 +16,11 @@ import pytest
 from tests.apoio_gestao import (
     CABECALHO_MUTACAO,
     CORPOS_VALIDOS,
+    ID_EVT_PUBLICADO,
+    MUTACOES_MULTIPART,
+    PUT_DO_CARTAZ,
     caminho_concreto,
+    ficheiro_multipart_valido,
     fotografia,
 )
 
@@ -29,6 +34,32 @@ EXTRAS = ("id", "ordem", "slug", "inventado", "preco", "imagem")
 
 def test_ha_rotas_com_corpo_para_provar() -> None:
     assert len(ROTAS) == 10
+
+
+@pytest.mark.parametrize("extra", EXTRAS)
+def test_no_put_do_cartaz_um_campo_a_mais_nao_chega_a_coluna(
+    gestao: TestClient, extra: str
+) -> None:
+    """F4-07 (ADR 0028): o `PUT …/cartaz` fica fora de `ROTAS` por nome.
+
+    É multipart, não JSON, e não tem esquema com `extra="forbid"`: lê só o
+    campo `ficheiro` (`app.envio.ler_ficheiro`), como o `POST /fotos`. O que
+    aqui se prova é que um campo a mais (`imagem`, `id`, …) não chega a lado
+    nenhum: a `imagem` que fica é a do ficheiro novo, no evento do caminho.
+    """
+    assert {PUT_DO_CARTAZ} == MUTACOES_MULTIPART
+    assert PUT_DO_CARTAZ not in ROTAS
+    metodo, caminho = PUT_DO_CARTAZ
+    resposta = gestao.put(
+        f"/gestao/eventos/{ID_EVT_PUBLICADO}/cartaz",
+        files=ficheiro_multipart_valido(metodo, caminho),
+        data={extra: "fados.jpg" if extra == "imagem" else "7"},
+        headers=CABECALHO_MUTACAO,
+    )
+    assert resposta.status_code == 200, resposta.text
+    corpo = resposta.json()
+    assert corpo["id"] == ID_EVT_PUBLICADO
+    assert re.fullmatch(r"cartaz-[0-9a-f]{32}\.webp", corpo["imagem"]), corpo
 
 
 @pytest.mark.parametrize("metodo,caminho", ROTAS, ids=[f"{m} {c}" for m, c in ROTAS])

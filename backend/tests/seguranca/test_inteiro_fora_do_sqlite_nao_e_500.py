@@ -22,8 +22,10 @@ import pytest
 from tests.apoio_gestao import (
     CABECALHO_MUTACAO,
     MAIOR_ID_DO_SQLITE,
+    PUT_DO_CARTAZ,
     corpo_valido,
     exigir_erro,
+    ficheiro_multipart_valido,
     fotografia,
 )
 from tests.apoio_rotas import rotas_declaradas
@@ -60,8 +62,14 @@ def test_a_tabela_cobre_todas_as_rotas_de_gestao_com_parametro() -> None:
 
 
 def _pedir(cliente: TestClient, metodo: str, caminho: str, valor: int) -> Any:
-    corpo = corpo_valido(metodo, caminho)
-    pedido = {"json": corpo} if corpo is not None else {}
+    pedido: dict[str, Any]
+    if (metodo, caminho) == PUT_DO_CARTAZ:
+        # F4-07 (ADR 0028): multipart, não JSON — um PNG válido no `ficheiro`,
+        # para ser o id, e não o corpo, a decidir o resultado.
+        pedido = {"files": ficheiro_multipart_valido(metodo, caminho)}
+    else:
+        corpo = corpo_valido(metodo, caminho)
+        pedido = {"json": corpo} if corpo is not None else {}
     return cliente.request(
         metodo,
         re.sub(r"\{[^}]+\}", str(valor), caminho),

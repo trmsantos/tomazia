@@ -11,11 +11,13 @@
  * export function alterarEvento(id, alteracao: AlteracaoDeEvento, opcoes?): Promise<EventoGestao>; // PATCH /gestao/eventos/{id}
  * export function eliminarEvento(id, opcoes?): Promise<void>;                          // DELETE /gestao/eventos/{id}
  * export function duplicarEvento(id, semanas: 1 | 2 | 3 | 4 | null, opcoes?): Promise<EventoGestao>; // POST …/duplicar
+ * export function enviarCartaz(id, ficheiro: Blob, opcoes?): Promise<EventoGestao>;  // PUT    /gestao/eventos/{id}/cartaz (F4-07)
+ * export function retirarCartaz(id, opcoes?): Promise<EventoGestao>;                  // DELETE /gestao/eventos/{id}/cartaz (F4-07)
  * ```
  *
  * `duplicarEvento` leva `{ semanas }` no corpo quando há número; com `null`, **nenhum
  * corpo** (o original sem data duplica-se sem escolher). **A superfície é exatamente
- * estas cinco funções.** Os erros chegam como `ErroDaApi`; `estado === null` é «não houve
+ * estas sete funções** (F4-07 junta as duas do cartaz). Os erros chegam como `ErroDaApi`; `estado === null` é «não houve
  * resposta» e este módulo **nunca repete** um pedido (um `POST` repetido duplicava).
  *
  * **Deixa passar:** o `fetch` a sério — corre com um fetch falso.
@@ -54,13 +56,16 @@ function corpoDe(pedido: { opcoes: RequestInit | undefined } | undefined): unkno
 }
 
 describe("a superfície de gestao-eventos.ts", () => {
-  it("exporta exatamente as cinco funções", () => {
+  it("exporta exatamente as sete funções", () => {
+    // F4-07 (ADR 0028): passam a sete, com `enviarCartaz` e `retirarCartaz`.
     expect(Object.keys(gestaoEventos).sort()).toEqual([
       "alterarEvento",
       "criarEvento",
       "duplicarEvento",
       "eliminarEvento",
+      "enviarCartaz",
       "obterEventosGestao",
+      "retirarCartaz",
     ]);
   });
 });
@@ -324,5 +329,66 @@ describe("duplicarEvento", () => {
     });
     expect((await falhaDe(gestaoEventos.duplicarEvento(1, 1))).estado).toBeNull();
     expect(pedidos, "um POST repetido criava duas cópias").toHaveLength(1);
+  });
+});
+
+describe("enviarCartaz e retirarCartaz (F4-07, ADR 0028)", () => {
+  const ficheiro = new Blob(["webp"], { type: "image/webp" });
+
+  it("PUT …/7/cartaz com um FormData só com `ficheiro`, X-Tomazia e sem Content-Type à mão", async () => {
+    const evento = eventoDeTeste({ id: 7, imagem: "cartaz-" + "a".repeat(32) + ".webp" });
+    const pedidos = instalar(() => respostaJson(evento));
+
+    const r = await gestaoEventos.enviarCartaz(7, ficheiro);
+
+    expect(r).toEqual(evento);
+    expect(pedidos).toHaveLength(1);
+    expect(pedidos[0]?.url).toBe(`${CAMINHO_BASE}/gestao/eventos/7/cartaz`);
+    expect(pedidos[0]?.opcoes?.method).toBe("PUT");
+    expect(pedidos[0]?.cabecalhos["x-tomazia"]).toBe("1");
+    expect(pedidos[0]?.cabecalhos["content-type"]).toBeUndefined();
+    expect(pedidos[0]?.opcoes?.credentials).toBe("include");
+    const corpo = pedidos[0]?.opcoes?.body;
+    expect(corpo).toBeInstanceOf(FormData);
+    expect([...(corpo as FormData).keys()]).toEqual(["ficheiro"]);
+  });
+
+  it("DELETE …/7/cartaz sem corpo; 200 com o evento válido devolve-o", async () => {
+    const evento = eventoDeTeste({ id: 7, imagem: null });
+    const pedidos = instalar(() => respostaJson(evento));
+
+    expect(await gestaoEventos.retirarCartaz(7)).toEqual(evento);
+
+    expect(pedidos[0]?.url).toBe(`${CAMINHO_BASE}/gestao/eventos/7/cartaz`);
+    expect(pedidos[0]?.opcoes?.method).toBe("DELETE");
+    expect(pedidos[0]?.opcoes?.body ?? null).toBeNull();
+    expect(pedidos[0]?.cabecalhos["x-tomazia"]).toBe("1");
+  });
+
+  it.each([
+    ["enviar", () => gestaoEventos.enviarCartaz(7, ficheiro)],
+    ["retirar", () => gestaoEventos.retirarCartaz(7)],
+  ])("%s: um 200 que não se lê dá ErroDaApi de estado 200", async (_n, chamar) => {
+    for (const corpo of [[], "x", { id: "7" }, { ...eventoDeTeste({ id: 7 }), publicado: "sim" }]) {
+      instalar(() => respostaJson(corpo));
+      expect((await falhaDe(chamar())).estado).toBe(200);
+    }
+  });
+
+  it.each([
+    ["enviar", () => gestaoEventos.enviarCartaz(7, ficheiro)],
+    ["retirar", () => gestaoEventos.retirarCartaz(7)],
+  ])("%s: sem resposta (estado null) não repete — um pedido só", async (_n, chamar) => {
+    const pedidos = instalar(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    expect((await falhaDe(chamar())).estado).toBeNull();
+    expect(pedidos).toHaveLength(1);
+  });
+
+  it("os erros do servidor chegam com o estado e o código", async () => {
+    instalar(() => respostaDe(409, JSON.stringify({ erro: "cartaz_mudou", mensagem: "y" })));
+    const erro = await falhaDe(gestaoEventos.enviarCartaz(7, ficheiro));
+    expect([erro.estado, erro.codigo]).toEqual([409, "cartaz_mudou"]);
   });
 });

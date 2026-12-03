@@ -7,7 +7,8 @@
  *    o fuso do aparelho); sem resposta **nunca reenvia**.
  *  - **Editar:** pré-preenchida com a hora de Lisboa; **só as chaves que mudaram** no `PATCH`;
  *    rascunho com dois botões, publicado só «Guardar alterações» (nunca despublica); sem
- *    alterações fecha sem pedido; cartaz só se lê.
+ *    alterações fecha sem pedido. O cartaz já não só se lê: F4-07 (ADR 0028) pôs-lhe uma secção
+ *    própria, testada em `EventosGestao.cartaz.test.tsx`.
  *  - **Publicar um rascunho sem data:** o interruptor da linha não faz pedido (ver
  *    `EventosGestao.test.tsx`); aqui, «Publicar» na folha sem data não faz pedido e dá o erro na
  *    data; `422 evento_sem_data` leva ao mesmo erro (nunca a `mensagem` do backend).
@@ -129,7 +130,14 @@ describe("criar: a folha", () => {
     expect(f.queryByRole("button", { name: TEXTOS.guardarAlteracoes })).toBeNull();
     expect(f.queryByRole("button", { name: TEXTOS.eliminarEvento })).toBeNull();
     expect(folha().textContent).not.toContain(TEXTOS.estadoRascunho);
+    // F4-07 (ADR 0028): a folha de criar ganhou a secção «Cartaz», mas só para escolher (o cartaz
+    // segue com «Publicar»/«Guardar rascunho», F4-07.md 12.6). Os PROIBIDOS continuam a valer na
+    // folha inteira — nada de enviar, trocar ou retirar ao criar —, e a secção prova-se aqui.
     expect(folha().textContent).not.toMatch(PROIBIDOS_DA_F4_03);
+    const cartaz = f.getByRole("region", { name: TEXTOS.cartazTitulo });
+    expect(within(cartaz).getByLabelText(TEXTOS.escolherCartaz)).toBeInTheDocument();
+    expect(f.queryByRole("button", { name: TEXTOS.enviarCartaz })).toBeNull();
+    expect(f.queryByRole("button", { name: TEXTOS.retirarCartaz })).toBeNull();
   });
 
   it("guardar vazio: zero pedidos, todos os erros de uma vez, aria-invalid, foco no primeiro e «Corrige os campos assinalados.»", async () => {
@@ -725,15 +733,28 @@ describe("editar: a folha", () => {
     expect(screen.queryAllByRole("button", { name: TEXTOS.eliminarEvento })).toHaveLength(1);
   });
 
-  it("cartaz: mostra-se a linha de que existe e não há controlo nenhum para o mudar; sem cartaz, nada", async () => {
+  // F4-07 (ADR 0028): o cartaz passou a mudar-se na folha de editar, numa secção «Cartaz» só
+  // dela (`EventosGestao.cartaz.test.tsx`). O controlo de ficheiro, a imagem e as ações do cartaz
+  // existem agora **só dentro dessa secção**; o resto da folha (e a pré-visualização, que continua
+  // sem imagem) fica como na F4-03, e é aí que os PROIBIDOS continuam a valer.
+  it("cartaz: mostra-se a linha de que existe; o controlo e a imagem só na secção «Cartaz»; sem cartaz, nada", async () => {
     await abrirEventos();
     await tocar(screen.getByRole("button", { name: TEXTOS.verOArquivo(2) }));
     await abrirEditar("Noite de samba");
 
     expect(within(folha()).getByText(TEXTOS.temCartaz)).toBeInTheDocument();
-    expect(folha().querySelector('input[type="file"]')).toBeNull();
-    expect(folha().querySelector("img"), "o cartaz não se carrega na gestão").toBeNull();
-    expect(folha().textContent).not.toMatch(PROIBIDOS_DA_F4_03);
+    const secaoDoCartaz = within(folha()).getByRole("region", { name: TEXTOS.cartazTitulo });
+    const foraDaSecao = folha().cloneNode(true) as HTMLElement;
+    foraDaSecao.querySelector("section")?.remove();
+    expect(foraDaSecao.querySelectorAll("section")).toHaveLength(0);
+    expect(folha().querySelectorAll('input[type="file"]')).toHaveLength(1);
+    expect(secaoDoCartaz.querySelector('input[type="file"]')).not.toBeNull();
+    expect(folha().querySelectorAll("img")).toHaveLength(1);
+    expect(
+      secaoDoCartaz.querySelector("img"),
+      "a pré-visualização continua sem imagem",
+    ).not.toBeNull();
+    expect(foraDaSecao.textContent).not.toMatch(PROIBIDOS_DA_F4_03);
     await tocar(botao(TEXTOS.cancelar));
 
     await abrirEditar("Fado de outubro");

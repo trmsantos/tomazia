@@ -175,10 +175,20 @@ export function corpoDoPatch(
   return corpo;
 }
 
-/** Há alterações por guardar? O texto compara-se tal como está, sem `trim`. */
-export function haAlteracoes(f: EstadoDoFormulario, aberto: EventoGestao | null): boolean {
+/**
+ * Há alterações por guardar? O texto compara-se tal como está, sem `trim`.
+ *
+ * `cartazEscolhido` (F4-07, 9): um cartaz escolhido e ainda não enviado (ou a preparar) conta; um
+ * já enviado não, porque a `imagem` do evento não é um campo do formulário.
+ */
+export function haAlteracoes(
+  f: EstadoDoFormulario,
+  aberto: EventoGestao | null,
+  cartazEscolhido: boolean,
+): boolean {
   const inicial = formularioInicial(aberto);
   return (
+    cartazEscolhido ||
     f.titulo !== inicial.titulo ||
     f.descricao !== inicial.descricao ||
     f.data !== inicial.data ||
