@@ -118,6 +118,7 @@ class TestSemDefinicoes:
             "telefone": None,
             "instagram": None,
             "maps_url": None,
+            "maps_embed_url": None,
             "horario": None,
         }
 

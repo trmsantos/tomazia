@@ -139,6 +139,7 @@ CORPOS_VALIDOS: dict[tuple[str, str], dict[str, Any]] = {
         "telefone": "234000000",
         "instagram": "https://www.instagram.com/exemplo.test",
         "maps_url": "https://maps.example.test/place/tomazia",
+        "maps_embed_url": "https://www.google.com/maps/embed?pb=!1m2!1s0x0%3A0x0!2sbar-de-exemplo",
         "horario": [
             {"dia": "segunda", "periodos": []},
             {"dia": "terca", "periodos": [{"abre": "17:00", "fecha": "02:00"}]},
@@ -414,6 +415,7 @@ CAMPOS_DAS_DEFINICOES = {
     "telefone",
     "instagram",
     "maps_url",
+    "maps_embed_url",
     "horario",
     "horario_estado",
 }
