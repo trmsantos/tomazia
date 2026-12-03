@@ -5,7 +5,7 @@ import { normalizarLink } from "./validar-campos";
 /**
  * O estado do formulário das definições e o corpo do `PUT` (F4-05a, 3.1).
  *
- * O `PUT` **substitui** os sete campos. Por isso o formulário só existe depois de
+ * O `PUT` **substitui** os oito campos. Por isso o formulário só existe depois de
  * um `GET` 200 e nasce dele: um campo não tocado leva **o valor que veio do
  * servidor**, e o corpo é sempre o do formulário inteiro.
  */
@@ -13,6 +13,8 @@ export type CampoDeTexto =
   "wifi_rede" | "wifi_password" | "morada" | "telefone" | "instagram" | "maps_url";
 
 export type FormularioDeDefinicoes = Record<CampoDeTexto, string> & {
+  /** Não tem campo no ecrã (ainda): vai tal como veio do servidor. */
+  maps_embed_url: string;
   horario: HorarioNoFormulario;
 };
 
@@ -24,6 +26,7 @@ export function formularioDaApi(definicoes: DefinicoesGestao): FormularioDeDefin
     telefone: definicoes.telefone,
     instagram: definicoes.instagram,
     maps_url: definicoes.maps_url,
+    maps_embed_url: definicoes.maps_embed_url,
     // `null` (também o do `invalido`) dá «sem horário»: o horário estragado nunca
     // chega à gestão, e guardar sem o tocar manda `null` (D2).
     horario: daApi(definicoes.horario),
@@ -46,7 +49,7 @@ export function completarTextos(f: FormularioDeDefinicoes): FormularioDeDefinico
   };
 }
 
-/** Exatamente as sete chaves, nunca `horario_estado`. Só depois de a validação passar. */
+/** Exatamente as oito chaves, nunca `horario_estado`. Só depois de a validação passar. */
 export function corpoDoPut(formulario: FormularioDeDefinicoes): PedidoDefinicoes {
   const f = completarTextos(formulario);
   return {
@@ -56,6 +59,7 @@ export function corpoDoPut(formulario: FormularioDeDefinicoes): PedidoDefinicoes
     telefone: f.telefone,
     instagram: f.instagram,
     maps_url: f.maps_url,
+    maps_embed_url: f.maps_embed_url,
     horario: paraApi(f.horario),
   };
 }

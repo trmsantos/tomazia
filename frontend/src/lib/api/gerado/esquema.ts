@@ -367,12 +367,12 @@ export interface paths {
         };
         /**
          * Obter Definicoes
-         * @description As sete definições; texto vazio como `""`, e o estado do horário.
+         * @description As oito definições; texto vazio como `""`, e o estado do horário.
          */
         get: operations["obter_definicoes_gestao_definicoes_get"];
         /**
          * Substituir Definicoes
-         * @description Substitui os sete campos numa só transação. `horario: null` apaga-o.
+         * @description Substitui os oito campos numa só transação. `horario: null` apaga-o.
          */
         put: operations["substituir_definicoes_gestao_definicoes_put"];
         post?: never;
@@ -760,6 +760,8 @@ export interface components {
             horario_estado: "configurado" | "nao_configurado" | "invalido";
             /** Instagram */
             instagram: string;
+            /** Maps Embed Url */
+            maps_embed_url: string;
             /** Maps Url */
             maps_url: string;
             /** Morada */
@@ -979,9 +981,9 @@ export interface components {
         };
         /**
          * PedidoDefinicoes
-         * @description `PUT` substitui os sete campos numa só transação.
+         * @description `PUT` substitui os oito campos numa só transação.
          *
-         *     `horario: null` = "não configurado" e apaga a chave. Os sete são
+         *     `horario: null` = "não configurado" e apaga a chave. Os oito são
          *     obrigatórios: um campo em falta não pode apagar o que lá estava.
          */
         PedidoDefinicoes: {
@@ -989,6 +991,8 @@ export interface components {
             horario: components["schemas"]["DiaDoHorario"][] | null;
             /** Instagram */
             instagram: string;
+            /** Maps Embed Url */
+            maps_embed_url: string;
             /** Maps Url */
             maps_url: string;
             /** Morada */
@@ -1220,12 +1224,16 @@ export interface components {
          *     `horario` a `null` quer dizer **nunca configurado** — não quer dizer
          *     fechado. Sete dias com `periodos: []` é "configurado e fechado toda a
          *     semana", uma afirmação sobre o bar que só o dono pode fazer.
+         *
+         *     `maps_embed_url`: o frontend volta a validar antes de o pôr num `src`.
          */
         RespostaInfo: {
             /** Horario */
             horario: components["schemas"]["DiaDoHorario"][] | null;
             /** Instagram */
             instagram: string | null;
+            /** Maps Embed Url */
+            maps_embed_url: string | null;
             /** Maps Url */
             maps_url: string | null;
             /** Morada */
@@ -2139,7 +2147,7 @@ export interface operations {
                     "application/json": components["schemas"]["RespostaDeErro"];
                 };
             };
-            /** @description Corpo inválido: `dados_invalidos`, com `campo`. O `maps_url` e o `instagram` só aceitam `https://`; o horário tem os sete dias, sem períodos sobrepostos. */
+            /** @description Corpo inválido: `dados_invalidos`, com `campo`. O `maps_url` e o `instagram` só aceitam `https://`; o `maps_embed_url` só aceita `https://www.google.com/maps/embed?pb=…`; o horário tem os sete dias, sem períodos sobrepostos. */
             422: {
                 headers: {
                     [name: string]: unknown;

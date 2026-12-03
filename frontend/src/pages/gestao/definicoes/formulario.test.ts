@@ -36,9 +36,10 @@ import { comDia, diaDe, periodoNoFormulario, type Editar } from "../../../testes
 import { corpoDoPut, formularioDaApi, haAlteracoes } from "./formulario";
 import { comecarHorario, daApi } from "./horario-do-formulario";
 
-const SETE_CHAVES = [
+const OITO_CHAVES = [
   "horario",
   "instagram",
+  "maps_embed_url",
   "maps_url",
   "morada",
   "telefone",
@@ -53,11 +54,11 @@ function semEstado(d: DefinicoesGestao): Omit<DefinicoesGestao, "horario_estado"
 }
 
 describe("corpoDoPut", () => {
-  it("de um formulário NÃO tocado é o corpo do GET, sem horario_estado (mudar só a rede deixa as outras seis iguais)", () => {
+  it("de um formulário NÃO tocado é o corpo do GET, sem horario_estado (mudar só a rede deixa as outras sete iguais)", () => {
     const get = definicoesConfiguradas();
     const corpo = corpoDoPut(formularioDaApi(get));
     expect(corpo).toEqual(semEstado(get));
-    expect(Object.keys(corpo).sort()).toEqual(SETE_CHAVES);
+    expect(Object.keys(corpo).sort()).toEqual(OITO_CHAVES);
 
     const mudado = corpoDoPut({ ...formularioDaApi(get), wifi_rede: "outra-rede" });
     expect(mudado).toEqual({ ...semEstado(get), wifi_rede: "outra-rede" });

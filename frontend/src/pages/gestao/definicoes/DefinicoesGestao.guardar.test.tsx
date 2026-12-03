@@ -61,9 +61,10 @@ beforeEach(() => {
   prepararApi();
 });
 
-const SETE_CHAVES = [
+const OITO_CHAVES = [
   "horario",
   "instagram",
+  "maps_embed_url",
   "maps_url",
   "morada",
   "telefone",
@@ -88,7 +89,7 @@ function linhaDeEstado(): HTMLElement {
 }
 
 describe("o corpo do PUT", () => {
-  it("mudar só a rede: um PUT com as outras seis chaves iguais às do GET, horário incluído, e nunca horario_estado", async () => {
+  it("mudar só a rede: um PUT com as outras sete chaves iguais às do GET, horário incluído, e nunca horario_estado", async () => {
     await abrirDefinicoes();
     escrever(TEXTOS.etiquetaRede, "outra-rede");
     await guardar();
@@ -99,7 +100,7 @@ describe("o corpo do PUT", () => {
     const { horario_estado: _x, ...get } = definicoesConfiguradas();
     void _x;
     expect(corpo).toEqual({ ...get, wifi_rede: "outra-rede" });
-    expect(Object.keys(corpo).sort()).toEqual(SETE_CHAVES);
+    expect(Object.keys(corpo).sort()).toEqual(OITO_CHAVES);
   });
 
   it("a password com espaço no fim viaja com o espaço (nunca aparada)", async () => {

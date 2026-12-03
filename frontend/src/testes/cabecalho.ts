@@ -86,6 +86,7 @@ const RESTO_DO_INFO = {
   horario: null,
   instagram: "barexemplo",
   maps_url: "https://exemplo.test/mapa",
+  maps_embed_url: null,
   morada: "Rua de Exemplo, 12, Estarreja",
   telefone: "912345678",
 } satisfies Omit<Info, "wifi">;

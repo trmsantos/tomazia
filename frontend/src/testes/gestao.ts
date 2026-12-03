@@ -452,6 +452,7 @@ export function definicoesConfiguradas(): DefinicoesGestao {
     telefone: "912345678",
     instagram: "https://www.instagram.com/bar.exemplo",
     maps_url: "https://maps.example.test/tomazia",
+    maps_embed_url: "",
     horario: horarioDeTeste(),
     horario_estado: "configurado",
   };
@@ -466,6 +467,7 @@ export function definicoesVazias(): DefinicoesGestao {
     telefone: "",
     instagram: "",
     maps_url: "",
+    maps_embed_url: "",
     horario: null,
     horario_estado: "nao_configurado",
   };
