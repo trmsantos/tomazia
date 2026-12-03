@@ -36,6 +36,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  MAPA_ACEITES_PELO_BACKEND,
+  MAPA_RECUSADOS_PELO_BACKEND,
+} from "../../../testes/mapa-do-backend";
+import {
   FICHEIRO_DE_ORIGEM_DOS_LINKS,
   INSTAGRAM_ACEITES_PELO_BACKEND,
   INSTAGRAM_RECUSADOS_PELO_BACKEND,
@@ -46,6 +50,7 @@ import {
   contarPontosDeCodigo,
   normalizarLink,
   validarLink,
+  validarMapaEmbutido,
   validarTexto,
   type CampoDeLink,
 } from "./validar-campos";
@@ -331,5 +336,30 @@ describe("normalizar e depois validar: o que o ecrã faz de verdade", () => {
         }
       }
     }
+  });
+});
+
+describe("validarMapaEmbutido: a regra do backend, mais o limite de 1000", () => {
+  it("vazio é válido (sem mapa no site)", () => {
+    expect(validarMapaEmbutido("")).toBeUndefined();
+  });
+
+  it.each(MAPA_ACEITES_PELO_BACKEND.map((v) => [v]))("aceita %s", (valor) => {
+    expect(validarMapaEmbutido(valor)).toBeUndefined();
+  });
+
+  it.each(MAPA_RECUSADOS_PELO_BACKEND.map((v) => [v]))("recusa %j", (valor) => {
+    const esperado = contarPontosDeCodigo(valor) > 1000 ? TEXTOS.erroMapaLongo : TEXTOS.erroMapa;
+    expect(validarMapaEmbutido(valor)).toBe(esperado);
+  });
+
+  it("conta pontos de código, não .length: 1000 emojis passam o limite, mil e um não", () => {
+    const base = "https://www.google.com/maps/embed?pb=";
+    const ate = (n: number): string => base + "x".repeat(n - base.length);
+    expect(validarMapaEmbutido(ate(1000))).toBeUndefined();
+    expect(validarMapaEmbutido(ate(1001))).toBe(TEXTOS.erroMapaLongo);
+    // Emojis são recusados pela regra (ASCII), mas o limite vem primeiro e conta pontos de código.
+    expect(validarMapaEmbutido("😀".repeat(1000))).toBe(TEXTOS.erroMapa);
+    expect(validarMapaEmbutido("😀".repeat(1001))).toBe(TEXTOS.erroMapaLongo);
   });
 });

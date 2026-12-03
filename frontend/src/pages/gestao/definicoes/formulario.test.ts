@@ -127,6 +127,31 @@ describe("corpoDoPut", () => {
     );
   });
 
+  it("formularioDaApi traz o maps_embed_url", () => {
+    const get = { ...definicoesConfiguradas(), maps_embed_url: MAPA_DE_TESTE };
+    expect(formularioDaApi(get).maps_embed_url).toBe(MAPA_DE_TESTE);
+  });
+
+  it("o maps_embed_url apara e extrai o src de um <iframe> colado", () => {
+    const f = formularioDaApi(definicoesConfiguradas());
+    const iframe = `  <iframe src="${MAPA_DE_TESTE}" width="600" loading="lazy"></iframe>\n`;
+    expect(corpoDoPut({ ...f, maps_embed_url: iframe }).maps_embed_url).toBe(MAPA_DE_TESTE);
+    expect(corpoDoPut({ ...f, maps_embed_url: `  ${MAPA_DE_TESTE} ` }).maps_embed_url).toBe(
+      MAPA_DE_TESTE,
+    );
+    expect(corpoDoPut({ ...f, maps_embed_url: "   " }).maps_embed_url).toBe("");
+  });
+
+  it("o maps_embed_url não leva o normalizarLink: sem https:// fica como está (e é recusado)", () => {
+    const f = formularioDaApi(definicoesConfiguradas());
+    expect(
+      corpoDoPut({ ...f, maps_embed_url: "www.google.com/maps/embed?pb=x" }).maps_embed_url,
+    ).toBe("www.google.com/maps/embed?pb=x");
+    expect(
+      corpoDoPut({ ...f, maps_embed_url: "http://www.google.com/maps/embed?pb=x" }).maps_embed_url,
+    ).toBe("http://www.google.com/maps/embed?pb=x");
+  });
+
   it("instagram e maps_url levam o D4: aparados e com https://; o resto não se mexe", () => {
     const f = {
       ...formularioDaApi(definicoesConfiguradas()),

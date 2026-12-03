@@ -37,7 +37,7 @@ import {
   validarHorario,
 } from "./horario-do-formulario";
 import { ERRO_422_POR_CAMPO, TEXTOS } from "./textos";
-import { validarLink, validarTexto } from "./validar-campos";
+import { validarLink, validarMapaEmbutido, validarTexto } from "./validar-campos";
 
 /**
  * «Mais › Definições» (F4-05a, `docs/ecras/F4-05a.md`): o WiFi, o horário, a morada
@@ -77,6 +77,7 @@ const IDS_DOS_CAMPOS: Record<CampoDeTexto, string> = {
   telefone: "campo-telefone",
   instagram: "campo-instagram",
   maps_url: "campo-maps",
+  maps_embed_url: "campo-mapa-no-site",
 };
 
 type ErrosDeTexto = Partial<Record<CampoDeTexto, string>>;
@@ -94,7 +95,8 @@ function eInstalacaoNova(d: DefinicoesDaApi): boolean {
     d.morada === "" &&
     d.telefone === "" &&
     d.instagram === "" &&
-    d.maps_url === ""
+    d.maps_url === "" &&
+    d.maps_embed_url === ""
   );
 }
 
@@ -269,7 +271,7 @@ function primeiroIdComErro(
       if (horario.porDia[d.dia] !== undefined) return idDoDia(d.dia);
     }
   }
-  return doTexto(["morada", "telefone", "instagram", "maps_url"]);
+  return doTexto(["morada", "telefone", "instagram", "maps_url", "maps_embed_url"]);
 }
 
 function FormularioDasDefinicoes({ inicial }: { inicial: DefinicoesDaApi }): ReactElement {
@@ -466,6 +468,8 @@ function FormularioDasDefinicoes({ inicial }: { inicial: DefinicoesDaApi }): Rea
       const erro = validarLink(completo[campo], campo);
       if (erro !== undefined) erros[campo] = erro;
     }
+    const erroDoMapa = validarMapaEmbutido(completo.maps_embed_url);
+    if (erroDoMapa !== undefined) erros.maps_embed_url = erroDoMapa;
     const errosH = validarHorario(completo.horario);
     setRecusouOHorario(false);
     setErrosDeTexto(erros);
@@ -586,6 +590,12 @@ function FormularioDasDefinicoes({ inicial }: { inicial: DefinicoesDaApi }): Rea
     spellCheck: false,
     ajuda: TEXTOS.ajudaMaps,
   });
+  const campoMapa = campoDeTexto("maps_embed_url", TEXTOS.etiquetaMapa, {
+    inputMode: "url",
+    autoCapitalize: "none",
+    spellCheck: false,
+    ajuda: TEXTOS.ajudaMapa,
+  });
   const linhaDoWifi = semRedeOuPassword ? (
     <p className="text-nota text-texto-suave">{TEXTOS.wifiVazio}</p>
   ) : null;
@@ -670,6 +680,7 @@ function FormularioDasDefinicoes({ inicial }: { inicial: DefinicoesDaApi }): Rea
           {campoTelefone}
           {campoInstagram}
           {campoMaps}
+          {campoMapa}
         </Painel>
 
         <div className="sticky bottom-barra-gestao z-10 -mx-4 flex flex-col gap-2 border-t border-fio-interno bg-fundo px-4 py-3 lg:bottom-0 lg:-mx-8 lg:px-8">

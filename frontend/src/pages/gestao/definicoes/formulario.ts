@@ -1,5 +1,6 @@
 import type { DefinicoesGestao, PedidoDefinicoes } from "../../../lib/api/gestao-definicoes";
 import { type HorarioNoFormulario, daApi, paraApi } from "./horario-do-formulario";
+import { extrairEnderecoDoIframe } from "../../../lib/ligacoes/contactos";
 import { normalizarLink } from "./validar-campos";
 
 /**
@@ -10,11 +11,15 @@ import { normalizarLink } from "./validar-campos";
  * servidor**, e o corpo é sempre o do formulário inteiro.
  */
 export type CampoDeTexto =
-  "wifi_rede" | "wifi_password" | "morada" | "telefone" | "instagram" | "maps_url";
+  | "wifi_rede"
+  | "wifi_password"
+  | "morada"
+  | "telefone"
+  | "instagram"
+  | "maps_url"
+  | "maps_embed_url";
 
 export type FormularioDeDefinicoes = Record<CampoDeTexto, string> & {
-  /** Não tem campo no ecrã (ainda): vai tal como veio do servidor. */
-  maps_embed_url: string;
   horario: HorarioNoFormulario;
 };
 
@@ -37,7 +42,9 @@ export function formularioDaApi(definicoes: DefinicoesGestao): FormularioDeDefin
  * Os valores que o ecrã envia no lugar dos que o dono escreveu: a **rede e a
  * password nunca se apararam** (a password que já não condiz com a rede é uma
  * password errada); a morada e o telefone aparam-se; os dois links aparam-se e
- * completam-se (D4).
+ * completam-se (D4). O mapa apara-se e, se for o `<iframe>` do Google, fica só com
+ * o `src`; **não** leva `normalizarLink` (um endereço sem `https://` é recusado,
+ * nunca completado).
  */
 export function completarTextos(f: FormularioDeDefinicoes): FormularioDeDefinicoes {
   return {
@@ -46,6 +53,7 @@ export function completarTextos(f: FormularioDeDefinicoes): FormularioDeDefinico
     telefone: f.telefone.trim(),
     instagram: normalizarLink(f.instagram),
     maps_url: normalizarLink(f.maps_url),
+    maps_embed_url: extrairEnderecoDoIframe(f.maps_embed_url.trim()),
   };
 }
 
