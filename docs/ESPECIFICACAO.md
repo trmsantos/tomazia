@@ -42,7 +42,7 @@ Fonte de verdade para pessoas e agentes. O plano completo, com diagramas, vive n
 | fotos | id, ficheiro (uuid.webp), estado (pendente, aprovada, rejeitada), descricao (255, opcional), enviada_por (60, opcional), ip_hash, criada_em, moderada_em |
 | clientes | id, nome (80), email (único), telemovel (opcional), consentimento_em, versao_termos, token_cancelar (único), criado_em |
 | admins | id, utilizador (único), hash_password (argon2id), tentativas_falhadas, bloqueado_ate, sessao_versao, criado_em |
-| definicoes | chave (pk), valor: wifi_rede, wifi_password, horario (JSON por dia), morada, telefone, instagram, maps_url |
+| definicoes | chave (pk), valor: wifi_rede, wifi_password, horario (JSON por dia), morada, telefone, instagram, maps_url, maps_embed_url (só `https://www.google.com/maps/embed?pb=…`, com o `pb` em ASCII imprimível sem espaço, `#` nem `&`; ADR 0026) |
 | tentativas_de_envio | id, ip_hash, criada_em — uma linha por tentativa de `POST /fotos`, registada **antes** de a imagem ser tocada. É o contador do limite de 5 por hora por IP (ADR 0018); contar linhas de `fotos` deixava um ficheiro de 58 bytes gastar 90 MB sem gastar quota nenhuma. |
 
 Migração da BD antiga (`scripts/importar_bd_antiga.py`, só leitura, idempotente): junta os 12 valores de `tipo` em 11 categorias; importa os 140 produtos com preço em cêntimos e o texto sem `htmlspecialchars`; eventos sem data entram como rascunho; não importa a foto de teste, os clientes nem os admins.
@@ -57,7 +57,7 @@ Caminhos relativos a `/api`. Erros em JSON: `{"erro": "codigo", "mensagem": "Tex
 | `GET /ementa` | Categorias visíveis com produtos disponíveis, por ordem; cache 60 s | Público |
 | `GET /eventos` | Eventos publicados a partir de hoje; cache 60 s | Público |
 | `GET /galeria` | Fotos aprovadas | Público |
-| `GET /info` | Horário, morada, contactos, WiFi | Público |
+| `GET /info` | Horário, morada, contactos, WiFi, mapa embutido | Público |
 | `POST /fotos` | Envio para moderação | Público, 5 por hora por IP |
 | `POST /novidades`, `POST /novidades/cancelar` | Inscrição com consentimento; cancelamento por token | Público, com limite |
 | `POST /auth/login`, `POST /auth/logout`, `GET /auth/eu` | Sessão de admin | Público / admin |
@@ -65,7 +65,7 @@ Caminhos relativos a `/api`. Erros em JSON: `{"erro": "codigo", "mensagem": "Tex
 | `/gestao/categorias`, `/gestao/produtos`, `/gestao/eventos` | CRUD e reordenação | Admin |
 | `GET /gestao/fotos`, `GET /gestao/fotos/{id}/imagem`, `POST .../aprovar`, `POST .../rejeitar` | Moderação | Admin |
 | `GET /gestao/fotos/aprovadas`, `DELETE /gestao/fotos/{id}` | Retirar da galeria uma foto já aprovada (apaga a linha e o ficheiro de `media/`); tarefa F4-04b | Admin |
-| `GET`, `PUT /gestao/definicoes` | WiFi, horário, morada, redes | Admin |
+| `GET`, `PUT /gestao/definicoes` | WiFi, horário, morada, redes, mapa embutido | Admin |
 | `GET /gestao/clientes`, `GET /gestao/clientes.csv`, `DELETE /gestao/clientes/{id}` | Lista de novidades | Admin |
 | `POST /gestao/conta/password` | Mudar a password (pede a atual; ADR 0019) | Admin |
 
@@ -171,7 +171,7 @@ Pensada para o telemóvel do dono. Navegação inferior: Início, Ementa, Evento
 | Eventos | Próximos e rascunhos; "Arquivo" com os passados | Criar (data obrigatória), editar, publicar e despublicar, duplicar, eliminar |
 | Galeria | Pendentes primeiro, uma a uma; depois as aprovadas | Aprovar, rejeitar, enviar foto própria; retirar uma aprovada da galeria |
 | Mais › Clientes | Inscritos com data de consentimento | Exportar CSV, eliminar a pedido |
-| Mais › Definições | WiFi, horário por dia, morada, telefone, Instagram, link do Google Maps | Guardar |
+| Mais › Definições | WiFi, horário por dia, morada, telefone, Instagram, link do Google Maps, endereço do mapa no site | Guardar |
 | Mais › Conta | Utilizador e sessão | Mudar password, sair |
 
 Regras: aviso com o verbo da ação ("Preço atualizado"); ações reversíveis com "Desfazer" durante 5 s em vez de confirmação; apagar pede confirmação numa folha; erros junto do campo; login em `/gestao/entrar`.
