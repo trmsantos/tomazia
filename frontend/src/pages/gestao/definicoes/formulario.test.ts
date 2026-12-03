@@ -12,8 +12,9 @@
  * export function formularioDaApi(definicoes: DefinicoesGestao): FormularioDeDefinicoes;
  *     // os textos tal e qual; horario = daApi(definicoes.horario) (null — também no `invalido` — dá sem_horario)
  * export function corpoDoPut(formulario: FormularioDeDefinicoes): PedidoDefinicoes;
- *     // EXATAMENTE as sete chaves, nunca `horario_estado`; rede e password SEM aparar (byte a byte);
+ *     // EXATAMENTE as oito chaves, nunca `horario_estado`; rede e password SEM aparar (byte a byte);
  *     // instagram e maps_url por `normalizarLink`; horario = paraApi(...) (null em sem_horario).
+ *     // o maps_embed_url aparado e com o `src` extraído (sem normalizarLink).
  *     // Só se chama depois de a validação passar.
  * export function haAlteracoes(formulario: FormularioDeDefinicoes, base: DefinicoesGestao): boolean;
  *     // compara o corpo que se enviaria com o corpo que a `base` (o último estado confirmado) daria.

@@ -270,7 +270,7 @@ DEFINICOES_FALSAS: dict[str, str] = {
 }
 
 #: Uma chave que existe na tabela e que `GET /info` **não** publica. Leva a
-#: MARCA: é a prova de que a resposta publica as sete chaves do contrato e
+#: MARCA: é a prova de que a resposta publica as oito chaves do contrato e
 #: não tudo o que estiver em `definicoes`.
 CHAVE_INTERNA_NAO_PUBLICADA = "nota_interna_de_exemplo"
 

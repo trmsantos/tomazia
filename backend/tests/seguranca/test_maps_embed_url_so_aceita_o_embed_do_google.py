@@ -1,7 +1,7 @@
 """`maps_embed_url` só aceita o endereço de incorporação do Google Maps (P-05).
 
 A P-05 põe este valor no `src` de uma `<iframe>` **pública**, só depois de o
-cliente tocar em "Ver mapa". Um endereço qualquer ali era uma página alheia
+cliente tocar em "Mostrar o mapa". Um endereço qualquer ali era uma página alheia
 dentro do site do bar (ou um `javascript:`/`data:`). A defesa é recusar tudo o
 que não seja o embed do Google **na escrita**, porque a leitura pública
 devolve o texto tal como está (S-09).

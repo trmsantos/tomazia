@@ -353,7 +353,7 @@ describe("validarMapaEmbutido: a regra do backend, mais o limite de 1000", () =>
     expect(validarMapaEmbutido(valor)).toBe(esperado);
   });
 
-  it("conta pontos de código, não .length: 1000 emojis passam o limite, mil e um não", () => {
+  it("conta pontos de código, não .length: 1000 emojis ficam dentro do limite (dão o erro da regra), mil e um passam-no", () => {
     const base = "https://www.google.com/maps/embed?pb=";
     const ate = (n: number): string => base + "x".repeat(n - base.length);
     expect(validarMapaEmbutido(ate(1000))).toBeUndefined();

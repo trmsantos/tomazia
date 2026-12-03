@@ -47,7 +47,7 @@ class TestForma:
     def test_o_topo_tem_exatamente_as_chaves_do_contrato(
         self, info: dict[str, Any]
     ) -> None:
-        """Seis chaves. O cenário tem uma sétima linha em `definicoes`.
+        """Sete chaves. O cenário tem uma linha a mais em `definicoes` (a chave interna).
 
         `definicoes` é uma tabela chave/valor: devolver tudo o que lá está
         seria publicar qualquer definição futura no momento em que ela é

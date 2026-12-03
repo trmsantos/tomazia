@@ -20,8 +20,8 @@ export const SANDBOX_DO_MAPA =
  *
  * Depois do toque o `<iframe>` vai dentro de um invólucro que mostra o anel de
  * foco. No Chromium o `<iframe>` nunca casa com `:focus-visible`, nem o pai com
- * `:focus-within`, no documento pai; por isso o invólucro segue os eventos de
- * foco e de perda de foco do `<iframe>` (`docs/ecras/P-05.md`, 1.4).
+ * `:focus-within`, no documento pai; por isso o invólucro segue o `blur`/`focus`
+ * da janela e o `focusin` do documento, e compara `document.activeElement` com o `<iframe>` (`docs/ecras/P-05.md`, 1.4).
  */
 export function MapaAoTocar({ endereco }: { endereco: string }): ReactElement {
   const [mostrado, setMostrado] = useState(false);

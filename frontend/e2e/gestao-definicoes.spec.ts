@@ -46,7 +46,7 @@ import {
  * 1024 × 768 para o rato). API fingida com **estado partilhado** entre
  * `/api/gestao/definicoes` e `/api/info` (`apoio/gestao-definicoes.ts`): o critério
  * de «feito» é que mudar o WiFi aparece no site público sem deploy, e que mudar
- * só a rede nunca apaga o resto (o `PUT` substitui os sete campos).
+ * só a rede nunca apaga o resto (o `PUT` substitui os oito campos).
  */
 
 async function semViolacoesGraves(pagina: Page, ecra: string): Promise<void> {
@@ -210,7 +210,7 @@ test.describe("mudar o WiFi aparece no site público sem deploy", () => {
   });
 });
 
-test.describe("o PUT substitui os sete: nada do que não se tocou se apaga", () => {
+test.describe("o PUT substitui os oito: nada do que não se tocou se apaga", () => {
   test("mudar só a rede: o corpo do PUT é o do GET com só a rede diferente (horário incluído)", async ({
     page,
   }) => {

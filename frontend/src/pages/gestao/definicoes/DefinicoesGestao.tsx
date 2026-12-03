@@ -43,7 +43,7 @@ import { validarLink, validarMapaEmbutido, validarTexto } from "./validar-campos
  * «Mais › Definições» (F4-05a, `docs/ecras/F4-05a.md`): o WiFi, o horário, a morada
  * e os contactos, guardados de uma vez.
  *
- * **O `PUT` substitui os sete campos**, por isso o formulário **só existe depois de
+ * **O `PUT` substitui os oito campos**, por isso o formulário **só existe depois de
  * um `GET` 200** e nasce dele (`FormularioDasDefinicoes`). «Não consegui carregar»
  * nunca se desenha como «está tudo vazio»: um formulário vazio, guardado, apagava
  * o WiFi, a morada e o horário (regra 10). O vazio de uma instalação nova é um `200`

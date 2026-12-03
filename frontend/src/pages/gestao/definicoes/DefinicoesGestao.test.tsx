@@ -9,7 +9,7 @@
  *
  * **Regra 10, o que mais importa aqui:** falha de rede, 5xx, um corpo ilegível ou um
  * `TypeError` **nunca** desenham o formulário nem «Guardar alterações»: um
- * formulário vazio, guardado, apagava os sete campos. O vazio só vem de um `200`
+ * formulário vazio, guardado, apagava os oito campos. O vazio só vem de um `200`
  * com tudo `""` (a instalação nova), que **é** o formulário.
  *
  * **Deixa passar:** layout, 44 px e axe (e2e).

@@ -7,7 +7,7 @@
  * `ERRO_422_POR_CAMPO`), nunca da `mensagem` do envelope.
  *
  * **Regra 10:** «não sei se gravou» ≠ «não gravou» ≠ «gravou». O PUT é absoluto
- * (substitui os sete), por isso repetir é seguro e o formulário **fica como está**
+ * (substitui os oito), por isso repetir é seguro e o formulário **fica como está**
  * com as alterações.
  *
  * Divergência spec/plano, resolvida pelo plano (contrato): depois de um PUT sem
