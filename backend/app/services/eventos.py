@@ -209,6 +209,11 @@ def alterar_evento(
 
 
 def eliminar_evento(sessao: Session, id_evento: int) -> None:
+    """Apaga o evento e, depois do `commit`, o cartaz se ficou órfão (ADR 0028)."""
+    # Importado aqui: `app.services.cartazes` importa este módulo.
+    from app.services.cartazes import apagar_se_orfao
+
+    imagem = _por_id(sessao, id_evento).imagem
     apagados = linhas_afetadas(
         sessao.execute(delete(Evento).where(Evento.id == id_evento))
     )
@@ -216,6 +221,7 @@ def eliminar_evento(sessao: Session, id_evento: int) -> None:
         sessao.rollback()
         raise _evento_inexistente()
     sessao.commit()
+    apagar_se_orfao(sessao, imagem)
 
 
 def proxima_semana(original: datetime, agora: datetime, semanas: int = 1) -> datetime:

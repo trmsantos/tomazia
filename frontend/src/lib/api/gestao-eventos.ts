@@ -1,10 +1,11 @@
 /**
  * A API dos eventos na gestão (F4-03): carregar as três listas, criar, alterar,
- * eliminar e duplicar um evento.
+ * eliminar e duplicar um evento, e (F4-07) enviar e retirar o cartaz.
  *
- * **A superfície é exatamente estas cinco funções.** O cartaz (upload, trocar,
- * retirar) é da F4-07: nenhuma delas o leva, e o `PATCH` filtra a `imagem` mesmo
- * que o objeto a traga (o `extra="forbid"` do backend dava 422).
+ * **A superfície é exatamente estas sete funções.** O cartaz tem as suas duas
+ * (`enviarCartaz`, `retirarCartaz`); as outras cinco não o levam, e o `PATCH`
+ * filtra a `imagem` mesmo que o objeto a traga (o `extra="forbid"` do backend
+ * dava 422).
  *
  * Tudo passa pelo cliente (`X-Tomazia`, credenciais, URL relativa). Os erros
  * chegam como `ErroDaApi`: `estado === null` é «não houve resposta», e numa
@@ -20,6 +21,7 @@ import type { components, paths } from "./gerado/esquema";
 const CAMINHO_EVENTOS = "/gestao/eventos" satisfies keyof paths;
 const CAMINHO_EVENTO = "/gestao/eventos/{id}" satisfies keyof paths;
 const CAMINHO_DUPLICAR = "/gestao/eventos/{id}/duplicar" satisfies keyof paths;
+const CAMINHO_CARTAZ = "/gestao/eventos/{id}/cartaz" satisfies keyof paths;
 
 export type EventoGestao = components["schemas"]["EventoGestao"];
 export type EventosGestao = components["schemas"]["RespostaEventosGestao"];
@@ -130,4 +132,45 @@ export function duplicarEvento(
   const caminho = CAMINHO_DUPLICAR.replace("{id}", String(id));
   if (semanas === null) return pedir<EventoGestao>(caminho, { ...opcoes, metodo: "POST" });
   return pedir<EventoGestao>(caminho, { ...opcoes, metodo: "POST", corpo: { semanas } });
+}
+
+/** Um 200 do cartaz que não é um `EventoGestao` legível é recusado (estado 200), nunca dado como bom. */
+function lerEvento(corpo: unknown): EventoGestao {
+  if (!eEventoLegivel(corpo)) {
+    throw new ErroDaApi("O evento chegou num formato que não se sabe ler.", {
+      estado: 200,
+      codigo: null,
+    });
+  }
+  return corpo as EventoGestao;
+}
+
+/**
+ * `PUT /api/gestao/eventos/{id}/cartaz` (F4-07, ADR 0028) — põe ou troca o cartaz. O
+ * `FormData` leva só `ficheiro`; o `Content-Type` com a fronteira é do browser. Nunca repete.
+ */
+export async function enviarCartaz(
+  id: number,
+  ficheiro: Blob,
+  opcoes?: OpcoesDePedido,
+): Promise<EventoGestao> {
+  const corpo = new FormData();
+  corpo.append("ficheiro", ficheiro);
+  return lerEvento(
+    await pedir<unknown>(CAMINHO_CARTAZ.replace("{id}", String(id)), {
+      ...opcoes,
+      metodo: "PUT",
+      corpo,
+    }),
+  );
+}
+
+/** `DELETE /api/gestao/eventos/{id}/cartaz` (F4-07) — 200 com o evento sem imagem; sem corpo. */
+export async function retirarCartaz(id: number, opcoes?: OpcoesDePedido): Promise<EventoGestao> {
+  return lerEvento(
+    await pedir<unknown>(CAMINHO_CARTAZ.replace("{id}", String(id)), {
+      ...opcoes,
+      metodo: "DELETE",
+    }),
+  );
 }

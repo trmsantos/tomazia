@@ -216,7 +216,7 @@ class EventoGestao(BaseModel):
     #: `null` num rascunho importado sem data (ADR 0009).
     inicio: datetime | None
     descricao: str | None
-    #: Só se lê: não há upload de imagens de eventos.
+    #: Nome de ficheiro em `media/`; escreve-se só por `PUT`/`DELETE …/cartaz` (F4-07).
     imagem: str | None
     publicado: bool
 

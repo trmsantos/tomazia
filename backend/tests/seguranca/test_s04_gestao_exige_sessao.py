@@ -49,7 +49,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -62,8 +62,12 @@ from tests.apoio_auth import (
 from tests.apoio_gestao import (
     CORPOS_VALIDOS,
     ID_EVT_PUBLICADO,
+    MUTACOES_MULTIPART,
+    MUTACOES_SEM_CORPO,
+    PUT_DO_CARTAZ,
     caminho_concreto,
     corpo_valido,
+    ficheiro_multipart_valido,
     fotografia,
 )
 from tests.apoio_rotas import exigir_cobertura_do_openapi, rotas_declaradas
@@ -111,6 +115,8 @@ METODOS_DE_GESTAO_POR_CAMINHO: dict[str, frozenset[str]] = {
     "/gestao/eventos": frozenset({"GET", "POST"}),
     "/gestao/eventos/{id}": frozenset({"PATCH", "DELETE"}),
     "/gestao/eventos/{id}/duplicar": frozenset({"POST"}),
+    # F4-07 (ADR 0028): o cartaz do evento.
+    "/gestao/eventos/{id}/cartaz": frozenset({"PUT", "DELETE"}),
     "/gestao/resumo": frozenset({"GET"}),
     # F2-05c: definições, clientes e mudar password.
     "/gestao/definicoes": frozenset({"GET", "PUT"}),
@@ -353,8 +359,11 @@ class TestCamada4Estrutural:
         )
 
 
-#: As mutações com corpo, por (método, caminho com `{id}`) — vêm de
+#: As mutações com corpo JSON, por (método, caminho com `{id}`) — vêm de
 #: `tests/apoio_gestao.py`, que rebenta com uma rota de gestão por classificar.
+#: F4-07 (ADR 0028): as de `MUTACOES_MULTIPART` ficam de fora por não serem
+#: JSON; `test_as_mutacoes_com_corpo_fora_do_json_sao_as_multipart` prende-o,
+#: e `TestCartazMultipartSemSessao` dá-lhes os casos próprios.
 MUTACOES_COM_CORPO: tuple[tuple[str, str], ...] = tuple(
     (metodo, caminho)
     for caminho, metodos in sorted(METODOS_DE_GESTAO_POR_CAMINHO.items())
@@ -382,6 +391,22 @@ class TestCamada3cMutacaoBemFormadaSemSessao:
     def test_o_conjunto_de_mutacoes_com_corpo_nao_e_vazio(self) -> None:
         assert len(MUTACOES_COM_CORPO) == 10, MUTACOES_COM_CORPO
 
+    def test_as_mutacoes_com_corpo_fora_do_json_sao_as_multipart(self) -> None:
+        """F4-07 (ADR 0028): o `PUT …/cartaz` sai de `MUTACOES_COM_CORPO` por nome.
+
+        O filtro de `MUTACOES_COM_CORPO` (`in CORPOS_VALIDOS`) deixava de fora,
+        sem dizer nada, qualquer mutação com corpo que não fosse JSON. Aqui fica
+        escrito quais são: só as de `MUTACOES_MULTIPART`, e é exatamente o
+        `PUT` do cartaz.
+        """
+        fora = {
+            (metodo, caminho)
+            for metodo, caminho in TODAS_AS_MUTACOES
+            if (metodo, caminho) not in CORPOS_VALIDOS
+            and (metodo, caminho) not in MUTACOES_SEM_CORPO
+        }
+        assert fora == MUTACOES_MULTIPART == {PUT_DO_CARTAZ}
+
     @pytest.mark.parametrize(
         "metodo,caminho",
         TODAS_AS_MUTACOES,
@@ -395,9 +420,14 @@ class TestCamada3cMutacaoBemFormadaSemSessao:
         caminho: str,
     ) -> None:
         antes = fotografia(motor)
-        corpo = corpo_valido(metodo, caminho)
         url = caminho_concreto(metodo, caminho)
-        pedido = {"json": corpo} if corpo is not None else {}
+        pedido: dict[str, Any]
+        if (metodo, caminho) == PUT_DO_CARTAZ:
+            # F4-07 (ADR 0028): multipart, não JSON — um PNG válido no `ficheiro`.
+            pedido = {"files": ficheiro_multipart_valido(metodo, caminho)}
+        else:
+            corpo = corpo_valido(metodo, caminho)
+            pedido = {"json": corpo} if corpo is not None else {}
         resposta = cliente_sem_sessao_com_ementa.request(
             metodo, url, headers=CABECALHO_MUTACAO, **pedido
         )
@@ -445,6 +475,47 @@ class TestCamada3cMutacaoBemFormadaSemSessao:
             headers={**CABECALHO_MUTACAO, "Content-Type": "application/json"},
         )
         assert resposta.status_code == 422, resposta.text
+        assert fotografia(motor) == antes
+
+
+class TestCartazMultipartSemSessao:
+    """F4-07 (ADR 0028): o `PUT …/cartaz`, a mutação multipart, sem sessão.
+
+    Ao contrário das rotas JSON (`test_json_partido_sem_sessao_e_422_e_nao_401`),
+    a rota do cartaz recebe o `Request` em bruto e só lê o corpo dentro da
+    função, depois do `exigir_admin`: um corpo partido sem sessão é `401`, não
+    `422`. O caso dos 8 MiB sem a app ler um byte está em
+    `test_cartaz_corpo_sem_sessao_nao_e_lido.py`.
+    """
+
+    URL = f"/gestao/eventos/{ID_EVT_PUBLICADO}/cartaz"
+
+    def test_multipart_partido_sem_sessao_e_401_e_nada_muda(
+        self, cliente_sem_sessao_com_ementa: TestClient, motor: Engine
+    ) -> None:
+        antes = fotografia(motor)
+        resposta = cliente_sem_sessao_com_ementa.put(
+            self.URL,
+            content=b"--fronteira\r\nContent-Disposition: form-da",
+            headers={
+                **CABECALHO_MUTACAO,
+                "Content-Type": "multipart/form-data; boundary=fronteira",
+            },
+        )
+        assert resposta.status_code == 401, resposta.text
+        assert resposta.json()["erro"] == "sessao_em_falta"
+        assert fotografia(motor) == antes
+
+    def test_json_partido_sem_sessao_e_401_e_nada_muda(
+        self, cliente_sem_sessao_com_ementa: TestClient, motor: Engine
+    ) -> None:
+        antes = fotografia(motor)
+        resposta = cliente_sem_sessao_com_ementa.put(
+            self.URL,
+            content=b'{"nome": ',
+            headers={**CABECALHO_MUTACAO, "Content-Type": "application/json"},
+        )
+        assert resposta.status_code == 401, resposta.text
         assert fotografia(motor) == antes
 
 

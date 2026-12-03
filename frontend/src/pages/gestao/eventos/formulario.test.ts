@@ -21,7 +21,7 @@
  *   | { ok: false; erros: Partial<Record<CampoDoFormulario, string>>; primeiro: CampoDoFormulario };
  * export function corpoDoPost(f, intencao: "publicar" | "rascunho"): NovoEvento;        // f já validado
  * export function corpoDoPatch(f, aberto: EventoGestao, intencao: Intencao): AlteracaoDeEvento; // `{}` = não pedir
- * export function haAlteracoes(f, aberto: EventoGestao | null): boolean;
+ * export function haAlteracoes(f, aberto: EventoGestao | null, cartazEscolhido: boolean): boolean;
  * ```
  *
  * Os erros são **as frases de `TEXTOS`** (`erroTituloVazio`, …), nunca literais aqui. Todos os
@@ -337,30 +337,48 @@ describe("corpoDoPatch: só o que mudou", () => {
 });
 
 describe("haAlteracoes", () => {
+  // F4-07 (ADR 0028): `haAlteracoes` ganhou o terceiro argumento (o cartaz escolhido e ainda não
+  // enviado). Os casos da F4-03 passam `false`: só os campos, como antes; nada se afrouxa.
   it("novo: falso ao abrir, verdadeiro ao escrever, falso ao repor", () => {
-    expect(haAlteracoes(formularioInicial(null), null)).toBe(false);
-    expect(haAlteracoes({ ...formularioInicial(null), titulo: "a" }, null)).toBe(true);
-    expect(haAlteracoes({ ...formularioInicial(null), descricao: "a" }, null)).toBe(true);
-    expect(haAlteracoes({ ...formularioInicial(null), data: "2026-11-20" }, null)).toBe(true);
-    expect(haAlteracoes({ ...formularioInicial(null), hora: "22:00" }, null)).toBe(true);
-    expect(haAlteracoes(formularioInicial(null), null)).toBe(false);
+    expect(haAlteracoes(formularioInicial(null), null, false)).toBe(false);
+    expect(haAlteracoes({ ...formularioInicial(null), titulo: "a" }, null, false)).toBe(true);
+    expect(haAlteracoes({ ...formularioInicial(null), descricao: "a" }, null, false)).toBe(true);
+    expect(haAlteracoes({ ...formularioInicial(null), data: "2026-11-20" }, null, false)).toBe(
+      true,
+    );
+    expect(haAlteracoes({ ...formularioInicial(null), hora: "22:00" }, null, false)).toBe(true);
+    expect(haAlteracoes(formularioInicial(null), null, false)).toBe(false);
   });
 
   it("editar: falso ao abrir, verdadeiro ao mudar cada campo, falso ao repor o valor", () => {
-    expect(haAlteracoes(formularioInicial(PUBLICADO), PUBLICADO)).toBe(false);
+    expect(haAlteracoes(formularioInicial(PUBLICADO), PUBLICADO, false)).toBe(false);
     for (const parcial of [
       { titulo: "Fado ao vivo!" },
       { descricao: "outra" },
       { data: "2026-11-06" },
       { hora: "21:00" },
     ]) {
-      expect(haAlteracoes(de(PUBLICADO, parcial), PUBLICADO), JSON.stringify(parcial)).toBe(true);
+      expect(haAlteracoes(de(PUBLICADO, parcial), PUBLICADO, false), JSON.stringify(parcial)).toBe(
+        true,
+      );
     }
-    expect(haAlteracoes(de(PUBLICADO, { titulo: "x" }), PUBLICADO)).toBe(true);
-    expect(haAlteracoes(de(PUBLICADO, { titulo: "Fado ao vivo" }), PUBLICADO)).toBe(false);
+    expect(haAlteracoes(de(PUBLICADO, { titulo: "x" }), PUBLICADO, false)).toBe(true);
+    expect(haAlteracoes(de(PUBLICADO, { titulo: "Fado ao vivo" }), PUBLICADO, false)).toBe(false);
   });
 
   it("o texto compara-se tal como está, sem `trim`: um espaço no fim já é uma alteração", () => {
-    expect(haAlteracoes(de(PUBLICADO, { titulo: "Fado ao vivo " }), PUBLICADO)).toBe(true);
+    expect(haAlteracoes(de(PUBLICADO, { titulo: "Fado ao vivo " }), PUBLICADO, false)).toBe(true);
+  });
+
+  it("F4-07: um cartaz escolhido e não enviado conta, nos dois modos, mesmo sem nada escrito", () => {
+    expect(haAlteracoes(formularioInicial(null), null, true)).toBe(true);
+    expect(haAlteracoes(formularioInicial(PUBLICADO), PUBLICADO, true)).toBe(true);
+    expect(haAlteracoes(de(PUBLICADO, { titulo: "x" }), PUBLICADO, true)).toBe(true);
+  });
+
+  it("F4-07: a `imagem` do evento não é um campo — um cartaz já enviado não conta", () => {
+    const comCartaz = { ...PUBLICADO, imagem: `cartaz-${"b".repeat(32)}.webp` };
+    // O formulário escrito contra o evento de antes do envio, comparado com o de depois.
+    expect(haAlteracoes(formularioInicial(PUBLICADO), comCartaz, false)).toBe(false);
   });
 });

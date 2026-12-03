@@ -15,6 +15,78 @@ import { describe, expect, it } from "vitest";
 import * as modulo from "./textos";
 import { ERRO_422_POR_CAMPO, TEXTOS } from "./textos";
 
+/**
+ * F4-07 (ADR 0028): os textos do cartaz, **letra a letra** como em `docs/ecras/F4-07.md`, 11
+ * (validados pelo dominio-bar a 2026-12-02). Aqui a frase prende-se de propósito: é a tabela que o
+ * dominio-bar aprovou, e uma mudança tem de passar por ele outra vez.
+ */
+const ESPERADOS_DO_CARTAZ = {
+  // 11.1 A secção
+  cartazTitulo: "Cartaz",
+  semCartaz: "Sem cartaz.",
+  escolherCartaz: "Escolher cartaz",
+  escolherOutro: "Escolher outro",
+  trocarCartaz: "Trocar cartaz",
+  enviarCartaz: "Enviar cartaz",
+  aEnviarCartaz: "A enviar…",
+  retirarCartaz: "Retirar cartaz",
+  aRetirarCartaz: "A retirar…",
+  deixarSemCartaz: "Deixar sem cartaz",
+  manterOAtual: "Manter o atual",
+  altCartazAtual: "Cartaz atual",
+  altCartazEscolhido: "Cartaz escolhido",
+  corteDoCartaz: "É este o corte que o site mostra.",
+  cartazVaiComOEvento: "O cartaz vai com o evento quando publicares ou guardares o rascunho.",
+  aPrepararCartaz: "A preparar o cartaz…",
+  demoraCartaz: "Pode demorar um pouco em imagens grandes.",
+  cartazNaoSeMostra:
+    "Não consegui mostrar o cartaz. Se a ligação estiver boa, o site também não o mostra: troca-o.",
+  temCartaz: "No site, o cartaz aparece no fim do cartão.",
+  // 11.2 Sucesso
+  cartazEnviado: "Cartaz enviado. No site, pode levar um minuto a aparecer.",
+  cartazTrocado: "Cartaz trocado. No site, pode levar um minuto a mudar.",
+  cartazRetirado: "Cartaz retirado. No site, pode levar um minuto a desaparecer.",
+  cartazEnviadoCurto: "Cartaz enviado.",
+  cartazTrocadoCurto: "Cartaz trocado.",
+  cartazRetiradoCurto: "Cartaz retirado.",
+  // 11.3 Erros, ao editar
+  cartazNaoAbre: "Não consegui abrir esta imagem. Escolhe outra.",
+  cartazInvalido: "Não consegui usar esta imagem. Escolhe outra.",
+  cartazPixeisAMais: "Esta imagem é demasiado grande para o site. Escolhe outra.",
+  cartazGrandeDemais: "O ficheiro é demasiado grande. O limite é de 8 MB. Escolhe outro.",
+  cartazMudou: "O cartaz mudou entretanto, noutro aparelho. Vê qual ficou e tenta outra vez.",
+  cartazSemResposta:
+    "Não sei se o cartaz ficou guardado. Toca em Enviar cartaz outra vez: enviar duas vezes dá o mesmo resultado.",
+  cartazServidor:
+    "Não consegui guardar o cartaz. O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
+  cartazNaoEnviado: "Não consegui enviar o cartaz. Tenta outra vez.",
+  cartazPorEnviar: "Ainda não enviaste o cartaz. Envia-o, ou desiste dele, antes de guardar.",
+  // 11.4 A folha de retirar (sem `vaisRetirar`, que é função)
+  retirarTitulo: "Tem a certeza?",
+  retirarAviso: "Para o voltar a pôr, tens de o escolher outra vez.",
+  retirarSemResposta:
+    "Não sei se o cartaz foi retirado. Toca em Retirar cartaz outra vez: repetir dá o mesmo resultado.",
+  retirarServidor:
+    "Não consegui retirar o cartaz. O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
+  // 11.5 Ao criar
+  criadoCartazInvalido:
+    "O evento ficou guardado, mas o cartaz não: não consegui usar esta imagem. Escolhe outra.",
+  criadoCartazPixeis:
+    "O evento ficou guardado, mas o cartaz não: esta imagem é demasiado grande para o site. Escolhe outra.",
+  criadoCartazGrande:
+    "O evento ficou guardado, mas o cartaz não: o ficheiro é demasiado grande. O limite é de 8 MB. Escolhe outro.",
+  criadoCartazSemResposta:
+    "O evento ficou guardado, mas não sei se o cartaz também. Toca em Enviar cartaz: enviar duas vezes dá o mesmo resultado.",
+  criadoCartazFalhou:
+    "O evento ficou guardado, mas o cartaz não. Toca em Enviar cartaz para tentar outra vez.",
+  guardadoSemCartaz: "O evento ficou guardado, sem o cartaz. Abre-o para o juntar.",
+  criarSemSaberCartaz:
+    "Não sei se o evento ficou guardado. Verifica a ligação e atualiza a lista. Se ficou, o cartaz não foi com ele: abre-o depois para o juntar.",
+  // 11.6 Sair
+  saidaLinhaCartaz: "Se saíres agora, o cartaz que escolheste não fica guardado.",
+  saidaLinhaTudo: "Se saíres agora, perdes o que escreveste e o cartaz que escolheste.",
+} as const;
+
 /** As chaves de texto simples (`string`). */
 const CHAVES_DE_TEXTO = [
   "titulo",
@@ -56,7 +128,6 @@ const CHAVES_DE_TEXTO = [
   "assimApareceTitulo",
   "legendaPublicado",
   "legendaRascunho",
-  "temCartaz",
   "estadoRascunho",
   "estadoPublicado",
   "publicar",
@@ -117,6 +188,8 @@ const CHAVES_DE_TEXTO = [
   "saidaLinha",
   "saidaSair",
   "saidaContinuar",
+  // F4-07 (ADR 0028): o `temCartaz` mudou de frase e passou para a tabela do cartaz.
+  ...(Object.keys(ESPERADOS_DO_CARTAZ) as Array<keyof typeof ESPERADOS_DO_CARTAZ>),
 ] as const;
 
 /** As chaves que são funções (os buracos de cada frase), com os argumentos de exemplo. */
@@ -133,6 +206,7 @@ const CHAVES_DE_FUNCAO = [
   "publicadoSoTres",
   "rascunhoCriadoPara",
   "vaisEliminar",
+  "vaisRetirar",
   "verOArquivo",
 ] as const;
 
@@ -169,6 +243,7 @@ function todasAsFrases(): string[] {
     frase("rascunhoCriadoPara", "quinta-feira, 26 de novembro, às 22:00"),
     frase("vaisEliminar", "Fado ao vivo", "Quinta-feira, 5 de novembro, às 22:00"),
     frase("vaisEliminar", "Fado ao vivo", null),
+    frase("vaisRetirar", "Fado ao vivo"),
     frase("verOArquivo", 12),
   ];
 }
@@ -345,6 +420,68 @@ describe("regra 10: o que é diferente diz-se diferente", () => {
     expect(frase("despublicadoDoSite", "X")).toMatch(/minuto/);
     expect(TEXTOS.eventoEliminadoNoSite).toMatch(/minuto/);
     expect(TEXTOS.rascunhoGuardado).not.toMatch(/minuto/);
+  });
+});
+
+describe("F4-07 (ADR 0028): os textos do cartaz, letra a letra (F4-07.md, 11)", () => {
+  it.each(Object.entries(ESPERADOS_DO_CARTAZ))("TEXTOS.%s", (chave, esperado) => {
+    expect(textoDe(chave)).toBe(esperado);
+  });
+
+  it("«Vais retirar o cartaz de «{título}»…» leva o título e condiciona ao publicado", () => {
+    expect(frase("vaisRetirar", "Noite de samba")).toBe(
+      "Vais retirar o cartaz de «Noite de samba». Se o evento estiver publicado, o cartaz deixa de aparecer no site.",
+    );
+  });
+
+  it("a frase antiga do `temCartaz` saiu, e não ficou noutra chave", () => {
+    const antiga = "Este evento tem cartaz, que não se pode mudar por aqui.";
+    for (const f of todasAsFrases()) expect(f).not.toBe(antiga);
+    for (const v of Object.values(T)) expect(v).not.toBe(antiga);
+  });
+
+  it("o aviso longo de «enviado» é o pedaço partilhado `eventoPublicadoNoSite`, nunca outra escrita", () => {
+    expect(TEXTOS.cartazEnviado).toBe(
+      `${TEXTOS.cartazEnviadoCurto} ${TEXTOS.eventoPublicadoNoSite}`,
+    );
+    expect(TEXTOS.cartazTrocado.startsWith(TEXTOS.cartazTrocadoCurto)).toBe(true);
+    expect(TEXTOS.cartazRetirado.startsWith(TEXTOS.cartazRetiradoCurto)).toBe(true);
+  });
+
+  it("regra 10: sem resposta, servidor e recusa dizem coisas diferentes", () => {
+    const grupos: ReadonlyArray<readonly string[]> = [
+      [
+        TEXTOS.cartazSemResposta,
+        TEXTOS.cartazServidor,
+        TEXTOS.cartazNaoEnviado,
+        TEXTOS.cartazMudou,
+      ],
+      [TEXTOS.retirarSemResposta, TEXTOS.retirarServidor],
+      [TEXTOS.criadoCartazSemResposta, TEXTOS.criadoCartazFalhou],
+      [
+        TEXTOS.cartazNaoAbre,
+        TEXTOS.cartazInvalido,
+        TEXTOS.cartazPixeisAMais,
+        TEXTOS.cartazGrandeDemais,
+      ],
+      [TEXTOS.cartazEnviado, TEXTOS.cartazTrocado, TEXTOS.cartazRetirado],
+      [TEXTOS.saidaLinha, TEXTOS.saidaLinhaCartaz, TEXTOS.saidaLinhaTudo],
+    ];
+    for (const g of grupos) expect(new Set(g).size).toBe(g.length);
+    expect(TEXTOS.cartazSemResposta).toMatch(/^Não sei se/);
+    expect(TEXTOS.retirarSemResposta).toMatch(/^Não sei se/);
+  });
+
+  it("«Deixar sem cartaz» e «Manter o atual» não se confundem com «Retirar cartaz»", () => {
+    expect(TEXTOS.deixarSemCartaz).not.toMatch(/retirar|tirar/i);
+    expect(TEXTOS.manterOAtual).not.toMatch(/retirar|tirar/i);
+  });
+
+  it("sem «cardápio», «arquivo» (no sentido de ficheiro), «deletar», «upload», «WebP» nem «carregar»", () => {
+    const doCartaz = [...Object.values(ESPERADOS_DO_CARTAZ), frase("vaisRetirar", "Fado ao vivo")];
+    for (const f of doCartaz) {
+      expect(f).not.toMatch(/cardápio|arquivo|deletar|upload|webp|carregar/i);
+    }
   });
 });
 
