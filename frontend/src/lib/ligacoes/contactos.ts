@@ -84,3 +84,34 @@ export function ligacaoDoTelefone(texto: string | null): string | null {
 
   return `tel:${numero.startsWith("00") ? `+${numero.slice(2)}` : numero}`;
 }
+
+/**
+ * A mesma regra de `backend/app/schemas/gestao.py` (`PADRAO_DO_MAPA_EMBUTIDO`,
+ * usado com `fullmatch`), letra a letra: o valor do `pb` é ASCII imprimível
+ * explícito, sem `\s` (que não é igual em Python e em JavaScript). Sem as
+ * flags `u` nem `m`: o `$` não aceita um `\n` no fim. Esta função é o guarda
+ * do `src` da `<iframe>`.
+ */
+const MAPA_EMBUTIDO = /^https:\/\/www\.google\.com\/maps\/embed\?pb=[\x21\x22\x24\x25\x27-\x7e]+$/;
+
+/** O `src` do mapa, tal e qual, ou `null`. A mesma regra do backend. */
+export function enderecoDoMapa(url: string | null | undefined): string | null {
+  if (url === null || url === undefined) return null;
+  return MAPA_EMBUTIDO.test(url) ? url : null;
+}
+
+const COMECA_POR_IFRAME = /^<iframe/i;
+const SRC_DA_IFRAME = /\ssrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+
+/**
+ * Se o texto colado começa por `<iframe` (sem distinguir maiúsculas), devolve o
+ * valor do `src="…"` (ou `'…'`), com `&amp;` → `&`; senão devolve o texto como
+ * veio. Não valida: isso é com `enderecoDoMapa`.
+ */
+export function extrairEnderecoDoIframe(texto: string): string {
+  if (!COMECA_POR_IFRAME.test(texto)) return texto;
+  const achado = SRC_DA_IFRAME.exec(texto);
+  const valor = achado?.[1] ?? achado?.[2];
+  if (valor === undefined) return texto;
+  return valor.replace(/&amp;/g, "&");
+}
