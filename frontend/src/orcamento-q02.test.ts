@@ -141,8 +141,17 @@ const TEMPO_DO_BUILD = 240_000;
  * Decisão do Tomás de 2026-11-30: o tecto sobe quando um PR o ultrapassa. 89 000
  * deixa cerca de 920 bytes de folga; o critério Q-02 a sério continua a ser os
  * 100 kB do `size-limit` (87,89 kB).
+ *
+ * **90 000 bytes (P-05, ADR 0026).** O mapa do Google que só carrega ao tocar
+ * entra no pacote público: o `MapaAoTocar` (o estado, o foco e o JavaScript do
+ * anel de foco do iframe), o `enderecoDoMapa` e três textos. Medido com a mesma
+ * conta deste ficheiro: **88 638 bytes** na `main` (f5b8d87); **89 254 bytes** no
+ * branch antes desta alteração e **89 254 bytes** depois dela, porque esta
+ * alteração só mexe no tecto (o `size-limit` dá 89,05 kB). Com o tecto nos 89 000
+ * o teste falhava por 254 bytes. Decisão do Tomás de 2026-12-03: o tecto sobe
+ * para 90 000; o critério Q-02 continua a ser 100 kB.
  */
-const TECTO_DO_PACOTE_PUBLICO = 89_000;
+const TECTO_DO_PACOTE_PUBLICO = 90_000;
 
 /**
  * Uma frase que só existe no ecrã da ementa.
