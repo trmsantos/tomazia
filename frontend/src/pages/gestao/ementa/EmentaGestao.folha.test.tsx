@@ -5,8 +5,8 @@
  * Contrato do que se vê (nomes exatos da spec):
  *  - «Adicionar produto» (botão por cima dos chips) abre uma `<dialog>` com esse
  *    título; tocar no NOME de uma linha abre a mesma folha com o título «Editar
- *    produto». Campos: «Nome (obrigatório)», «Descrição (opcional)», «Preço, em
- *    euros (obrigatório)», «Categoria (obrigatória)» (`<select>` nativo) e, **só
+ *    produto». Campos: «Nome», «Descrição (opcional)», «Preço, em
+ *    euros, com IVA», «Categoria» (`<select>` nativo) e, **só
  *    ao adicionar**, o interruptor «Disponível» (ligado). Botões: «Guardar
  *    produto» / «Guardar alterações» e «Cancelar»;
  *  - o `POST` omite a descrição vazia; o `PATCH` leva **só** o que mudou em
