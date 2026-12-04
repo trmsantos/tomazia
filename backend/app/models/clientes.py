@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, String, func
+from sqlalchemy import CheckConstraint, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -48,3 +48,7 @@ class Cliente(Base):
         default=agora_utc,
         server_default=func.current_timestamp(),
     )
+
+
+# Rede para um `INSERT` que não passe pela normalização; ADR 0027.
+Index("ux_clientes_email_minusculas", func.lower(Cliente.email), unique=True)
