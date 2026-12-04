@@ -26,10 +26,13 @@ correr.
 
 from __future__ import annotations
 
+import smtplib
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+
+from tests.apoio_email import EnviadorEmMemoria, SmtpProibidoNosTestes
 
 # As fixtures da F2-08 — a base de dados antiga **falsa**, o destino em
 # `head` e a corrida feliz — vivem em `tests/apoio_legado.py` e registam-se
@@ -164,3 +167,28 @@ def isolar_definicoes(
     yield
     _limpar_cache_do_motor()
     obter_definicoes.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def emails_enviados(monkeypatch: pytest.MonkeyPatch) -> EnviadorEmMemoria:
+    """Troca `app.email.construir_enviador` por um enviador em memória.
+
+    Nenhum teste envia um email, nem para a pasta. Os testes que querem o
+    enviador real usam `tests.apoio_email.construir_enviador_real`.
+    """
+    import app.email
+
+    enviador = EnviadorEmMemoria()
+    monkeypatch.setattr(app.email, "construir_enviador", lambda definicoes: enviador)
+    return enviador
+
+
+@pytest.fixture(autouse=True)
+def _smtp_proibido(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Faz `smtplib.SMTP` e `smtplib.SMTP_SSL` rebentar: nada de SMTP a sério."""
+
+    def proibido(*args: object, **kwargs: object) -> None:
+        raise SmtpProibidoNosTestes("os testes não falam SMTP a sério")
+
+    monkeypatch.setattr(smtplib, "SMTP", proibido)
+    monkeypatch.setattr(smtplib, "SMTP_SSL", proibido)
