@@ -335,6 +335,54 @@ def chaves_estrangeiras(base_dados: Path) -> set[tuple[str, str, str, str, str]]
 DescricaoDeIndice = tuple[str, str, int, int, tuple[str, ...]]
 
 
+def _itens_do_indice(sql: str) -> list[str]:
+    """Os itens entre o primeiro `(` e o `)` que o fecha, partidos nas vírgulas de fora."""
+    inicio = sql.index("(")
+    itens: list[str] = []
+    atual: list[str] = []
+    profundidade = 0
+    em_texto = False
+    for caractere in sql[inicio + 1 :]:
+        if caractere == "'":
+            em_texto = not em_texto
+        elif not em_texto:
+            if caractere == "(":
+                profundidade += 1
+            elif caractere == ")":
+                if profundidade == 0:
+                    break
+                profundidade -= 1
+            elif caractere == "," and profundidade == 0:
+                itens.append("".join(atual))
+                atual = []
+                continue
+        atual.append(caractere)
+    else:
+        raise RuntimeError(f"parêntese por fechar no sql do índice: {sql!r}")
+    itens.append("".join(atual))
+    return [re.sub(r"\s+", " ", item).strip() for item in itens]
+
+
+def _descrever_coluna_do_indice(
+    *,
+    cid: int,
+    nome: str | None,
+    descendente: int,
+    collation: str,
+    item_do_sql: str | None,
+) -> str:
+    """Uma coluna de `index_xinfo` como texto comparável."""
+    if cid == -2 and item_do_sql is not None:
+        return f"expr:{item_do_sql}"
+    if nome is not None:
+        sufixo = "" if collation == "BINARY" else f" COLLATE {collation}"
+        return f"{nome}{sufixo}{' DESC' if descendente else ''}"
+    raise RuntimeError(
+        f"coluna de índice que não sei descrever: cid {cid}, nome {nome!r}, "
+        f"item do sql {item_do_sql!r}"
+    )
+
+
 def indices(base_dados: Path) -> set[DescricaoDeIndice]:
     """Os índices criados por nós, com as colunas, a unicidade e o `WHERE`.
 
@@ -350,18 +398,11 @@ def indices(base_dados: Path) -> set[DescricaoDeIndice]:
     nome muda com a ordem das restrições sem nada ter mudado. O que eles
     representam já está comparado em `restricoes_nomeadas`.
 
-    **O que isto ainda não compara: a collation.** Nem a do índice
-    (`CREATE INDEX ... COLLATE NOCASE`) nem a da coluna
-    (`CREATE TABLE ... COLLATE NOCASE`) — o `PRAGMA index_info` não a dá e
-    o `PRAGMA table_info` também não. Hoje não há nenhuma no esquema, por
-    isso não é um buraco aberto; passa a ser um quando a F2-07 acrescentar
-    o índice `COLLATE NOCASE` do email dos clientes, e nessa altura a
-    correção é trocar `index_info` por `index_xinfo`, que traz a collation
-    numa coluna `coll`.
-
-    Uma coluna a `None` quer dizer um índice sobre uma expressão, não sobre
-    uma coluna; fica como `"<expressão>"` para a comparação não a confundir
-    com uma coluna chamada "None".
+    Cada coluna vem de `PRAGMA index_xinfo`: o nome, mais ` COLLATE <x>` se a
+    collation não for `BINARY`, mais ` DESC` se for descendente. Num índice
+    de expressão não há nome; a coluna fica `expr:<texto do item no sql>`,
+    com os espaços colapsados, para `lower(email)` e `upper(email)` não
+    serem o mesmo índice.
     """
     ligacao = _ligar(base_dados)
     try:
@@ -372,9 +413,32 @@ def indices(base_dados: Path) -> set[DescricaoDeIndice]:
             ):
                 if nome.startswith("sqlite_autoindex_"):
                     continue
+                chaves = [
+                    linha
+                    for linha in ligacao.execute(f'PRAGMA index_xinfo("{nome}")')
+                    if linha[5] == 1
+                ]
+                itens: list[str] = []
+                if any(linha[1] == -2 for linha in chaves):
+                    sql_do_indice = ligacao.execute(
+                        "SELECT sql FROM sqlite_master "
+                        "WHERE type = 'index' AND name = ?",
+                        (nome,),
+                    ).fetchone()
+                    if sql_do_indice is None or sql_do_indice[0] is None:
+                        raise RuntimeError(
+                            f"índice de expressão {nome} sem sql em sqlite_master"
+                        )
+                    itens = _itens_do_indice(sql_do_indice[0])
                 colunas_do_indice = tuple(
-                    coluna if coluna is not None else "<expressão>"
-                    for _, _, coluna in ligacao.execute(f'PRAGMA index_info("{nome}")')
+                    _descrever_coluna_do_indice(
+                        cid=cid,
+                        nome=coluna,
+                        descendente=descendente,
+                        collation=collation,
+                        item_do_sql=itens[seqno] if seqno < len(itens) else None,
+                    )
+                    for seqno, cid, coluna, descendente, collation, _ in chaves
                 )
                 resultado.add((nome, tabela, unico, parcial, colunas_do_indice))
         return resultado
@@ -387,12 +451,13 @@ def esquema_normalizado(base_dados: Path) -> dict[str, object]:
 
     Colunas (tipo, nulidade, omissão, chave primária), restrições nomeadas,
     chaves estrangeiras com o `ON DELETE`, e índices nossos (nome, tabela,
-    unicidade, parcialidade e colunas por ordem). Tudo em conjuntos e
+    unicidade, parcialidade e colunas por ordem, com expressão, collation e
+    sentido). Tudo em conjuntos e
     dicionários, para a comparação não depender da ordem em que o DDL foi
     escrito.
 
     O que **não** entra aqui, escrito para não se descobrir por acidente: a
-    collation, de coluna ou de índice (ver `indices`), e o `ON UPDATE` das
+    collation da coluna (`CREATE TABLE ... COLLATE`) e o `ON UPDATE` das
     chaves estrangeiras, que o projeto não usa em lado nenhum.
     """
     return {

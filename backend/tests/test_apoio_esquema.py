@@ -279,3 +279,70 @@ class TestIndices:
             ligacao.close()
 
         assert apoio_esquema.indices(caminho) == set()
+
+    def test_distingue_a_expressao(self, tmp_path: Path) -> None:
+        baixo = self._criar_indice(
+            tmp_path / "l.db",
+            "CREATE UNIQUE INDEX ix_produtos_x ON produtos (lower(a))",
+        )
+        alto = self._criar_indice(
+            tmp_path / "u.db",
+            "CREATE UNIQUE INDEX ix_produtos_x ON produtos (upper(a))",
+        )
+
+        assert apoio_esquema.indices(baixo) != apoio_esquema.indices(alto)
+        assert apoio_esquema.indices(baixo) == {
+            ("ix_produtos_x", "produtos", 1, 0, ("expr:lower(a)",))
+        }
+
+    def test_varias_expressoes_e_colunas_por_ordem(self, tmp_path: Path) -> None:
+        caminho = self._criar_indice(
+            tmp_path / "v.db",
+            "CREATE INDEX ix_produtos_x ON produtos (a+b, lower(a), b)",
+        )
+
+        assert apoio_esquema.indices(caminho) == {
+            ("ix_produtos_x", "produtos", 0, 0, ("expr:a+b", "expr:lower(a)", "b"))
+        }
+
+    def test_distingue_a_collation_e_a_ordem(self, tmp_path: Path) -> None:
+        nocase = self._criar_indice(
+            tmp_path / "n.db",
+            "CREATE INDEX ix_produtos_x ON produtos (a COLLATE NOCASE)",
+        )
+        desc = self._criar_indice(
+            tmp_path / "d.db", "CREATE INDEX ix_produtos_x ON produtos (a DESC)"
+        )
+        simples = self._criar_indice(
+            tmp_path / "s.db", "CREATE INDEX ix_produtos_x ON produtos (a)"
+        )
+
+        assert apoio_esquema.indices(nocase) == {
+            ("ix_produtos_x", "produtos", 0, 0, ("a COLLATE NOCASE",))
+        }
+        assert apoio_esquema.indices(desc) == {
+            ("ix_produtos_x", "produtos", 0, 0, ("a DESC",))
+        }
+        assert apoio_esquema.indices(simples) == {
+            ("ix_produtos_x", "produtos", 0, 0, ("a",))
+        }
+
+    def test_partial_com_parenteses_no_where(self, tmp_path: Path) -> None:
+        caminho = self._criar_indice(
+            tmp_path / "p.db",
+            "CREATE INDEX ix_produtos_x ON produtos (lower(a)) WHERE (b > 0)",
+        )
+
+        assert apoio_esquema.indices(caminho) == {
+            ("ix_produtos_x", "produtos", 0, 1, ("expr:lower(a)",))
+        }
+
+    def test_rebenta_com_coluna_sem_nome_que_nao_sabe_explicar(self) -> None:
+        with pytest.raises(RuntimeError, match="cid -1"):
+            apoio_esquema._descrever_coluna_do_indice(
+                cid=-1,
+                nome=None,
+                descendente=0,
+                collation="BINARY",
+                item_do_sql="x",
+            )
