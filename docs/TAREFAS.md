@@ -417,18 +417,18 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Faz:** o cartão das novidades na inicial, entre o cartão de cima e os Eventos, com os três passos e os erros da secção 7.1 do desenho, o `sessionStorage` e o campo-isco; `/novidades/cancelar#token`, carregada à parte, com o `POST` só depois do toque e o fragmento apagado do endereço com `replaceState`.
 - **Feito quando:** enviar sem consentimento mostra o erro junto da caixa e o 422 do backend tem a mesma frase; e2e do fluxo inteiro com a API intercetada; abrir a página de cancelar não faz pedido nenhum; recarregar no passo 2 volta ao passo 2; Q-02, Q-03, Q-04, Q-05; capturas 390×844 dos três passos e de um erro.
 
-### P-06 Enviar novidades pela gestão
-
-- **Decidido pelo Tomás em 2026-12-04.** Fora da P-02. Precisa de desenho próprio e de um ADR antes de começar: até lá, a especificação continua a pôr o envio de novidades fora da v1.
-- **Depende de:** P-02 e P-04.
-- **Faz:** o dono escreve uma novidade na gestão, vê a pré-visualização e envia um teste para si próprio. Depois envia a todos os inscritos confirmados, em lotes que respeitam os 50 emails por hora, por uma tarefa cron do cPanel, e vê o progresso do envio. Cada email leva a ligação para cancelar.
-
 ### P-05 Mapa que carrega ao tocar
 
 - **Agentes:** backend, ui-ux, frontend, qa, infra; revisor-seguranca obrigatório. **ADR 0026.**
 - **Depende de:** F4-05a e F3-06a (na `main`). Não depende das outras P. **Manual antes do merge:** acrescentar `frame-src https://www.google.com` à CSP do `.htaccess` real (secção 11, ponto 2, do desenho).
 - **Faz:** `maps_embed_url` no `PUT /gestao/definicoes`, no `GET /info` e no ecrã das Definições; a caixa e o `<iframe>` no Visita-nos; o `frame-src` no `htaccess.exemplo` e no teste que o prende. Acerta na especificação a tabela da API e a chave de `definicoes`.
 - **Feito quando:** os testes da secção 8.4 do desenho e os do `maps_embed_url` e da CSP da secção 10 passam; Q-03, Q-04, Q-05; capturas 390×844 antes e depois do toque.
+
+### P-06 Enviar novidades pela gestão
+
+- **Decidido pelo Tomás em 2026-12-04.** Fora da P-02. Precisa de desenho próprio e de um ADR antes de começar: até lá, a especificação continua a pôr o envio de novidades fora da v1.
+- **Depende de:** P-02 e P-04.
+- **Faz:** o dono escreve uma novidade na gestão, vê a pré-visualização e envia um teste para si próprio. Depois envia a todos os inscritos confirmados, em lotes que respeitam os 50 emails por hora, por uma tarefa cron do cPanel, e vê o progresso do envio. Cada email leva a ligação para cancelar.
 
 ## Fase 4: área de gestão
 

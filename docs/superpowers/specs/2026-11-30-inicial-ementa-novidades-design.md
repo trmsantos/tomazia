@@ -428,7 +428,7 @@ tabela própria.
 | Campo | Tipo | Notas |
 | --- | --- | --- |
 | id | int, pk | |
-| tipo | String(12) | `CHECK IN ('codigo', 'confirmacao')` |
+| tipo | String(12) | `CHECK IN ('codigo', 'confirmacao', 'boas_vindas')`; as linhas `boas_vindas` contam para o total de 50 por hora e nunca se recusam (secção 7.3) |
 | ip_hash | String(64), indexado | como em `tentativas_de_envio` |
 | email_hash | String(64), opcional, indexado | `hmac` do email normalizado; nunca o email em claro |
 | criada_em | DataHoraUTC, indexado | |
