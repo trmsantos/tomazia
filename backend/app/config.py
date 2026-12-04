@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import SecretStr, model_validator
+from pydantic import SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.caminhos import RAIZ_APP
@@ -113,6 +113,11 @@ class Definicoes(BaseSettings):
     @property
     def backups_dir(self) -> Path:
         return self.data_dir / "backups"
+
+    @field_validator("url_publica")
+    @classmethod
+    def _tirar_espacos_ao_url_publica(cls, valor: str) -> str:
+        return valor.strip()
 
     @property
     def emails_dir(self) -> Path:

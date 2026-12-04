@@ -70,6 +70,39 @@ def test_falta_uma_obrigatoria_rebenta_e_diz_qual(
     assert variavel in str(erro.value)
 
 
+def test_obrigatoria_so_com_espacos_rebenta_e_diz_qual(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _producao(monkeypatch, SMTP_SERVIDOR="   ")
+    from app.config import obter_definicoes
+
+    with pytest.raises(pydantic.ValidationError) as erro:
+        obter_definicoes()
+    assert "SMTP_SERVIDOR" in str(erro.value)
+
+
+def test_url_publica_com_espacos_fica_sem_espacos_e_arranca(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _producao(monkeypatch, URL_PUBLICA=" https://exemplo.invalid ")
+    from app.config import obter_definicoes
+
+    assert obter_definicoes().url_publica == "https://exemplo.invalid"
+
+
+def test_duas_falhas_juntas_aparecem_na_mesma_mensagem(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _producao(monkeypatch, SMTP_SERVIDOR="", EMAIL_ENVIO="pasta")
+    from app.config import obter_definicoes
+
+    with pytest.raises(pydantic.ValidationError) as erro:
+        obter_definicoes()
+    assert len(erro.value.errors()) == 1
+    assert "SMTP_SERVIDOR" in str(erro.value)
+    assert "EMAIL_ENVIO" in str(erro.value)
+
+
 def test_email_envio_pasta_rebenta(monkeypatch: pytest.MonkeyPatch) -> None:
     _producao(monkeypatch, EMAIL_ENVIO="pasta")
     from app.config import obter_definicoes
