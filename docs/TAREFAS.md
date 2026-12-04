@@ -9,7 +9,7 @@ O estado de cada tarefa vê-se no GitHub (PR aberto ou merged), não neste fiche
 **Decidido pelo Tomás em 2026-11-16**, depois da análise de lacunas entre o site PHP e a app nova. A leitura dela numa frase: o backend está quase todo feito, e o que o dono vê está por fazer — sem a gestão, o WiFi e o Visita-nos públicos mostram "por configurar", os eventos não aparecem e uma foto aprovada não sai da galeria sem SSH.
 
 1. **Gestão primeiro**, por esta ordem: F2-10 Mensagens de recurso (pequena, e o `Entrar` da F4-01 já mostra `ErroDaApi.mensagem`) → F4-05a Definições → F4-03 Eventos (agora com editar e eliminar) → F4-04 Moderação de fotos → F4-04b Retirar foto da galeria → F4-05b Início e Clientes → F4-05c Conta → F4-02b Categorias e eliminar produto → F4-07 Cartaz do evento → F4-08 Evento cancelado ou adiado → F4-09 Manutenção da galeria da gestão → F4-10 Folha e aviso partilhados.
-2. **Depois, o público:** F3-06a Visita-nos → F4-06 Exceções ao horário → F3-08 Logótipo e ícones → R-01 Base do redesign B → R-02 Página pública no estilo B → P-01 Página inicial e ementa à parte → R-03 Gestão no estilo B → F3-10 Galeria em slide → F3-07 Qualidade ponta a ponta → F3-11 Abertura com logótipo e fotografia (quando a fotografia existir) → P-05 Mapa que carrega ao tocar → P-02 Novidades com código por email → P-03 Política de privacidade e rodapé → P-04 Cartão das novidades e página de cancelar. ~~F3-09 Atalhos~~ (cancelada), ~~F2-07 Novidades~~ e ~~F3-06b Novidades e rodapé~~ (substituídas pelas P-02, P-03 e P-04): ver a mudança de 2026-11-30 abaixo.
+2. **Depois, o público:** F3-06a Visita-nos → F4-06 Exceções ao horário → F3-08 Logótipo e ícones → R-01 Base do redesign B → R-02 Página pública no estilo B → P-01 Página inicial e ementa à parte → R-03 Gestão no estilo B → F3-10 Galeria em slide → F3-07 Qualidade ponta a ponta → F3-11 Abertura com logótipo e fotografia (quando a fotografia existir) → P-05 Mapa que carrega ao tocar → P-02 Novidades com código por email → P-03 Política de privacidade e rodapé → P-04 Cartão das novidades e página de cancelar → P-06 Enviar novidades pela gestão (depois do desenho próprio; onde entra é do Tomás). ~~F3-09 Atalhos~~ (cancelada), ~~F2-07 Novidades~~ e ~~F3-06b Novidades e rodapé~~ (substituídas pelas P-02, P-03 e P-04): ver a mudança de 2026-11-30 abaixo.
 3. **Lançamento:** F5-01 (agora também com os endereços sem `.php`) → F5-02.
 
 **Mudança decidida pelo Tomás em 2026-11-25:** o público passa à frente do resto da gestão. Depois da F4-05b (Início e Clientes), a ordem é F3-08 Logótipo e ícones → F3-06a Visita-nos → F3-09 Atalhos → F3-10 Galeria em slide, e só então a F4-05c Conta e o resto da gestão (F4-02b, F4-07, F4-08, F4-09, F4-10). O resto do público (F4-06, F3-07, F3-11, F2-07, F3-06b) mantém a ordem acima. Em 2026-11-26/27 o Tomás aprovou o redesign B (ADR 0023): R-01 → R-02 → R-03 entram entre a F3-08 e a F3-09.
@@ -383,7 +383,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Para o ui-ux decidir no plano, e o Tomás aprovar nas capturas:** a altura da abertura, e quanto da ementa ou da barra de chips se vê no 390×844 sem deslizar.
 - **Feito quando:** Q-01 cumprido (pela F3-07, se já existir); a fotografia tem texto alternativo; nada muda de lugar ao carregar a imagem; Q-02, Q-03; capturas 390×844.
 
-**P-01 a P-05 vêm do desenho de 2026-11-30, aprovado pelo Tomás nesse dia** (`docs/superpowers/specs/2026-11-30-inicial-ementa-novidades-design.md`; ADR 0025, 0026 e 0027). Ordem: P-01 → P-05 → P-02 → P-03 → P-04; a P-05 pode correr em paralelo com a P-02. Perguntas em aberto que bloqueiam algumas delas: a 2 (política de privacidade: responsável pelo tratamento, NIF, morada, contacto e prazo de conservação) bloqueia a P-03 e, por ela, a P-04; a 4 (remetente dos emails) e a 5 (limite de emails por hora da conta na dominios.pt) bloqueiam o merge da P-02; a 3 (para onde aponta o QR das mesas) é da F5-01. O que o Tomás tem de fazer à mão está na secção 11 do desenho.
+**P-01 a P-05 vêm do desenho de 2026-11-30, aprovado pelo Tomás nesse dia** (`docs/superpowers/specs/2026-11-30-inicial-ementa-novidades-design.md`; ADR 0025, 0026 e 0027). Ordem: P-01 → P-05 → P-02 → P-03 → P-04; a P-05 pode correr em paralelo com a P-02. Perguntas em aberto que bloqueiam algumas delas: a 2 (política de privacidade: responsável pelo tratamento, NIF, morada, contacto e prazo de conservação) bloqueia a P-03 e, por ela, a P-04; a 4 (remetente dos emails) e a 5 (limite de emails por hora) foram respondidas pelo Tomás em 2026-12-04 e já não bloqueiam a P-02; a 3 (para onde aponta o QR das mesas) é da F5-01. O que o Tomás tem de fazer à mão está na secção 11 do desenho.
 
 ### P-01 Página inicial e ementa à parte
 
@@ -396,7 +396,8 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 
 - **Agentes:** qa, backend, dominio-bar (frases e emails); revisor-seguranca obrigatório. **ADR 0027.**
 - **Depende de:** F2-01 (na `main`). **Manual antes do merge:** secção 11, ponto 1, do desenho (caixa de email, SPF e DKIM, linhas `EMAIL_ENVIO`, `SMTP_*`, `EMAIL_REMETENTE` e `URL_PUBLICA` no `.env` do servidor).
-- **Bloqueada, só no merge, pelas perguntas 4 (remetente) e 5 (limite de envio da dominios.pt).** O código pode ser escrito antes: o remetente é uma variável do `.env`, e o limite global de 60 por hora é uma constante que se acerta com a resposta à pergunta 5 antes do merge.
+- **Perguntas 4 e 5 respondidas pelo Tomás em 2026-12-04:** remetente `newsletter@bardatomazia.pt`, servidor `mail.bardatomazia.pt`, porta 465 com SSL implícito, utilizador o endereço completo; limite global de 50 emails por hora, que conta todos os emails que o site envia (códigos, «já inscrito» e boas-vindas; as boas-vindas nunca se recusam, mas contam).
+- Plano: `docs/superpowers/plans/2026-12-04-P-02-novidades-codigo.md`.
 - **Faz:** `app/email.py` (os três enviadores); as variáveis em `config.py` e o validador de produção; `backend/.env.example`; a migração (só acrescenta): `inscricoes_pendentes`, `tentativas_de_novidades`, `ux_clientes_email_minusculas`; o `apoio_esquema.indices()` com `index_xinfo`; `POST /novidades`, `/novidades/confirmar` e `/novidades/cancelar`; a limpeza preguiçosa; o OpenAPI e o `gerar-api`. Acerta na especificação a tabela da API, o modelo de dados e o S-08.
 - **Feito quando:** os testes da secção 10 do desenho que são do backend passam; S-06 e S-08 alargados; `alembic upgrade head` numa BD com os dados de hoje e numa vazia; `/verificar` verde.
 
@@ -415,6 +416,12 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Bloqueada pela pergunta 2**, através da P-03: o formulário liga para a política de privacidade e não vai para o ar sem ela.
 - **Faz:** o cartão das novidades na inicial, entre o cartão de cima e os Eventos, com os três passos e os erros da secção 7.1 do desenho, o `sessionStorage` e o campo-isco; `/novidades/cancelar#token`, carregada à parte, com o `POST` só depois do toque e o fragmento apagado do endereço com `replaceState`.
 - **Feito quando:** enviar sem consentimento mostra o erro junto da caixa e o 422 do backend tem a mesma frase; e2e do fluxo inteiro com a API intercetada; abrir a página de cancelar não faz pedido nenhum; recarregar no passo 2 volta ao passo 2; Q-02, Q-03, Q-04, Q-05; capturas 390×844 dos três passos e de um erro.
+
+### P-06 Enviar novidades pela gestão
+
+- **Decidido pelo Tomás em 2026-12-04.** Fora da P-02. Precisa de desenho próprio e de um ADR antes de começar: até lá, a especificação continua a pôr o envio de novidades fora da v1.
+- **Depende de:** P-02 e P-04.
+- **Faz:** o dono escreve uma novidade na gestão, vê a pré-visualização e envia um teste para si próprio. Depois envia a todos os inscritos confirmados, em lotes que respeitam os 50 emails por hora, por uma tarefa cron do cPanel, e vê o progresso do envio. Cada email leva a ligação para cancelar.
 
 ### P-05 Mapa que carrega ao tocar
 
