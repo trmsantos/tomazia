@@ -13,8 +13,9 @@ import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.caminhos import RAIZ_APP
@@ -22,6 +23,7 @@ from app.caminhos import RAIZ_APP
 SEGREDO_SESSAO_OMISSAO = "desenvolvimento-sem-segredo"
 SEGREDO_SESSAO_PLACEHOLDER_ENV_EXAMPLE = "<gera-um-segredo-com-o-comando-acima>"
 SEGREDO_SESSAO_TAMANHO_MINIMO = 32
+SMTP_PASSWORD_PLACEHOLDER_ENV_EXAMPLE = "<password-da-caixa-newsletter>"
 
 MENSAGEM_AMBIENTE_OBRIGATORIO = (
     "A variável de ambiente AMBIENTE é obrigatória; os valores aceites são "
@@ -93,6 +95,16 @@ class Definicoes(BaseSettings):
     # partir de uma variável de ambiente como JSON, e `.env` não é JSON.
     # `app/rede.py` é quem a separa por vírgulas.
     proxies_de_confianca: str = ""
+    # ADR 0027: email das novidades. Em desenvolvimento, "pasta" escreve os
+    # emails em `emails_dir` em vez de os enviar; em produção só "smtp".
+    email_envio: Literal["smtp", "pasta"] = "pasta"
+    smtp_servidor: str = ""
+    smtp_porta: int = 465
+    smtp_seguranca: Literal["ssl", "starttls"] = "ssl"
+    smtp_utilizador: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    email_remetente: str = ""
+    url_publica: str = ""
 
     @property
     def pendentes_dir(self) -> Path:
@@ -101,6 +113,10 @@ class Definicoes(BaseSettings):
     @property
     def backups_dir(self) -> Path:
         return self.data_dir / "backups"
+
+    @property
+    def emails_dir(self) -> Path:
+        return self.data_dir / "emails"
 
     @model_validator(mode="before")
     @classmethod
@@ -147,6 +163,57 @@ class Definicoes(BaseSettings):
                 "o comando descrito em `backend/.env.example`: "
                 'python -c "import secrets; '
                 'print(secrets.token_urlsafe(48))"'
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _exigir_email_em_producao(self) -> Definicoes:
+        if self.ambiente != "producao":
+            return self
+
+        falhas: list[str] = []
+        if self.email_envio != "smtp":
+            falhas.append("EMAIL_ENVIO tem de ser 'smtp'")
+        obrigatorias = {
+            "SMTP_SERVIDOR": self.smtp_servidor,
+            "SMTP_UTILIZADOR": self.smtp_utilizador,
+            "SMTP_PASSWORD": self.smtp_password.get_secret_value(),
+            "EMAIL_REMETENTE": self.email_remetente,
+            "URL_PUBLICA": self.url_publica,
+        }
+        for nome, valor in obrigatorias.items():
+            if not valor.strip():
+                falhas.append(f"{nome} está vazio")
+
+        password = self.smtp_password.get_secret_value()
+        if password.strip() and _normalizar_segredo_para_comparacao(
+            password
+        ) == _normalizar_segredo_para_comparacao(SMTP_PASSWORD_PLACEHOLDER_ENV_EXAMPLE):
+            falhas.append(
+                "SMTP_PASSWORD ainda é o marcador do `.env.example`; "
+                "usa a password da caixa criada no cPanel"
+            )
+
+        url = self.url_publica.strip()
+        if url:
+            partes = urlsplit(url)
+            if (
+                partes.scheme != "https"
+                or not partes.netloc
+                or partes.path
+                or partes.query
+                or partes.fragment
+            ):
+                falhas.append(
+                    "URL_PUBLICA tem de ser https, sem barra final nem caminho "
+                    "(por exemplo https://bardatomazia.pt)"
+                )
+
+        if falhas:
+            raise ValueError(
+                "Em produção o email das novidades tem de estar configurado: "
+                + "; ".join(falhas)
+                + ". Vê o modelo em `backend/.env.example`."
             )
         return self
 

@@ -36,6 +36,7 @@ from typing import Any
 import pytest
 
 from tests import apoio_subprocesso
+from tests.apoio_email import LINHAS_DE_EMAIL_DE_PRODUCAO
 
 
 def _chamar_wsgi(
@@ -155,7 +156,10 @@ class TestPassengerWsgiApplication:
             tmp_path / "tomazia_api"
         )
         (pasta_tomazia_api / ".env").write_text(
-            f"AMBIENTE=producao\nSEGREDO_SESSAO={segredo_forte}\n", encoding="utf-8"
+            f"AMBIENTE=producao\nSEGREDO_SESSAO={segredo_forte}\n"
+            + "\n".join(LINHAS_DE_EMAIL_DE_PRODUCAO)
+            + "\n",
+            encoding="utf-8",
         )
         outra_pasta = tmp_path / "outra-pasta-de-trabalho"
         outra_pasta.mkdir()

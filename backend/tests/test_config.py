@@ -13,6 +13,8 @@ from pathlib import Path
 import pydantic
 import pytest
 
+from tests.apoio_email import AMBIENTE_DE_EMAIL_DE_PRODUCAO
+
 
 def test_omissoes_de_desenvolvimento(monkeypatch: pytest.MonkeyPatch) -> None:
     """Com o AMBIENTE definido e mais nada, valem os valores da tabela do contrato.
@@ -38,6 +40,11 @@ def test_omissoes_de_desenvolvimento(monkeypatch: pytest.MonkeyPatch) -> None:
     assert definicoes.media_dir == Path("./var/media")
     assert definicoes.base_dados_url == "sqlite:///./var/dev.db"
     assert definicoes.segredo_sessao == "desenvolvimento-sem-segredo"
+    assert definicoes.email_envio == "pasta"
+    assert definicoes.smtp_porta == 465
+    assert definicoes.smtp_seguranca == "ssl"
+    assert definicoes.url_publica == ""
+    assert definicoes.emails_dir == definicoes.data_dir / "emails"
 
 
 def test_pendentes_e_backups_derivados_de_data_dir(
@@ -110,6 +117,8 @@ def test_producao_com_segredo_sessao_proprio_arranca(
     """`AMBIENTE=producao` com um `SEGREDO_SESSAO` próprio não levanta erro nenhum."""
     monkeypatch.setenv("AMBIENTE", "producao")
     monkeypatch.setenv("SEGREDO_SESSAO", "segredo-forte-de-producao-de-teste")
+    for chave, valor in AMBIENTE_DE_EMAIL_DE_PRODUCAO.items():
+        monkeypatch.setenv(chave, valor)
 
     from app.config import obter_definicoes
 
@@ -118,3 +127,30 @@ def test_producao_com_segredo_sessao_proprio_arranca(
 
     assert definicoes.ambiente == "producao"
     assert definicoes.segredo_sessao == "segredo-forte-de-producao-de-teste"
+
+
+def test_env_example_tem_as_variaveis_de_email() -> None:
+    """O `.env.example` traz as oito chaves; a password é o marcador."""
+    from app.config import SMTP_PASSWORD_PLACEHOLDER_ENV_EXAMPLE
+
+    caminho = Path(__file__).resolve().parent.parent / ".env.example"
+    valores: dict[str, str] = {}
+    for linha in caminho.read_text(encoding="utf-8").splitlines():
+        if linha.startswith("#") or "=" not in linha:
+            continue
+        chave, _, valor = linha.partition("=")
+        valores[chave.strip()] = valor.strip()
+
+    chaves = (
+        "EMAIL_ENVIO",
+        "SMTP_SERVIDOR",
+        "SMTP_PORTA",
+        "SMTP_SEGURANCA",
+        "SMTP_UTILIZADOR",
+        "SMTP_PASSWORD",
+        "EMAIL_REMETENTE",
+        "URL_PUBLICA",
+    )
+    for chave in chaves:
+        assert chave in valores, chave
+    assert valores["SMTP_PASSWORD"] == SMTP_PASSWORD_PLACEHOLDER_ENV_EXAMPLE

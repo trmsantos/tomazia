@@ -33,6 +33,8 @@ from types import ModuleType
 import pydantic
 import pytest
 
+from tests.apoio_email import AMBIENTE_DE_EMAIL_DE_PRODUCAO
+
 
 def _limpar_cache_definicoes() -> None:
     from app.config import obter_definicoes
@@ -273,6 +275,8 @@ class TestRigorDoSegredoDeSessaoEmProducao:
         """
         monkeypatch.setenv("AMBIENTE", "producao")
         monkeypatch.setenv("SEGREDO_SESSAO", "a" * 32)
+        for chave, valor in AMBIENTE_DE_EMAIL_DE_PRODUCAO.items():
+            monkeypatch.setenv(chave, valor)
         _limpar_cache_definicoes()
 
         from app.config import obter_definicoes

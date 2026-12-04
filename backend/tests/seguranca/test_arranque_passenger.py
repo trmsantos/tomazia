@@ -78,6 +78,7 @@ from pathlib import Path
 import pytest
 
 from tests import apoio_subprocesso
+from tests.apoio_email import LINHAS_DE_EMAIL_DE_PRODUCAO
 
 RAIZ_BACKEND = Path(__file__).resolve().parent.parent.parent
 
@@ -286,7 +287,10 @@ def test_producao_com_segredo_forte_arranca_e_health_responde_200(
     """
     segredo_forte = secrets.token_urlsafe(48)
     pasta_tomazia_api, outra_pasta = _preparar_cenario(
-        tmp_path, f"AMBIENTE=producao\nSEGREDO_SESSAO={segredo_forte}\n"
+        tmp_path,
+        f"AMBIENTE=producao\nSEGREDO_SESSAO={segredo_forte}\n"
+        + "\n".join(LINHAS_DE_EMAIL_DE_PRODUCAO)
+        + "\n",
     )
 
     codigo = "import os\nprint('CWD=' + os.getcwd())\n" + (
