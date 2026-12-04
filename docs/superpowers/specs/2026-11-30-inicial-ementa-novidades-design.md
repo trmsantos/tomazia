@@ -791,7 +791,7 @@ no Google Maps":
   por dia a uma vítima, todos a dizer "ignora".
 - **Reputação do domínio.** Os códigos saem do mesmo domínio que o email do
   bar. SPF e DKIM são obrigatórios antes do lançamento (secção 11), e o limite
-  global protege o limite de envios do alojamento (pergunta 5).
+  global protege o limite de envios do alojamento (pergunta 5, respondida em 2026-12-04).
 - **SMTP lento ou em baixo.** Até 10 s por pedido, `503` com frase, nada
   inscrito. O limite global impede que isto esgote os 30 processos.
 - **Arranque recusado em produção** se o `.env` não tiver as variáveis. É de
@@ -846,8 +846,7 @@ Nenhum agente faz isto: é no cPanel e no `.env` do servidor.
      implícito, e o utilizador é o endereço completo);
    - em "Email Deliverability", confirmar que o SPF e o DKIM do domínio estão
      válidos;
-   - ver nos dados da caixa ("Connect Devices") o servidor SMTP e a porta com
-     SSL;
+   - confirmar no «Connect Devices» que o servidor é `mail.bardatomazia.pt` e a porta 465 com SSL;
    - pôr no `.env` do servidor as linhas `EMAIL_ENVIO=smtp`, `SMTP_SERVIDOR`,
      `SMTP_PORTA`, `SMTP_SEGURANCA`, `SMTP_UTILIZADOR`, `SMTP_PASSWORD`,
      `EMAIL_REMETENTE` e `URL_PUBLICA`, e reiniciar a app no Setup Python App

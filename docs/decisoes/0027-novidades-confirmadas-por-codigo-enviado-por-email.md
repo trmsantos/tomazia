@@ -40,7 +40,7 @@ A 2026-11-30 o Tomás decidiu:
    às rotas das novidades ou dos clientes.
 3. **Limites contados por tentativa, antes do envio**, numa tabela nova
    `tentativas_de_novidades` (só `hmac` do IP e do email): 20 códigos por hora
-   por IP, 3 por hora e 6 por dia por email, 60 por hora no total, 30
+   por IP, 3 por hora e 6 por dia por email, 50 por hora no total (ver a nota de 2026-12-04), 30
    confirmações por hora por IP. As linhas apagam-se ao fim de 24 horas.
 4. **Só se escreve em `clientes` na confirmação.** Um email já inscrito nunca
    muda (S-08, alargado ao confirmar); recebe um email "já estás inscrito" em
