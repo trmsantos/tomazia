@@ -1,7 +1,7 @@
 """`GET` e `PUT /gestao/definicoes` (F2-05c).
 
 `DefinicoesGestao {wifi_rede, wifi_password, morada, telefone, instagram,
-maps_url, horario, horario_estado}`; o `PUT` leva as mesmas sete primeiras,
+maps_url, maps_embed_url, horario, horario_estado}`; o `PUT` leva as mesmas oito primeiras,
 **todas obrigatórias** (substitui o conjunto), numa só transação.
 
 - `horario_estado` cumpre o ADR 0011: `nao_configurado` (chave ausente),
@@ -67,7 +67,7 @@ class TestLeitura:
     ) -> None:
         corpo = _get(sessao_de_admin)
         assert set(corpo) == CAMPOS_DAS_DEFINICOES
-        for campo in (*CAMPOS_DE_TEXTO, *CAMPOS_DE_ENDERECO):
+        for campo in (*CAMPOS_DE_TEXTO, *CAMPOS_DE_ENDERECO, "maps_embed_url"):
             assert corpo[campo] == "", f'{campo}: a gestão mostra `""`, não null'
         assert corpo["horario"] is None
         assert corpo["horario_estado"] == "nao_configurado"
@@ -105,7 +105,7 @@ class TestLeitura:
         assert corpo["telefone"] == ""
         assert corpo["morada"] == "Rua A"
 
-    def test_chaves_que_nao_sao_as_sete_nao_saem(
+    def test_chaves_que_nao_sao_as_oito_nao_saem(
         self, sessao_de_admin: TestClient, sessao: Session
     ) -> None:
         semear_definicoes(sessao, {"chave_interna": "MARCADOR-INTERNO"})
@@ -196,7 +196,7 @@ class TestEscrita:
         assert corpo["horario_estado"] == "configurado"
         assert _get(sessao_de_admin) == corpo
 
-    def test_guarda_as_sete_chaves_e_o_horario_como_json_do_adr_0011(
+    def test_guarda_as_oito_chaves_e_o_horario_como_json_do_adr_0011(
         self, sessao_de_admin: TestClient, motor: Engine
     ) -> None:
         assert _put(sessao_de_admin, VALIDO).status_code == 200
@@ -270,11 +270,29 @@ class TestEscrita:
         for campo in ("telefone", "instagram", "maps_url", "morada"):
             assert info[campo] is None
 
+    def test_o_maps_embed_url_valido_guarda_se_e_sai_igual_na_gestao_e_no_info(
+        self, sessao_de_admin: TestClient
+    ) -> None:
+        resposta = _put(sessao_de_admin, VALIDO)
+        assert resposta.status_code == 200, resposta.text
+        assert resposta.json()["maps_embed_url"] == VALIDO["maps_embed_url"]
+        assert _get(sessao_de_admin)["maps_embed_url"] == VALIDO["maps_embed_url"]
+        info = sessao_de_admin.get("/info").json()
+        assert info["maps_embed_url"] == VALIDO["maps_embed_url"]
+
+    def test_o_maps_embed_url_vazio_e_aceite_e_o_info_da_null(
+        self, sessao_de_admin: TestClient
+    ) -> None:
+        resposta = _put(sessao_de_admin, {**VALIDO, "maps_embed_url": ""})
+        assert resposta.status_code == 200, resposta.text
+        assert _get(sessao_de_admin)["maps_embed_url"] == ""
+        assert sessao_de_admin.get("/info").json()["maps_embed_url"] is None
+
     def test_todos_os_textos_vazios_sao_aceites(
         self, sessao_de_admin: TestClient
     ) -> None:
         corpo: dict[str, Any] = dict.fromkeys(
-            (*CAMPOS_DE_TEXTO, *CAMPOS_DE_ENDERECO), ""
+            (*CAMPOS_DE_TEXTO, *CAMPOS_DE_ENDERECO, "maps_embed_url"), ""
         )
         corpo["horario"] = None
         resposta = _put(sessao_de_admin, corpo)
@@ -428,6 +446,14 @@ class TestEscritaRecusada:
         exigir_erro(_put(gestao, corpo), 422, "dados_invalidos", campo=campo)
         assert fotografia(motor) == antes
 
+    def test_maps_embed_url_em_falta_e_422_e_nada_muda(
+        self, gestao: TestClient, motor: Engine
+    ) -> None:
+        antes = fotografia(motor)
+        corpo = {k: v for k, v in VALIDO.items() if k != "maps_embed_url"}
+        exigir_erro(_put(gestao, corpo), 422, "dados_invalidos", campo="maps_embed_url")
+        assert fotografia(motor) == antes
+
     def test_horario_estado_nao_se_escreve(
         self, gestao: TestClient, motor: Engine
     ) -> None:
@@ -476,6 +502,22 @@ class TestComprimentos:
         antes = fotografia(motor)
         resposta = _put(gestao, {**VALIDO, campo: prefixo + "a" * (501 - len(prefixo))})
         exigir_erro(resposta, 422, "dados_invalidos", campo=campo)
+        assert fotografia(motor) == antes
+
+
+class TestComprimentoDoMapsEmbedUrl:
+    PREFIXO = "https://www.google.com/maps/embed?pb="
+
+    def test_1000_carateres_passam_e_1001_nao(
+        self, gestao: TestClient, motor: Engine
+    ) -> None:
+        mil = self.PREFIXO + "a" * (1000 - len(self.PREFIXO))
+        assert len(mil) == 1000
+        resposta = _put(gestao, {**VALIDO, "maps_embed_url": mil})
+        assert resposta.status_code == 200, resposta.text
+        antes = fotografia(motor)
+        resposta = _put(gestao, {**VALIDO, "maps_embed_url": mil + "a"})
+        exigir_erro(resposta, 422, "dados_invalidos", campo="maps_embed_url")
         assert fotografia(motor) == antes
 
 

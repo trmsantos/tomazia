@@ -7,7 +7,7 @@
  * `ERRO_422_POR_CAMPO`), nunca da `mensagem` do envelope.
  *
  * **Regra 10:** «não sei se gravou» ≠ «não gravou» ≠ «gravou». O PUT é absoluto
- * (substitui os sete), por isso repetir é seguro e o formulário **fica como está**
+ * (substitui os oito), por isso repetir é seguro e o formulário **fica como está**
  * com as alterações.
  *
  * Divergência spec/plano, resolvida pelo plano (contrato): depois de um PUT sem
@@ -50,6 +50,7 @@ import {
   tocar,
 } from "../../../testes/definicoes";
 import { ErroDaApi } from "../../../lib/api/cliente";
+import { MAPA_DE_TESTE } from "../../../testes/visita-nos";
 import { ERRO_422_POR_CAMPO, TEXTOS, faltaOHorarioDe } from "./textos";
 
 vi.mock("../../../lib/api/gestao-definicoes", () => ({
@@ -61,9 +62,10 @@ beforeEach(() => {
   prepararApi();
 });
 
-const SETE_CHAVES = [
+const OITO_CHAVES = [
   "horario",
   "instagram",
+  "maps_embed_url",
   "maps_url",
   "morada",
   "telefone",
@@ -88,7 +90,7 @@ function linhaDeEstado(): HTMLElement {
 }
 
 describe("o corpo do PUT", () => {
-  it("mudar só a rede: um PUT com as outras seis chaves iguais às do GET, horário incluído, e nunca horario_estado", async () => {
+  it("mudar só a rede: um PUT com as outras sete chaves iguais às do GET, horário incluído, e nunca horario_estado", async () => {
     await abrirDefinicoes();
     escrever(TEXTOS.etiquetaRede, "outra-rede");
     await guardar();
@@ -99,7 +101,7 @@ describe("o corpo do PUT", () => {
     const { horario_estado: _x, ...get } = definicoesConfiguradas();
     void _x;
     expect(corpo).toEqual({ ...get, wifi_rede: "outra-rede" });
-    expect(Object.keys(corpo).sort()).toEqual(SETE_CHAVES);
+    expect(Object.keys(corpo).sort()).toEqual(OITO_CHAVES);
   });
 
   it("a password com espaço no fim viaja com o espaço (nunca aparada)", async () => {
@@ -316,6 +318,38 @@ describe("validação local: nada é enviado e o erro fica junto do campo (5)", 
     expect(campo(TEXTOS.etiquetaMaps)).toHaveAttribute("aria-invalid", "true");
   });
 
+  it("colar o <iframe> do Google e guardar: o PUT leva só o endereço e o campo passa a mostrá-lo", async () => {
+    await abrirDefinicoes();
+    escrever(
+      TEXTOS.etiquetaMapa,
+      `<iframe src="${MAPA_DE_TESTE}" width="600" height="450" loading="lazy"></iframe>`,
+    );
+    await guardar();
+    expect(guardarFalso).toHaveBeenCalledTimes(1);
+    expect(corpoDoPutNumero().maps_embed_url).toBe(MAPA_DE_TESTE);
+    expect(campo(TEXTOS.etiquetaMapa)).toHaveValue(MAPA_DE_TESTE);
+  });
+
+  it("um endereço de mapa recusado: erro junto do campo, foco nele e nenhum PUT", async () => {
+    await abrirDefinicoes();
+    escrever(TEXTOS.etiquetaMapa, "https://www.google.com/maps/embed?q=Estarreja");
+    await guardar();
+    expect(guardarFalso).not.toHaveBeenCalled();
+    const c = campo(TEXTOS.etiquetaMapa);
+    expect(c).toHaveAttribute("aria-invalid", "true");
+    expect(descritoPor(c)).toContain(TEXTOS.erroMapa);
+    expect(c).toHaveFocus();
+  });
+
+  it("o mapa vem depois do maps_url na ordem do foco", async () => {
+    await abrirDefinicoes();
+    escrever(TEXTOS.etiquetaMapa, "javascript:alert(1)");
+    escrever(TEXTOS.etiquetaMaps, "javascript:alert(1)");
+    await guardar();
+    expect(campo(TEXTOS.etiquetaMaps)).toHaveFocus();
+    expect(campo(TEXTOS.etiquetaMapa)).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("o erro limpa-se ao escrever no campo", async () => {
     await abrirDefinicoes();
     escrever(TEXTOS.etiquetaInstagram, "@bardatomazia");
@@ -499,6 +533,14 @@ describe("422: o campo que se corrige (3.4, 9.2)", () => {
       expect(campo(TEXTOS.etiquetaRede)).toHaveValue("valor-valido");
     },
   );
+
+  it("campo=maps_embed_url → a frase do mapa, junto do campo", async () => {
+    await guardarComRecusa("maps_embed_url");
+    const c = campo(TEXTOS.etiquetaMapa);
+    expect(c).toHaveAttribute("aria-invalid", "true");
+    expect(descritoPor(c)).toContain(ERRO_422_POR_CAMPO.maps_embed_url);
+    expect(c).toHaveFocus();
+  });
 
   it("o erro do servidor sai quando o dono muda esse campo", async () => {
     await guardarComRecusa("maps_url");

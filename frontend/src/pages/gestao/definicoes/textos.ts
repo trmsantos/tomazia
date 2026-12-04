@@ -42,6 +42,9 @@ export const TEXTOS = {
   etiquetaTelefone: "Telefone",
   etiquetaInstagram: "Instagram",
   etiquetaMaps: "Link do Google Maps",
+  etiquetaMapa: "Mapa no site (código de incorporação)",
+  ajudaMapa:
+    "No Google Maps, num computador: Partilhar › Incorporar um mapa › Copiar HTML. Cola aqui o código todo. Se deixares em branco, o site não mostra mapa.",
   ajudaInstagram:
     "O endereço completo do perfil, a começar por https://www.instagram.com/ Não escrevas só o @nome.",
   ajudaMaps: "Cola aqui o link que o Google Maps dá em Partilhar.",
@@ -86,6 +89,9 @@ export const TEXTOS = {
   erroLinkIncompleto: "O endereço não está completo.",
   erroLinkInstagram: "Usa o endereço do perfil no instagram.com, a começar por https://.",
   erroLinkLongo: "O endereço tem no máximo 500 caracteres.",
+  erroMapa:
+    "Isto não é um mapa incorporado do Google. No Google Maps, usa Partilhar › Incorporar um mapa › Copiar HTML.",
+  erroMapaLongo: "O endereço tem no máximo 1000 caracteres.",
   erroHoraAbre: "Indica a hora a que abre.",
   erroHoraFecha: "Indica a hora a que fecha.",
   erroHoraIncompleta: "A hora está incompleta. Escolhe a hora e os minutos.",
@@ -121,6 +127,8 @@ export const ERRO_422_POR_CAMPO = {
   telefone: "Este texto não é válido.",
   instagram: "Este endereço não é válido.",
   maps_url: "Este endereço não é válido.",
+  maps_embed_url:
+    "Isto não é um mapa incorporado do Google. No Google Maps, usa Partilhar › Incorporar um mapa › Copiar HTML.",
   horario: "O horário não é válido. Confirma as horas de cada dia.",
 } as const;
 

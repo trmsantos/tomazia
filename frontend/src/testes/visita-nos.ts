@@ -49,6 +49,17 @@ export const TEXTOS_DO_VISITA_NOS = {
   aTentar: "A tentar…",
 } as const;
 
+/**
+ * O texto do mapa que só carrega ao tocar (P-05, `docs/ecras/P-05.md`, secção
+ * 5), validado pelo dominio-bar. Fica à parte da tabela da F3-06a.
+ */
+export const TEXTOS_DO_MAPA = {
+  mostrarOMapa: "Mostrar o mapa",
+  notaDoMapa:
+    "O mapa é do Google. Ao mostrá-lo, o Google recebe o teu endereço IP e dados do teu navegador, e pode guardar cookies.",
+  tituloDoMapa: "Mapa com a localização do Bar da Tomazia",
+} as const;
+
 /** Segunda a domingo, tal como a tabela os escreve (5.2). */
 export const NOMES_DOS_DIAS_NA_TABELA = [
   "Segunda-feira",
@@ -202,6 +213,8 @@ export const MORADA_DE_TESTE = "Rua de Exemplo, 12\n3860-000 Estarreja";
 export const TELEFONE_DE_TESTE = "912 345 678";
 export const INSTAGRAM_DE_TESTE = "https://www.instagram.com/bar_exemplo/";
 export const MAPS_DE_TESTE = "https://maps.app.goo.gl/exemplo";
+export const MAPA_DE_TESTE =
+  "https://www.google.com/maps/embed?pb=!1m2!1s0x0%3A0x0!2sbar-de-exemplo"; // falso, sem coordenadas reais
 
 /** Tudo vazio e `horario: null`: a instalação nova. A secção não existe. */
 export function infoVazia(): Info {
@@ -209,6 +222,7 @@ export function infoVazia(): Info {
     horario: null,
     instagram: null,
     maps_url: null,
+    maps_embed_url: null,
     morada: null,
     telefone: null,
     wifi: { rede: null, password: null },
@@ -221,10 +235,16 @@ export function infoCompleta(): Info {
     horario: horarioComDoisPeriodosNaSexta(),
     instagram: INSTAGRAM_DE_TESTE,
     maps_url: MAPS_DE_TESTE,
+    maps_embed_url: null,
     morada: MORADA_DE_TESTE,
     telefone: TELEFONE_DE_TESTE,
     wifi: { rede: "tomazia-exemplo", password: "cerveja-fresca-2026" },
   };
+}
+
+/** `infoCompleta()` com o mapa embebido. */
+export function infoComMapa(): Info {
+  return { ...infoCompleta(), maps_embed_url: MAPA_DE_TESTE };
 }
 
 /** A instalação nova com **só** estes campos. */

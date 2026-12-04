@@ -22,9 +22,25 @@
  *
  * **O que deixa passar:** o que o `href` faz no browser; isso é o e2e.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
-import { ligacaoDoInstagram, ligacaoDoMaps, ligacaoDoTelefone } from "./contactos";
+import {
+  FICHEIRO_DE_ORIGEM_DO_MAPA,
+  MAPA_ACEITES_PELO_BACKEND,
+  MAPA_RECUSADOS_PELO_BACKEND,
+} from "../../testes/mapa-do-backend";
+import { RAIZ_FRONTEND } from "../../testes/percorrer-arvore";
+import { MAPA_DE_TESTE } from "../../testes/visita-nos";
+import {
+  enderecoDoMapa,
+  extrairEnderecoDoIframe,
+  ligacaoDoInstagram,
+  ligacaoDoMaps,
+  ligacaoDoTelefone,
+} from "./contactos";
 
 describe("Google Maps: qualquer https válido, tal e qual", () => {
   it.each([
@@ -156,5 +172,92 @@ describe("telefone: só é ligação se for um número (6.3)", () => {
     [null],
   ])("«%s» não é um número: sem ligação", (texto) => {
     expect(ligacaoDoTelefone(texto)).toBeNull();
+  });
+});
+
+describe("endereço do mapa embutido: a mesma regra do backend", () => {
+  it("o ficheiro do backend ainda tem as mesmas entradas (sentinela de deriva)", () => {
+    const caminho = join(RAIZ_FRONTEND, "..", FICHEIRO_DE_ORIGEM_DO_MAPA);
+    let origem: string;
+    try {
+      origem = readFileSync(caminho, "utf-8");
+    } catch (erro) {
+      throw new Error(`não consegui ler ${caminho}: ${String(erro)}`, { cause: erro });
+    }
+    const contar = (nome: string): number => {
+      const bloco = new RegExp(`^${nome} = \\[\\n([\\s\\S]*?)\\n\\]`, "m").exec(origem);
+      if (bloco === null) throw new Error(`não encontrei ${nome} no ficheiro do backend`);
+      return (bloco[1] ?? "").split("\n").filter((linha) => /^\s+["']/.test(linha)).length;
+    };
+    expect(MAPA_ACEITES_PELO_BACKEND).toHaveLength(contar("ACEITES"));
+    expect(MAPA_RECUSADOS_PELO_BACKEND).toHaveLength(contar("RECUSADOS"));
+    expect(MAPA_ACEITES_PELO_BACKEND.length).toBeGreaterThan(0);
+  });
+
+  it.each(MAPA_ACEITES_PELO_BACKEND.map((v) => [JSON.stringify(v).slice(0, 60), v] as const))(
+    "aceite %s devolve-se igual",
+    (_nome, valor) => {
+      expect(enderecoDoMapa(valor)).toBe(valor);
+    },
+  );
+
+  it.each(MAPA_RECUSADOS_PELO_BACKEND.map((v) => [JSON.stringify(v).slice(0, 60), v] as const))(
+    "recusado %s dá null",
+    (_nome, valor) => {
+      expect(enderecoDoMapa(valor)).toBeNull();
+    },
+  );
+
+  it("null, undefined e vazio dão null", () => {
+    expect(enderecoDoMapa(null)).toBeNull();
+    expect(enderecoDoMapa(undefined)).toBeNull();
+    expect(enderecoDoMapa("")).toBeNull();
+  });
+
+  it("um BOM ou uma quebra de linha no fim dão null", () => {
+    expect(enderecoDoMapa(`${MAPA_DE_TESTE}\ufeff`)).toBeNull();
+    expect(enderecoDoMapa(`${MAPA_DE_TESTE}\n`)).toBeNull();
+    expect(enderecoDoMapa(`${MAPA_DE_TESTE}\r\n`)).toBeNull();
+    expect(enderecoDoMapa("https://www.google.com/maps/embed?pb=a\ufeffb")).toBeNull();
+  });
+
+  it("o caso feliz passa (as recusas acima não são de uma função que recusa tudo)", () => {
+    expect(enderecoDoMapa(MAPA_DE_TESTE)).toBe(MAPA_DE_TESTE);
+  });
+});
+
+describe("extrairEnderecoDoIframe", () => {
+  it("tira o src do código de «Incorporar um mapa»", () => {
+    const texto = `<iframe src="${MAPA_DE_TESTE}" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+    expect(extrairEnderecoDoIframe(texto)).toBe(MAPA_DE_TESTE);
+  });
+
+  it("aceita maiúsculas e aspas simples", () => {
+    expect(extrairEnderecoDoIframe(`<IFRAME SRC='${MAPA_DE_TESTE}'>`)).toBe(MAPA_DE_TESTE);
+  });
+
+  it("&amp; passa a & (e a regra recusa o resultado)", () => {
+    const resultado = extrairEnderecoDoIframe(
+      '<iframe src="https://www.google.com/maps/embed?pb=x&amp;output=embed"></iframe>',
+    );
+    expect(resultado).toBe("https://www.google.com/maps/embed?pb=x&output=embed");
+    expect(enderecoDoMapa(resultado)).toBeNull();
+  });
+
+  it("um texto que não começa por <iframe devolve-se igual, sem aparar", () => {
+    for (const texto of [
+      MAPA_DE_TESTE,
+      ` ${MAPA_DE_TESTE} `,
+      `  <iframe src="${MAPA_DE_TESTE}">`,
+      "",
+    ]) {
+      expect(extrairEnderecoDoIframe(texto)).toBe(texto);
+    }
+  });
+
+  it("<iframe> sem src devolve-se igual e a regra recusa-o", () => {
+    const texto = '<iframe width="600"></iframe>';
+    expect(extrairEnderecoDoIframe(texto)).toBe(texto);
+    expect(enderecoDoMapa(extrairEnderecoDoIframe(texto))).toBeNull();
   });
 });

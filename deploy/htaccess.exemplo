@@ -93,8 +93,10 @@ DirectoryIndex index.html
   # ESLint) e na F3-07 (Playwright vê violações na consola, no CI). Um
   # enfraquecimento desta CSP (um 'unsafe-inline', um '*') nunca mais se
   # aperta sozinho — por isso os testes em test_htaccess_exemplo.py
-  # prendem isto de propósito.
-  Header always set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'"
+  # prendem isto de propósito. `frame-src` só para o mapa do Google, que
+  # carrega ao tocar (ADR 0026). O `.htaccess` real muda-se à mão **antes**
+  # do merge da P-05.
+  Header always set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src https://www.google.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'"
 
   # max-age=86400 (um dia) SEM includeSubDomains e SEM preload, até à
   # F5-02: o site novo vive em new.<dominio> enquanto o PHP antigo vive

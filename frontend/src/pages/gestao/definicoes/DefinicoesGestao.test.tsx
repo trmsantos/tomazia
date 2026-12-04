@@ -9,7 +9,7 @@
  *
  * **Regra 10, o que mais importa aqui:** falha de rede, 5xx, um corpo ilegível ou um
  * `TypeError` **nunca** desenham o formulário nem «Guardar alterações»: um
- * formulário vazio, guardado, apagava os sete campos. O vazio só vem de um `200`
+ * formulário vazio, guardado, apagava os oito campos. O vazio só vem de um `200`
  * com tudo `""` (a instalação nova), que **é** o formulário.
  *
  * **Deixa passar:** layout, 44 px e axe (e2e).
@@ -43,6 +43,7 @@ import {
   prepararApi,
   tocar,
 } from "../../../testes/definicoes";
+import { MAPA_DE_TESTE } from "../../../testes/visita-nos";
 import { TEXTOS, legendaDoDia, nomeDoDia } from "./textos";
 
 vi.mock("../../../lib/api/gestao-definicoes", () => ({
@@ -125,6 +126,22 @@ describe("carregar", () => {
     expect(campo(TEXTOS.etiquetaTelefone)).toHaveValue(d.telefone);
     expect(campo(TEXTOS.etiquetaInstagram)).toHaveValue(d.instagram);
     expect(campo(TEXTOS.etiquetaMaps)).toHaveValue(d.maps_url);
+  });
+
+  it("o campo do mapa fica por baixo do «Link do Google Maps», com a ajuda ligada por aria-describedby", async () => {
+    prepararApi({ ...definicoesConfiguradas(), maps_embed_url: MAPA_DE_TESTE });
+    await abrirDefinicoes();
+
+    const mapa = campo(TEXTOS.etiquetaMapa);
+    expect(mapa).toHaveValue(MAPA_DE_TESTE);
+    expect(mapa).toHaveAttribute("inputmode", "url");
+    expect(mapa).toHaveAttribute("autocapitalize", "none");
+    expect(mapa).toHaveAttribute("spellcheck", "false");
+    expect(
+      campo(TEXTOS.etiquetaMaps).compareDocumentPosition(mapa) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const ids = (mapa.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
+    expect(ids.map((id) => document.getElementById(id)?.textContent)).toContain(TEXTOS.ajudaMapa);
   });
 
   it("os três painéis têm <h2> e dizem onde o texto aparece; o do WiFi diz que o vê qualquer pessoa", async () => {
@@ -280,6 +297,7 @@ describe("a primeira vez: tudo vazio não é um erro (8.4)", () => {
       TEXTOS.etiquetaTelefone,
       TEXTOS.etiquetaInstagram,
       TEXTOS.etiquetaMaps,
+      TEXTOS.etiquetaMapa,
     ]) {
       expect(campo(etiqueta)).toHaveValue("");
     }
@@ -302,6 +320,13 @@ describe("a primeira vez: tudo vazio não é um erro (8.4)", () => {
     await assentar();
     expect(guardarFalso).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(TEXTOS.primeiraVez)).toBeNull();
+  });
+
+  it("só com o maps_embed_url preenchido já não é uma instalação nova", async () => {
+    prepararApi({ ...definicoesVazias(), maps_embed_url: MAPA_DE_TESTE });
+    await abrirDefinicoes();
+    expect(screen.queryByText(TEXTOS.primeiraVez)).toBeNull();
+    expect(campo(TEXTOS.etiquetaMapa)).toHaveValue(MAPA_DE_TESTE);
   });
 
   it("uma configuração existente não mostra a linha da primeira vez", async () => {

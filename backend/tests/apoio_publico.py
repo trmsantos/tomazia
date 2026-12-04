@@ -143,14 +143,22 @@ CHAVES_GALERIA = frozenset({"fotos"})
 CHAVES_FOTO = frozenset({"id", "ficheiro", "descricao"})
 
 CHAVES_INFO = frozenset(
-    {"wifi", "morada", "telefone", "instagram", "maps_url", "horario"}
+    {
+        "wifi",
+        "morada",
+        "telefone",
+        "instagram",
+        "maps_url",
+        "maps_embed_url",
+        "horario",
+    }
 )
 CHAVES_WIFI = frozenset({"rede", "password"})
 CHAVES_DIA_DO_HORARIO = frozenset({"dia", "periodos"})
 CHAVES_PERIODO = frozenset({"abre", "fecha"})
 
 #: Os campos escalares de `/info` que são `string | null`.
-ESCALARES_DE_INFO = ("morada", "telefone", "instagram", "maps_url")
+ESCALARES_DE_INFO = ("morada", "telefone", "instagram", "maps_url", "maps_embed_url")
 
 # --------------------------------------------------------------------------
 # O horário (ADR 0011).
@@ -257,11 +265,12 @@ DEFINICOES_FALSAS: dict[str, str] = {
     "telefone": "912345678",
     "instagram": "https://instagram.exemplo.test/bar-de-exemplo",
     "maps_url": "https://maps.exemplo.test/bar-de-exemplo",
+    "maps_embed_url": "https://www.google.com/maps/embed?pb=!1m2!1s0x0%3A0x0!2sbar-de-exemplo",
     "horario": HORARIO_GUARDADO_INCOMPLETO,
 }
 
 #: Uma chave que existe na tabela e que `GET /info` **não** publica. Leva a
-#: MARCA: é a prova de que a resposta publica as sete chaves do contrato e
+#: MARCA: é a prova de que a resposta publica as oito chaves do contrato e
 #: não tudo o que estiver em `definicoes`.
 CHAVE_INTERNA_NAO_PUBLICADA = "nota_interna_de_exemplo"
 

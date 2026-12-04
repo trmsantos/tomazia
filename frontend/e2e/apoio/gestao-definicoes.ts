@@ -21,7 +21,7 @@ import type { ServidorFingido } from "./gestao";
  * mantém-se); `horario_estado: "invalido"` dá `horario: null`; `wifi` é sempre um
  * objeto.
  *
- * O `PUT` valida o que o `PedidoDefinicoes` valida: exatamente as sete chaves
+ * O `PUT` valida o que o `PedidoDefinicoes` valida: exatamente as oito chaves
  * (uma a menos → 422 com `campo`; uma a mais, `horario_estado` incluído → 422 com
  * `campo`), os textos são texto, o `horario` é `null` ou sete dias com `dia` e
  * `periodos`. Devolve o mesmo corpo que o `GET`.
@@ -66,13 +66,14 @@ export type ServidorDeDefinicoes = {
 export const ROTA_DAS_DEFINICOES = "**/api/gestao/definicoes";
 export const ROTA_DO_INFO_PUBLICO = "**/api/info";
 
-const SETE_CHAVES = [
+const OITO_CHAVES = [
   "wifi_rede",
   "wifi_password",
   "morada",
   "telefone",
   "instagram",
   "maps_url",
+  "maps_embed_url",
   "horario",
 ] as const;
 
@@ -96,6 +97,7 @@ export function infoPublicoDe(d: DefinicoesGestao): Info {
     telefone: textoOuNulo(d.telefone),
     instagram: textoOuNulo(d.instagram),
     maps_url: textoOuNulo(d.maps_url),
+    maps_embed_url: textoOuNulo(d.maps_embed_url),
     horario: d.horario_estado === "configurado" ? d.horario : null,
   } as Info;
 }
@@ -120,10 +122,12 @@ function recusa(campo: string): { erro: string; mensagem: string; campo: string 
 function campoRecusado(corpo: unknown): string | null {
   if (typeof corpo !== "object" || corpo === null || Array.isArray(corpo)) return "wifi_rede";
   const chaves = Object.keys(corpo);
-  for (const chave of SETE_CHAVES) if (!chaves.includes(chave)) return chave;
-  for (const chave of chaves) if (!(SETE_CHAVES as readonly string[]).includes(chave)) return chave;
+  for (const chave of OITO_CHAVES) if (!chaves.includes(chave)) return chave;
+  for (const chave of chaves) if (!(OITO_CHAVES as readonly string[]).includes(chave)) return chave;
   const c = corpo as Record<string, unknown>;
-  for (const chave of SETE_CHAVES.slice(0, 6)) if (typeof c[chave] !== "string") return chave;
+  for (const chave of OITO_CHAVES) {
+    if (chave !== "horario" && typeof c[chave] !== "string") return chave;
+  }
   const horario = c["horario"];
   if (horario === null) return null;
   if (!Array.isArray(horario) || horario.length !== 7) return "horario";

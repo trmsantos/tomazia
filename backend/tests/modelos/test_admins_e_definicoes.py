@@ -7,8 +7,8 @@ para gastar tentativas, e ao `criar_admin.py` da F2-02 uma forma silenciosa
 de criar uma segunda conta com a mesma identidade.
 
 `definicoes` é uma tabela chave/valor com a chave como chave primária. As
-sete chaves da especificação (`wifi_rede`, `wifi_password`, `horario`,
-`morada`, `telefone`, `instagram`, `maps_url`) são dados, não colunas: é o
+oito chaves da especificação (`wifi_rede`, `wifi_password`, `horario`,
+`morada`, `telefone`, `instagram`, `maps_url`, `maps_embed_url`) são dados, não colunas: é o
 que permite ao F4-05 mudar o WiFi e aparecer no site público sem deploy.
 """
 
@@ -29,6 +29,7 @@ CHAVES_DE_DEFINICOES = (
     "telefone",
     "instagram",
     "maps_url",
+    "maps_embed_url",
 )
 
 
@@ -84,8 +85,8 @@ def test_chave_duplicada_em_definicoes_e_rejeitada(sessao: Session) -> None:
     )
 
 
-def test_as_sete_chaves_da_especificacao_cabem(sessao: Session) -> None:
-    """As sete chaves de `docs/ESPECIFICACAO.md` entram, incluindo o horário em JSON.
+def test_as_oito_chaves_da_especificacao_cabem(sessao: Session) -> None:
+    """As oito chaves de `docs/ESPECIFICACAO.md` entram, incluindo o horário em JSON.
 
     O `horario` é um JSON por dia guardado como texto: o teste escreve-o
     para prender que `valor` aguenta mais do que uma linha curta.
@@ -104,6 +105,7 @@ def test_as_sete_chaves_da_especificacao_cabem(sessao: Session) -> None:
         "telefone": "912345678",
         "instagram": "exemplo_de_conta",
         "maps_url": "https://exemplo.test/mapa",
+        "maps_embed_url": "https://www.google.com/maps/embed?pb=x",
     }
 
     for chave in CHAVES_DE_DEFINICOES:

@@ -65,17 +65,18 @@ def test_o_csv_documenta_text_csv_na_resposta_200() -> None:
 
 def test_os_esquemas_novos_existem_com_estes_nomes_e_campos() -> None:
     esquemas = _esquema()["components"]["schemas"]
-    sete = {
+    oito = {
         "wifi_rede",
         "wifi_password",
         "morada",
         "telefone",
         "instagram",
         "maps_url",
+        "maps_embed_url",
         "horario",
     }
-    assert set(esquemas["PedidoDefinicoes"]["properties"]) == sete
-    assert set(esquemas["DefinicoesGestao"]["properties"]) == sete | {"horario_estado"}
+    assert set(esquemas["PedidoDefinicoes"]["properties"]) == oito
+    assert set(esquemas["DefinicoesGestao"]["properties"]) == oito | {"horario_estado"}
     assert set(esquemas["ClienteGestao"]["properties"]) == {
         "id",
         "nome",
@@ -107,9 +108,17 @@ def test_o_pedido_de_mudar_password_leva_as_duas_e_limita_o_comprimento() -> Non
         assert propriedade["maxLength"] == 1024
 
 
-def test_o_pedido_de_definicoes_exige_os_sete_campos() -> None:
+def test_o_pedido_de_definicoes_exige_os_oito_campos() -> None:
     modelo = _esquema()["components"]["schemas"]["PedidoDefinicoes"]
     assert set(modelo["required"]) == set(modelo["properties"])
+
+
+def test_a_resposta_de_info_traz_maps_embed_url_obrigatorio_e_anulavel() -> None:
+    modelo = _esquema()["components"]["schemas"]["RespostaInfo"]
+    assert "maps_embed_url" in modelo["required"]
+    tipos = modelo["properties"]["maps_embed_url"]["anyOf"]
+    assert {"type": "null"} in tipos
+    assert {"type": "string"} in tipos
 
 
 def test_o_estado_do_horario_so_tem_tres_valores() -> None:

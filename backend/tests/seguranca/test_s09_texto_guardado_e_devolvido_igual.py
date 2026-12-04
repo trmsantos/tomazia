@@ -56,6 +56,7 @@ def cenario_com_texto_perigoso(sessao: Session) -> None:
             "telefone": TEXTO_PERIGOSO,
             "instagram": TEXTO_PERIGOSO,
             "maps_url": TEXTO_PERIGOSO,
+            "maps_embed_url": TEXTO_PERIGOSO,
         },
     )
 

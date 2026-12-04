@@ -1,3 +1,4 @@
+import { enderecoDoMapa } from "../../../lib/ligacoes/contactos";
 import { TEXTOS } from "./textos";
 
 /**
@@ -13,6 +14,7 @@ export type CampoDeLink = "instagram" | "maps_url";
 
 const LIMITE_DO_TEXTO = 200;
 const LIMITE_DO_LINK = 500;
+const LIMITE_DO_MAPA = 1000;
 const ANFITRIOES_DO_INSTAGRAM: ReadonlySet<string> = new Set([
   "instagram.com",
   "www.instagram.com",
@@ -79,4 +81,15 @@ export function validarLink(valor: string, campo: CampoDeLink): string | undefin
   }
   if (contarPontosDeCodigo(valor) > LIMITE_DO_LINK) return TEXTOS.erroLinkLongo;
   return undefined;
+}
+
+/**
+ * O endereço do mapa incorporado, **tal como está** (já aparado e com o `src`
+ * extraído por `completarTextos`). Vazio é válido (sem mapa). A regra é a de
+ * `enderecoDoMapa`, uma só; o limite é de 1000 pontos de código e vem primeiro.
+ */
+export function validarMapaEmbutido(valor: string): string | undefined {
+  if (valor === "") return undefined;
+  if (contarPontosDeCodigo(valor) > LIMITE_DO_MAPA) return TEXTOS.erroMapaLongo;
+  return enderecoDoMapa(valor) === null ? TEXTOS.erroMapa : undefined;
 }

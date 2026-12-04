@@ -68,6 +68,10 @@ const CHAVES = [
   "etiquetaMaps",
   "ajudaInstagram",
   "ajudaMaps",
+  "etiquetaMapa",
+  "ajudaMapa",
+  "erroMapa",
+  "erroMapaLongo",
   "wifiVazio",
   "wifiEspacos",
   "horarioNaoConfigurado",
@@ -188,6 +192,11 @@ describe("frases que nunca se podem confundir (regra 10)", () => {
     ]);
   });
 
+  it("o erro do mapa não é o do esquema, nem o do comprimento, e o 422 diz o mesmo que o local", () => {
+    distintas(["erroMapa", "erroLinkEsquema", "erroMapaLongo"]);
+    expect(ERRO_422_POR_CAMPO.maps_embed_url).toBe(TEXTOS.erroMapa);
+  });
+
   it("guardar sem resposta diz que NÃO SABE: nunca «guardado» nem «não guardei»", () => {
     expect(TEXTOS.guardarSemResposta).not.toBe(TEXTOS.sucesso);
     expect(TEXTOS.guardarSemResposta).not.toMatch(/^Definições guardadas/);
@@ -201,11 +210,12 @@ describe("frases que nunca se podem confundir (regra 10)", () => {
 });
 
 describe("ERRO_422_POR_CAMPO", () => {
-  it("tem os sete campos que o backend pode apontar, cada um com frase própria", () => {
+  it("tem os oito campos que o backend pode apontar, cada um com frase própria", () => {
     expect(Object.keys(ERRO_422_POR_CAMPO).sort()).toEqual(
       [
         "horario",
         "instagram",
+        "maps_embed_url",
         "maps_url",
         "morada",
         "telefone",

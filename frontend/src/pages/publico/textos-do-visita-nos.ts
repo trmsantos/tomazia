@@ -25,4 +25,9 @@ export const TEXTOS = {
   erroComResposta: "O problema é nosso, não da tua ligação. Tenta outra vez daqui a pouco.",
   tentarOutraVez: "Tentar outra vez",
   aTentar: "A tentar…",
+  // P-05 (`docs/ecras/P-05.md`, secção 5): o mapa que só carrega ao tocar.
+  mostrarOMapa: "Mostrar o mapa",
+  notaDoMapa:
+    "O mapa é do Google. Ao mostrá-lo, o Google recebe o teu endereço IP e dados do teu navegador, e pode guardar cookies.",
+  tituloDoMapa: "Mapa com a localização do Bar da Tomazia",
 } as const;

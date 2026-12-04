@@ -1,16 +1,23 @@
 import type { DefinicoesGestao, PedidoDefinicoes } from "../../../lib/api/gestao-definicoes";
 import { type HorarioNoFormulario, daApi, paraApi } from "./horario-do-formulario";
+import { extrairEnderecoDoIframe } from "../../../lib/ligacoes/contactos";
 import { normalizarLink } from "./validar-campos";
 
 /**
  * O estado do formulário das definições e o corpo do `PUT` (F4-05a, 3.1).
  *
- * O `PUT` **substitui** os sete campos. Por isso o formulário só existe depois de
+ * O `PUT` **substitui** os oito campos. Por isso o formulário só existe depois de
  * um `GET` 200 e nasce dele: um campo não tocado leva **o valor que veio do
  * servidor**, e o corpo é sempre o do formulário inteiro.
  */
 export type CampoDeTexto =
-  "wifi_rede" | "wifi_password" | "morada" | "telefone" | "instagram" | "maps_url";
+  | "wifi_rede"
+  | "wifi_password"
+  | "morada"
+  | "telefone"
+  | "instagram"
+  | "maps_url"
+  | "maps_embed_url";
 
 export type FormularioDeDefinicoes = Record<CampoDeTexto, string> & {
   horario: HorarioNoFormulario;
@@ -24,6 +31,7 @@ export function formularioDaApi(definicoes: DefinicoesGestao): FormularioDeDefin
     telefone: definicoes.telefone,
     instagram: definicoes.instagram,
     maps_url: definicoes.maps_url,
+    maps_embed_url: definicoes.maps_embed_url,
     // `null` (também o do `invalido`) dá «sem horário»: o horário estragado nunca
     // chega à gestão, e guardar sem o tocar manda `null` (D2).
     horario: daApi(definicoes.horario),
@@ -34,7 +42,9 @@ export function formularioDaApi(definicoes: DefinicoesGestao): FormularioDeDefin
  * Os valores que o ecrã envia no lugar dos que o dono escreveu: a **rede e a
  * password nunca se apararam** (a password que já não condiz com a rede é uma
  * password errada); a morada e o telefone aparam-se; os dois links aparam-se e
- * completam-se (D4).
+ * completam-se (D4). O mapa apara-se e, se for o `<iframe>` do Google, fica só com
+ * o `src`; **não** leva `normalizarLink` (um endereço sem `https://` é recusado,
+ * nunca completado).
  */
 export function completarTextos(f: FormularioDeDefinicoes): FormularioDeDefinicoes {
   return {
@@ -43,10 +53,11 @@ export function completarTextos(f: FormularioDeDefinicoes): FormularioDeDefinico
     telefone: f.telefone.trim(),
     instagram: normalizarLink(f.instagram),
     maps_url: normalizarLink(f.maps_url),
+    maps_embed_url: extrairEnderecoDoIframe(f.maps_embed_url.trim()),
   };
 }
 
-/** Exatamente as sete chaves, nunca `horario_estado`. Só depois de a validação passar. */
+/** Exatamente as oito chaves, nunca `horario_estado`. Só depois de a validação passar. */
 export function corpoDoPut(formulario: FormularioDeDefinicoes): PedidoDefinicoes {
   const f = completarTextos(formulario);
   return {
@@ -56,6 +67,7 @@ export function corpoDoPut(formulario: FormularioDeDefinicoes): PedidoDefinicoes
     telefone: f.telefone,
     instagram: f.instagram,
     maps_url: f.maps_url,
+    maps_embed_url: f.maps_embed_url,
     horario: paraApi(f.horario),
   };
 }

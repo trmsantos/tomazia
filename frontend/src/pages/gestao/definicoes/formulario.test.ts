@@ -12,8 +12,9 @@
  * export function formularioDaApi(definicoes: DefinicoesGestao): FormularioDeDefinicoes;
  *     // os textos tal e qual; horario = daApi(definicoes.horario) (null — também no `invalido` — dá sem_horario)
  * export function corpoDoPut(formulario: FormularioDeDefinicoes): PedidoDefinicoes;
- *     // EXATAMENTE as sete chaves, nunca `horario_estado`; rede e password SEM aparar (byte a byte);
+ *     // EXATAMENTE as oito chaves, nunca `horario_estado`; rede e password SEM aparar (byte a byte);
  *     // instagram e maps_url por `normalizarLink`; horario = paraApi(...) (null em sem_horario).
+ *     // o maps_embed_url aparado e com o `src` extraído (sem normalizarLink).
  *     // Só se chama depois de a validação passar.
  * export function haAlteracoes(formulario: FormularioDeDefinicoes, base: DefinicoesGestao): boolean;
  *     // compara o corpo que se enviaria com o corpo que a `base` (o último estado confirmado) daria.
@@ -33,12 +34,14 @@ import {
   type DefinicoesGestao,
 } from "../../../testes/gestao";
 import { comDia, diaDe, periodoNoFormulario, type Editar } from "../../../testes/horario";
+import { MAPA_DE_TESTE } from "../../../testes/visita-nos";
 import { corpoDoPut, formularioDaApi, haAlteracoes } from "./formulario";
 import { comecarHorario, daApi } from "./horario-do-formulario";
 
-const SETE_CHAVES = [
+const OITO_CHAVES = [
   "horario",
   "instagram",
+  "maps_embed_url",
   "maps_url",
   "morada",
   "telefone",
@@ -53,14 +56,21 @@ function semEstado(d: DefinicoesGestao): Omit<DefinicoesGestao, "horario_estado"
 }
 
 describe("corpoDoPut", () => {
-  it("de um formulário NÃO tocado é o corpo do GET, sem horario_estado (mudar só a rede deixa as outras seis iguais)", () => {
+  it("de um formulário NÃO tocado é o corpo do GET, sem horario_estado (mudar só a rede deixa as outras sete iguais)", () => {
     const get = definicoesConfiguradas();
     const corpo = corpoDoPut(formularioDaApi(get));
     expect(corpo).toEqual(semEstado(get));
-    expect(Object.keys(corpo).sort()).toEqual(SETE_CHAVES);
+    expect(Object.keys(corpo).sort()).toEqual(OITO_CHAVES);
 
     const mudado = corpoDoPut({ ...formularioDaApi(get), wifi_rede: "outra-rede" });
     expect(mudado).toEqual({ ...semEstado(get), wifi_rede: "outra-rede" });
+  });
+
+  it("um maps_embed_url guardado atravessa o formulário e chega ao corpo, mesmo ao mudar outro campo", () => {
+    const get = { ...definicoesConfiguradas(), maps_embed_url: MAPA_DE_TESTE };
+    expect(corpoDoPut(formularioDaApi(get)).maps_embed_url).toBe(MAPA_DE_TESTE);
+    const mudado = corpoDoPut({ ...formularioDaApi(get), wifi_rede: "outra-rede" });
+    expect(mudado.maps_embed_url).toBe(MAPA_DE_TESTE);
   });
 
   it("nunca leva horario_estado, em nenhum dos três estados", () => {
@@ -116,6 +126,31 @@ describe("corpoDoPut", () => {
     expect(corpoDoPut(formularioDaApi(definicoesConfiguradas())).wifi_password).toBe(
       "cerveja-fresca-2026 ",
     );
+  });
+
+  it("formularioDaApi traz o maps_embed_url", () => {
+    const get = { ...definicoesConfiguradas(), maps_embed_url: MAPA_DE_TESTE };
+    expect(formularioDaApi(get).maps_embed_url).toBe(MAPA_DE_TESTE);
+  });
+
+  it("o maps_embed_url apara e extrai o src de um <iframe> colado", () => {
+    const f = formularioDaApi(definicoesConfiguradas());
+    const iframe = `  <iframe src="${MAPA_DE_TESTE}" width="600" loading="lazy"></iframe>\n`;
+    expect(corpoDoPut({ ...f, maps_embed_url: iframe }).maps_embed_url).toBe(MAPA_DE_TESTE);
+    expect(corpoDoPut({ ...f, maps_embed_url: `  ${MAPA_DE_TESTE} ` }).maps_embed_url).toBe(
+      MAPA_DE_TESTE,
+    );
+    expect(corpoDoPut({ ...f, maps_embed_url: "   " }).maps_embed_url).toBe("");
+  });
+
+  it("o maps_embed_url não leva o normalizarLink: sem https:// fica como está (e é recusado)", () => {
+    const f = formularioDaApi(definicoesConfiguradas());
+    expect(
+      corpoDoPut({ ...f, maps_embed_url: "www.google.com/maps/embed?pb=x" }).maps_embed_url,
+    ).toBe("www.google.com/maps/embed?pb=x");
+    expect(
+      corpoDoPut({ ...f, maps_embed_url: "http://www.google.com/maps/embed?pb=x" }).maps_embed_url,
+    ).toBe("http://www.google.com/maps/embed?pb=x");
   });
 
   it("instagram e maps_url levam o D4: aparados e com https://; o resto não se mexe", () => {

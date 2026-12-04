@@ -27,6 +27,7 @@ import {
 } from "../src/pages/gestao/definicoes/textos";
 import { abrirAFolha, folhaDoWifi } from "./apoio/cabecalho";
 import { ID_DA_PASSWORD, TEXTOS_DO_WIFI } from "../src/testes/cabecalho";
+import { MAPA_DE_TESTE } from "../src/testes/visita-nos";
 import { abrirAEmenta, fingirEmentaFixa } from "./apoio/ementa";
 import { medirDourados, provaDoMedidor } from "./apoio/dourados";
 import { focarPorTeclado } from "./apoio/foco";
@@ -45,7 +46,7 @@ import {
  * 1024 × 768 para o rato). API fingida com **estado partilhado** entre
  * `/api/gestao/definicoes` e `/api/info` (`apoio/gestao-definicoes.ts`): o critério
  * de «feito» é que mudar o WiFi aparece no site público sem deploy, e que mudar
- * só a rede nunca apaga o resto (o `PUT` substitui os sete campos).
+ * só a rede nunca apaga o resto (o `PUT` substitui os oito campos).
  */
 
 async function semViolacoesGraves(pagina: Page, ecra: string): Promise<void> {
@@ -143,7 +144,7 @@ const PEDIDO_DO_HORARIO = [
 ];
 
 test.describe("mudar o WiFi aparece no site público sem deploy", () => {
-  test("Mais → Definições → mudar rede e password (espaço no fim) → um PUT com X-Tomazia e as sete chaves → o /info e a Folha do WiFi mostram o novo", async ({
+  test("Mais → Definições → mudar rede e password (espaço no fim) → um PUT com X-Tomazia e as oito chaves → o /info e a Folha do WiFi mostram o novo", async ({
     page,
   }) => {
     const servidor = await abrir(page, "/gestao/mais", { esperarFormulario: false });
@@ -171,6 +172,7 @@ test.describe("mudar o WiFi aparece no site público sem deploy", () => {
     expect(Object.keys(puts[0]?.corpo as object).sort()).toEqual([
       "horario",
       "instagram",
+      "maps_embed_url",
       "maps_url",
       "morada",
       "telefone",
@@ -208,7 +210,7 @@ test.describe("mudar o WiFi aparece no site público sem deploy", () => {
   });
 });
 
-test.describe("o PUT substitui os sete: nada do que não se tocou se apaga", () => {
+test.describe("o PUT substitui os oito: nada do que não se tocou se apaga", () => {
   test("mudar só a rede: o corpo do PUT é o do GET com só a rede diferente (horário incluído)", async ({
     page,
   }) => {
@@ -414,6 +416,27 @@ test.describe("422 do servidor junto do campo", () => {
     await expect(campo(page, T.etiquetaInstagram)).toHaveValue(
       "https://instagram.com/bardatomazia",
     );
+  });
+});
+
+test.describe("o mapa no site", () => {
+  test("colar o código de incorporação inteiro: o PUT leva só o endereço", async ({ page }) => {
+    const servidor = await abrir(page);
+    // O código traz `style="…"` como TEXTO dentro de um valor de campo: não é
+    // um atributo `style` no DOM, por isso não é uma violação (e o teste de
+    // «nenhum style inline» continua a valer).
+    const codigo =
+      `<iframe src="${MAPA_DE_TESTE}" width="600" height="450" style="border:0;" ` +
+      'allowfullscreen="" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>';
+    await campo(page, T.etiquetaMapa).fill(codigo);
+    await guardarBotao(page).tap();
+
+    await expect(aviso(page)).toContainText(T.sucesso);
+    const puts = pedidosDe(servidor, "PUT");
+    expect(puts, "guarda: tem de ter havido um PUT").toHaveLength(1);
+    const corpo = puts[0]?.corpo as { maps_embed_url: string };
+    expect(corpo.maps_embed_url).toBe(MAPA_DE_TESTE);
+    expect(JSON.stringify(corpo)).not.toContain("<iframe");
   });
 });
 

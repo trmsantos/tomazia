@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -360,6 +361,26 @@ def _anfitriao_de_https(valor: str, so_estes: frozenset[str] | None) -> str:
     return valor
 
 
+#: Esta regra é igual, letra a letra, à de
+#: `frontend/src/lib/ligacoes/contactos.ts`. É ASCII explícito (imprimível,
+#: sem espaço, `#` nem `&`) para não depender do `\s` de cada linguagem.
+#: Usa-se com `fullmatch`.
+LIMITE_DO_ENDERECO_DO_MAPA = 1000
+PADRAO_DO_MAPA_EMBUTIDO = re.compile(
+    r"https://www\.google\.com/maps/embed\?pb=[\x21\x22\x24\x25\x27-\x7e]+"
+)
+
+
+def _mapa_embutido(valor: str) -> str:
+    if valor == "":
+        return valor
+    if PADRAO_DO_MAPA_EMBUTIDO.fullmatch(valor) is None:
+        raise ValueError(
+            "o endereço tem de ser o de «Incorporar um mapa» do Google Maps"
+        )
+    return valor
+
+
 def _maps_url(valor: str) -> str:
     return _anfitriao_de_https(valor, None)
 
@@ -384,6 +405,11 @@ TextoDeUmaLinha = Annotated[
 ]
 EnderecoMaps = Annotated[
     str, StringConstraints(max_length=LIMITE_DO_ENDERECO), AfterValidator(_maps_url)
+]
+EnderecoDoMapaEmbutido = Annotated[
+    str,
+    StringConstraints(max_length=LIMITE_DO_ENDERECO_DO_MAPA),
+    AfterValidator(_mapa_embutido),
 ]
 EnderecoInstagram = Annotated[
     str, StringConstraints(max_length=LIMITE_DO_ENDERECO), AfterValidator(_instagram)
@@ -435,14 +461,15 @@ class DefinicoesGestao(BaseModel):
     telefone: str
     instagram: str
     maps_url: str
+    maps_embed_url: str
     horario: list[DiaDoHorario] | None
     horario_estado: EstadoDoHorario
 
 
 class PedidoDefinicoes(_Corpo):
-    """`PUT` substitui os sete campos numa só transação.
+    """`PUT` substitui os oito campos numa só transação.
 
-    `horario: null` = "não configurado" e apaga a chave. Os sete são
+    `horario: null` = "não configurado" e apaga a chave. Os oito são
     obrigatórios: um campo em falta não pode apagar o que lá estava.
     """
 
@@ -452,6 +479,7 @@ class PedidoDefinicoes(_Corpo):
     telefone: TextoDeUmaLinha
     instagram: EnderecoInstagram
     maps_url: EnderecoMaps
+    maps_embed_url: EnderecoDoMapaEmbutido
     horario: list[DiaDoHorario] | None
 
     @field_validator("horario")

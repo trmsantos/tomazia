@@ -11,8 +11,8 @@
  * ```
  *
  * **A superfície é exatamente estas duas funções.** O corpo do `PUT` é construído
- * **chave a chave** com as sete (`wifi_rede`, `wifi_password`, `morada`,
- * `telefone`, `instagram`, `maps_url`, `horario`) — nunca `{ ...definicoes }`: o
+ * **chave a chave** com as oito (`wifi_rede`, `wifi_password`, `morada`,
+ * `telefone`, `instagram`, `maps_url`, `maps_embed_url`, `horario`) — nunca `{ ...definicoes }`: o
  * `horario_estado` que viesse no objeto dava 422 (`extra="forbid"`; backend:
  * `test_horario_estado_nao_se_escreve`). Nada é aparado nem transformado aqui.
  *
@@ -31,6 +31,7 @@ import {
   definicoesVazias,
   type DefinicoesGestao,
 } from "../../testes/gestao";
+import { MAPA_DE_TESTE } from "../../testes/visita-nos";
 import { criarFetchFalso, respostaDe, respostaJson } from "../../testes/pedidos";
 import { CAMINHO_BASE, ErroDaApi } from "./cliente";
 import * as gestaoDefinicoes from "./gestao-definicoes";
@@ -61,9 +62,10 @@ function corpoDe(pedido: { opcoes: RequestInit | undefined } | undefined): Recor
   return JSON.parse(corpo) as Record<string, unknown>;
 }
 
-const SETE_CHAVES = [
+const OITO_CHAVES = [
   "horario",
   "instagram",
+  "maps_embed_url",
   "maps_url",
   "morada",
   "telefone",
@@ -104,6 +106,8 @@ describe("obterDefinicoes", () => {
   });
 
   it.each<[string, unknown]>([
+    ["sem maps_embed_url", { ...definicoesConfiguradas(), maps_embed_url: undefined }],
+    ["maps_embed_url que não é texto", { ...definicoesConfiguradas(), maps_embed_url: null }],
     ["configurado com horario null", { ...definicoesConfiguradas(), horario: null }],
     ["estado desconhecido", { ...definicoesConfiguradas(), horario_estado: "talvez" }],
     ["sem horario_estado", { ...definicoesConfiguradas(), horario_estado: undefined }],
@@ -158,7 +162,7 @@ describe("guardarDefinicoes", () => {
     expect(pedidos[0]?.opcoes?.signal).toBe(controlador.signal);
   });
 
-  it("o corpo tem EXATAMENTE as sete chaves, mesmo que o objeto de entrada traga horario_estado e chaves a mais", async () => {
+  it("o corpo tem EXATAMENTE as oito chaves, mesmo que o objeto de entrada traga horario_estado e chaves a mais", async () => {
     const pedidos = instalar(() => respostaJson(definicoesConfiguradas()));
     // O objeto de uma resposta do GET (com `horario_estado`) mais um intruso: o tipo
     // deixa passar o primeiro (é um supertipo estrutural do pedido).
@@ -167,7 +171,7 @@ describe("guardarDefinicoes", () => {
     await gestaoDefinicoes.guardarDefinicoes(entrada);
 
     const corpo = corpoDe(pedidos[0]);
-    expect(Object.keys(corpo).sort()).toEqual(SETE_CHAVES);
+    expect(Object.keys(corpo).sort()).toEqual(OITO_CHAVES);
     expect(corpo).not.toHaveProperty("horario_estado");
     expect(corpo).not.toHaveProperty("intruso");
   });
@@ -177,7 +181,7 @@ describe("guardarDefinicoes", () => {
     await gestaoDefinicoes.guardarDefinicoes({ ...definicoesVazias() });
     const corpo = corpoDe(pedidos[0]);
     expect(corpo["horario"]).toBeNull();
-    expect(Object.keys(corpo).sort()).toEqual(SETE_CHAVES);
+    expect(Object.keys(corpo).sort()).toEqual(OITO_CHAVES);
   });
 
   it("nada é aparado nem transformado: rede e password com espaços vão tal e qual", async () => {
@@ -195,6 +199,15 @@ describe("guardarDefinicoes", () => {
       morada: " Rua ",
       telefone: "",
     });
+  });
+
+  it("um maps_embed_url não vazio chega ao corpo do PUT tal e qual", async () => {
+    const pedidos = instalar(() => respostaJson(definicoesConfiguradas()));
+    await gestaoDefinicoes.guardarDefinicoes({
+      ...definicoesConfiguradas(),
+      maps_embed_url: MAPA_DE_TESTE,
+    });
+    expect(corpoDe(pedidos[0])["maps_embed_url"]).toBe(MAPA_DE_TESTE);
   });
 
   it("o horário vai como está, dia a dia", async () => {
