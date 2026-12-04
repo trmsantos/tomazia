@@ -239,6 +239,8 @@ class RespostaInfo(BaseModel):
     `horario` a `null` quer dizer **nunca configurado** — não quer dizer
     fechado. Sete dias com `periodos: []` é "configurado e fechado toda a
     semana", uma afirmação sobre o bar que só o dono pode fazer.
+
+    `maps_embed_url`: o frontend volta a validar antes de o pôr num `src`.
     """
 
     wifi: WifiPublico
@@ -246,4 +248,5 @@ class RespostaInfo(BaseModel):
     telefone: str | None
     instagram: str | None
     maps_url: str | None
+    maps_embed_url: str | None
     horario: list[DiaDoHorario] | None

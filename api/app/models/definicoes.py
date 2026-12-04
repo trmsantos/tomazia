@@ -1,7 +1,7 @@
 """Definições do bar, em chave/valor.
 
-As sete chaves de `docs/ESPECIFICACAO.md` (`wifi_rede`, `wifi_password`,
-`horario`, `morada`, `telefone`, `instagram`, `maps_url`) são **dados**,
+As oito chaves de `docs/ESPECIFICACAO.md` (`wifi_rede`, `wifi_password`,
+`horario`, `morada`, `telefone`, `instagram`, `maps_url`, `maps_embed_url`) são **dados**,
 não colunas: é o que permite ao dono mudar a password do WiFi e ela
 aparecer no site público sem um deploy.
 """

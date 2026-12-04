@@ -62,6 +62,7 @@ CHAVE_MORADA = "morada"
 CHAVE_TELEFONE = "telefone"
 CHAVE_INSTAGRAM = "instagram"
 CHAVE_MAPS_URL = "maps_url"
+CHAVE_MAPS_EMBED_URL = "maps_embed_url"
 CHAVE_HORARIO = "horario"
 
 #: Uma linha do `JOIN` da ementa: as três colunas da categoria e as
@@ -77,6 +78,7 @@ CHAVES_PUBLICAS_DE_DEFINICOES: tuple[str, ...] = (
     CHAVE_TELEFONE,
     CHAVE_INSTAGRAM,
     CHAVE_MAPS_URL,
+    CHAVE_MAPS_EMBED_URL,
     CHAVE_HORARIO,
 )
 
@@ -220,7 +222,7 @@ def obter_galeria(sessao: Session) -> RespostaGaleria:
 
 
 def obter_info(sessao: Session) -> RespostaInfo:
-    """WiFi, morada, contactos e horário, das sete chaves publicadas.
+    """WiFi, morada, contactos e horário, das oito chaves publicadas.
 
     Uma consulta só, com as chaves do contrato no `WHERE`: o que não
     estiver nessa lista não sai, mesmo que esteja na tabela.
@@ -244,6 +246,7 @@ def obter_info(sessao: Session) -> RespostaInfo:
         telefone=_texto_ou_nulo(valores.get(CHAVE_TELEFONE)),
         instagram=_texto_ou_nulo(valores.get(CHAVE_INSTAGRAM)),
         maps_url=_texto_ou_nulo(valores.get(CHAVE_MAPS_URL)),
+        maps_embed_url=_texto_ou_nulo(valores.get(CHAVE_MAPS_EMBED_URL)),
         horario=_ler_horario(valores.get(CHAVE_HORARIO)),
     )
 
