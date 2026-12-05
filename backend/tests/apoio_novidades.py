@@ -60,6 +60,33 @@ def pedir(cliente: TestClient, **campos: Any) -> Any:
     )
 
 
+def confirmar(
+    cliente: TestClient, email: str = "ana@exemplo.pt", codigo: str = "123456"
+) -> Any:
+    return cliente.post(
+        "/novidades/confirmar",
+        json={"email": email, "codigo": codigo},
+        headers=CABECALHO_MUTACAO,
+    )
+
+
+def pedir_codigo(cliente: TestClient, **campos: Any) -> Any:
+    """Pede o código (espera 202) e devolve a resposta."""
+    resposta = pedir(cliente, **campos)
+    assert resposta.status_code == 202, resposta.text
+    return resposta
+
+
+def codigo_do_ultimo_email(emails: Any) -> str:
+    return codigo_do_corpo(emails.mensagens[-1].corpo)
+
+
+def token_do_ultimo_email(emails: Any) -> str:
+    achado = re.search(r"#(\S+)$", emails.mensagens[-1].corpo)
+    assert achado is not None, "o último email não tem ligação de cancelar"
+    return achado.group(1)
+
+
 def pendentes(motor: Engine) -> list[Any]:
     """Os pendentes, lidos por uma ligação nova."""
     from sqlalchemy import select

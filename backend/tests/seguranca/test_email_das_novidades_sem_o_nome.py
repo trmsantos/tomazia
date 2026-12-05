@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from tests.apoio_novidades import pedir, semear_cliente_inscrito
+from tests.apoio_novidades import (
+    codigo_do_ultimo_email,
+    confirmar,
+    pedir,
+    semear_cliente_inscrito,
+)
 
 if TYPE_CHECKING:
     from fastapi.testclient import TestClient
@@ -28,3 +33,16 @@ def test_nem_o_codigo_nem_o_ja_inscrito_levam_o_nome(
         texto = mensagem.assunto + "\n" + mensagem.corpo
         for proibido in (NOME_DE_SPAM, "http://spam", "iPhone"):
             assert proibido not in texto
+
+
+def test_as_boas_vindas_tambem_nao_levam_o_nome(
+    cliente: TestClient, emails_enviados: EnviadorEmMemoria
+) -> None:
+    assert pedir(cliente, nome=NOME_DE_SPAM).status_code == 202
+    codigo = codigo_do_ultimo_email(emails_enviados)
+
+    assert confirmar(cliente, codigo=codigo).status_code == 200
+
+    texto = emails_enviados.mensagens[-1].assunto + emails_enviados.mensagens[-1].corpo
+    for proibido in (NOME_DE_SPAM, "http://spam", "iPhone"):
+        assert proibido not in texto

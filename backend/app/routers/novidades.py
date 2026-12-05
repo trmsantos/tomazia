@@ -1,4 +1,4 @@
-"""`POST /novidades`: pedir o código de seis dígitos por email (P-02)."""
+"""`POST /novidades` e `POST /novidades/confirmar` (P-02)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,12 @@ from app.email import Enviador, obter_enviador
 from app.models.tipos import agora_utc
 from app.rede import ip_do_cliente
 from app.schemas.erros import RespostaDeErro
-from app.schemas.novidades import PedidoNovidades, RespostaNovidades
+from app.schemas.novidades import (
+    PedidoConfirmar,
+    PedidoNovidades,
+    RespostaConfirmar,
+    RespostaNovidades,
+)
 from app.services import novidades as servico
 from app.services.limites import hash_do_ip
 
@@ -40,3 +45,22 @@ def pedir_codigo(
     agora = agora_utc()
     servico.limpar_expirados(sessao, agora)
     return servico.pedir_codigo(sessao, pedido, ip_hash, enviador, agora)
+
+
+@router.post(
+    "/novidades/confirmar",
+    response_model=RespostaConfirmar,
+    responses={400: {"model": RespostaDeErro}, 429: {"model": RespostaDeErro}},
+)
+def confirmar(
+    pedido: PedidoConfirmar,
+    request: Request,
+    resposta: Response,
+    sessao: SessaoDaBD,
+    enviador: Annotated[Enviador, Depends(obter_enviador)],
+) -> RespostaConfirmar:
+    resposta.headers["Cache-Control"] = "no-store"
+    ip_hash = hash_do_ip(ip_do_cliente(request) or "")
+    agora = agora_utc()
+    servico.limpar_expirados(sessao, agora)
+    return servico.confirmar(sessao, pedido, ip_hash, enviador, agora)

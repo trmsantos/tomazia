@@ -10,13 +10,14 @@ O relógio é injetado (`agora`), como em `app.services.limites`.
 
 from __future__ import annotations
 
+import hmac
 import logging
 import math
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import ColumnElement, and_, delete, func, or_, select
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.config import obter_definicoes
@@ -26,12 +27,19 @@ from app.models.clientes import Cliente
 from app.models.novidades import (
     TIPO_BOAS_VINDAS,
     TIPO_CODIGO,
+    TIPO_CONFIRMACAO,
     InscricaoPendente,
     TentativaDeNovidades,
 )
-from app.schemas.novidades import PedidoNovidades, RespostaNovidades
+from app.schemas.novidades import (
+    PedidoConfirmar,
+    PedidoNovidades,
+    RespostaConfirmar,
+    RespostaNovidades,
+)
 from app.services.limites import hmac_com_etiqueta
-from app.services.novidades_entrada import validar_pedido
+from app.services.novidades_entrada import normalizar_email, validar_pedido
+from app.services.sql import linhas_afetadas
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +87,17 @@ MENSAGEM_LIMITE_DO_IP = (
 MENSAGEM_LIMITE_DO_EMAIL = "Já pediste vários códigos. Tenta outra vez daqui a pouco."
 MENSAGEM_LIMITE_TOTAL = (
     "Estamos a receber muitos pedidos neste momento. Tenta outra vez daqui a pouco."
+)
+
+#: Confirmar (desenho 7.4). Cinco erros apagam o pendente: com seis dígitos
+#: e cinco tentativas, adivinhar um código tem 5 hipóteses em 10^6.
+CONFIRMACOES_POR_IP_POR_HORA = 30
+TENTATIVAS_POR_CODIGO = 5
+MENSAGEM_CODIGO_INVALIDO = (
+    "Este código não serve. Confirma se o escreveste bem ou pede outro."
+)
+MENSAGEM_LIMITE_DE_CONFIRMACOES = (
+    "Já tentaste confirmar muitas vezes. Tenta outra vez daqui a pouco."
 )
 
 _RESPOSTA = RespostaNovidades(estado="codigo_enviado")
@@ -282,3 +301,125 @@ def pedir_codigo(
         sessao.commit()
         raise _falha_de_envio(erro) from None
     return _RESPOSTA
+
+
+def _codigo_invalido() -> ErroDaApi:
+    """O mesmo `400`, byte a byte, para os quatro casos (desenho 7.4)."""
+    return ErroDaApi(400, "codigo_invalido", MENSAGEM_CODIGO_INVALIDO)
+
+
+def _registar_confirmacao(sessao: Session, ip_hash: str, agora: datetime) -> None:
+    baldes = [
+        _Balde(
+            and_(
+                TentativaDeNovidades.tipo == TIPO_CONFIRMACAO,
+                TentativaDeNovidades.ip_hash == ip_hash,
+            ),
+            CONFIRMACOES_POR_IP_POR_HORA,
+            HORA,
+            MENSAGEM_LIMITE_DE_CONFIRMACOES,
+        )
+    ]
+    _exigir_vaga(sessao, baldes, agora, depois=False)
+    sessao.add(
+        TentativaDeNovidades(
+            tipo=TIPO_CONFIRMACAO, ip_hash=ip_hash, email_hash=None, criada_em=agora
+        )
+    )
+    sessao.commit()
+    _exigir_vaga(sessao, baldes, agora, depois=True)
+
+
+def confirmar(
+    sessao: Session,
+    pedido: PedidoConfirmar,
+    ip_hash: str,
+    enviador: Enviador,
+    agora: datetime,
+) -> RespostaConfirmar:
+    email = normalizar_email(pedido.email)
+    _registar_confirmacao(sessao, ip_hash, agora)
+
+    linha = sessao.execute(
+        select(InscricaoPendente).where(
+            InscricaoPendente.email == email,
+            InscricaoPendente.expira_em > agora,
+            InscricaoPendente.tentativas_falhadas < TENTATIVAS_POR_CODIGO,
+        )
+    ).scalar_one_or_none()
+    if linha is None:
+        raise _codigo_invalido()
+    identificador = linha.id
+    codigo_hash = linha.codigo_hash
+
+    if not hmac.compare_digest(hash_do_codigo(pedido.codigo), codigo_hash):
+        sessao.execute(
+            update(InscricaoPendente)
+            .where(
+                InscricaoPendente.id == identificador,
+                InscricaoPendente.tentativas_falhadas < TENTATIVAS_POR_CODIGO,
+            )
+            .values(tentativas_falhadas=InscricaoPendente.tentativas_falhadas + 1)
+        )
+        sessao.execute(
+            delete(InscricaoPendente).where(
+                InscricaoPendente.id == identificador,
+                InscricaoPendente.tentativas_falhadas >= TENTATIVAS_POR_CODIGO,
+            )
+        )
+        sessao.commit()
+        raise _codigo_invalido()
+
+    nome, telemovel = linha.nome, linha.telemovel
+    versao_termos, consentimento_em = linha.versao_termos, linha.consentimento_em
+    apagadas = linhas_afetadas(
+        sessao.execute(
+            delete(InscricaoPendente).where(
+                InscricaoPendente.id == identificador,
+                InscricaoPendente.codigo_hash == codigo_hash,
+                InscricaoPendente.expira_em > agora,
+                InscricaoPendente.tentativas_falhadas < TENTATIVAS_POR_CODIGO,
+            )
+        )
+    )
+    if apagadas == 0:
+        sessao.commit()
+        raise _codigo_invalido()
+
+    if sessao.scalar(select(Cliente.id).where(Cliente.email == email)) is not None:
+        sessao.commit()
+        return RespostaConfirmar(estado="inscrito")
+
+    token = secrets.token_urlsafe(32)
+    sessao.add(
+        Cliente(
+            nome=nome,
+            email=email,
+            telemovel=telemovel,
+            versao_termos=versao_termos,
+            consentimento_em=consentimento_em,
+            token_cancelar=token,
+            criado_em=agora,
+        )
+    )
+    sessao.add(
+        TentativaDeNovidades(
+            tipo=TIPO_BOAS_VINDAS,
+            ip_hash=ip_hash,
+            email_hash=hash_do_email(email),
+            criada_em=agora,
+        )
+    )
+    sessao.commit()
+
+    try:
+        enviador.enviar(
+            Mensagem(
+                para=email,
+                assunto=ASSUNTO_DE_BOAS_VINDAS,
+                corpo=CORPO_DE_BOAS_VINDAS.format(ligacao=ligacao_de_cancelar(token)),
+            )
+        )
+    except ErroDeEnvio as erro:
+        logger.warning("envio das boas-vindas falhou: %s", erro)
+    return RespostaConfirmar(estado="inscrito")

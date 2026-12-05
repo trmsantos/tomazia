@@ -362,6 +362,9 @@ CONTRATO_PUBLICO: dict[str, ContratoDeRota] = {
     "/fotos": ContratoDeRota(cache="no-store", metodos=frozenset({"POST"})),
     # P-02: pedir o código das novidades. Só `POST`, nunca em cache.
     "/novidades": ContratoDeRota(cache="no-store", metodos=frozenset({"POST"})),
+    "/novidades/confirmar": ContratoDeRota(
+        cache="no-store", metodos=frozenset({"POST"})
+    ),
 }
 
 #: Os caminhos públicos que respondem a GET — os que os testes de cache e
