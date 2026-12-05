@@ -6,7 +6,11 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from sqlalchemy import delete
+from sqlalchemy.orm import Session as SessaoOrm
 
+from app.email import ErroDeEnvio, Mensagem
+from app.models.novidades import InscricaoPendente
 from app.services.novidades import (
     ASSUNTO_DO_CODIGO,
     ASSUNTO_JA_INSCRITO,
@@ -75,6 +79,9 @@ def test_segundo_pedido_substitui_o_pendente_e_o_codigo_antigo(
     pedir(cliente)
     (antes,) = pendentes(motor)
     antes_hash = antes.codigo_hash
+    with SessaoOrm(motor) as outra:
+        outra.get(InscricaoPendente, antes.id).tentativas_falhadas = 3  # type: ignore[union-attr]
+        outra.commit()
 
     resposta = pedir(cliente, nome="Ana Nova")
 
@@ -169,7 +176,9 @@ def test_consentimento_que_nao_e_booleano_verdadeiro_e_422(
     assert pendentes(motor) == []
 
 
-def test_termos_antigos_409(cliente: TestClient, motor: Engine) -> None:
+def test_termos_antigos_409(
+    cliente: TestClient, motor: Engine, emails_enviados: EnviadorEmMemoria
+) -> None:
     resposta = pedir(cliente, versao_termos="1999-01-01")
 
     assert resposta.status_code == 409
@@ -178,6 +187,7 @@ def test_termos_antigos_409(cliente: TestClient, motor: Engine) -> None:
         "mensagem": MENSAGEM_TERMOS_DESATUALIZADOS,
     }
     assert pendentes(motor) == []
+    assert emails_enviados.mensagens == []
 
 
 def test_campo_desconhecido_422(cliente: TestClient) -> None:
@@ -197,11 +207,19 @@ def test_falha_do_envio_503_sem_pendente_e_sem_o_email_no_registo(
     emails_enviados: EnviadorEmMemoria,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    emails_enviados.falhar = True
+    vistos: list[str] = []
+    original = emails_enviados.enviar
+
+    def gravar_e_falhar(mensagem: Mensagem) -> None:
+        vistos.append(mensagem.corpo)
+        raise ErroDeEnvio("falha simulada")
+
+    emails_enviados.enviar = gravar_e_falhar  # type: ignore[method-assign]
 
     with caplog.at_level("DEBUG"):
         resposta = pedir(cliente)
 
+    emails_enviados.enviar = original  # type: ignore[method-assign]
     assert resposta.status_code == 503
     assert resposta.json() == {
         "erro": "envio_de_email_falhou",
@@ -209,21 +227,59 @@ def test_falha_do_envio_503_sem_pendente_e_sem_o_email_no_registo(
     }
     assert pendentes(motor) == []
     assert "ana@exemplo.pt" not in caplog.text
+    (corpo,) = vistos
+    assert codigo_do_corpo(corpo) not in caplog.text
     assert any(r.levelname == "WARNING" for r in caplog.records)
 
 
 def test_falha_do_envio_do_ja_inscrito_503(
     cliente: TestClient,
+    motor: Engine,
     sessao: Session,
     emails_enviados: EnviadorEmMemoria,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     semear_cliente_inscrito(sessao, "ana@exemplo.pt", "T" * 43)
     emails_enviados.falhar = True
 
-    resposta = pedir(cliente)
+    with caplog.at_level("DEBUG"):
+        resposta = pedir(cliente)
 
     assert resposta.status_code == 503
     assert resposta.json()["erro"] == "envio_de_email_falhou"
+    assert pendentes(motor) == []
+    assert any(r.levelname == "WARNING" for r in caplog.records)
+
+
+def test_limpeza_apos_falha_do_envio_so_apaga_a_linha_com_o_mesmo_hash(
+    cliente: TestClient, motor: Engine, emails_enviados: EnviadorEmMemoria
+) -> None:
+    def substituir_e_falhar(mensagem: Mensagem) -> None:
+        # Um pedido mais recente chega antes de este envio falhar.
+        with SessaoOrm(motor) as outra:
+            outra.execute(delete(InscricaoPendente))
+            outra.add(
+                InscricaoPendente(
+                    email="ana@exemplo.pt",
+                    nome="Mais Recente",
+                    telemovel=None,
+                    versao_termos="x",
+                    consentimento_em=T0,
+                    codigo_hash="0" * 64,
+                    tentativas_falhadas=0,
+                    expira_em=T0 + timedelta(minutes=15),
+                )
+            )
+            outra.commit()
+        raise ErroDeEnvio("falha simulada")
+
+    emails_enviados.enviar = substituir_e_falhar  # type: ignore[method-assign]
+
+    resposta = pedir(cliente)
+
+    assert resposta.status_code == 503
+    (sobrevivente,) = pendentes(motor)
+    assert sobrevivente.codigo_hash == "0" * 64
 
 
 def test_pendente_expirado_e_apagado_no_pedido_seguinte(

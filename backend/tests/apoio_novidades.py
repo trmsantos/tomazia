@@ -81,3 +81,44 @@ def codigo_do_corpo(corpo: str) -> str:
     achado = re.search(r"\b(\d{6})\b", corpo)
     assert achado is not None, "o corpo do email não tem um código de 6 dígitos"
     return achado.group(1)
+
+
+def semear_tentativas(
+    sessao: Session,
+    tipo: str,
+    quandos: list[datetime],
+    *,
+    ip_hash: str,
+    email_hashes: list[str | None] | None = None,
+) -> None:
+    """Grava uma linha de `tentativas_de_novidades` por instante em `quandos`.
+
+    `email_hashes`, quando dado, tem o mesmo tamanho de `quandos`; sem ele,
+    cada linha leva um `email_hash` próprio (`semente-<n>`), porque só o
+    isco é que não tem email.
+    """
+    from app.models.novidades import TentativaDeNovidades
+
+    if email_hashes is None:
+        email_hashes = [f"semente-{n}" for n in range(len(quandos))]
+    assert len(email_hashes) == len(quandos)
+    for quando, email_hash in zip(quandos, email_hashes, strict=True):
+        sessao.add(
+            TentativaDeNovidades(
+                tipo=tipo, ip_hash=ip_hash, email_hash=email_hash, criada_em=quando
+            )
+        )
+    sessao.commit()
+
+
+def contar(motor: Engine) -> int:
+    """Quantas linhas há em `tentativas_de_novidades`, por uma ligação nova."""
+    from sqlalchemy import func, select
+    from sqlalchemy.orm import Session as SessaoOrm
+
+    from app.models.novidades import TentativaDeNovidades
+
+    with SessaoOrm(motor) as sessao:
+        return (
+            sessao.scalar(select(func.count()).select_from(TentativaDeNovidades)) or 0
+        )

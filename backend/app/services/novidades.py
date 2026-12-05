@@ -11,17 +11,24 @@ O relógio é injetado (`agora`), como em `app.services.limites`.
 from __future__ import annotations
 
 import logging
+import math
 import secrets
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import obter_definicoes
 from app.email import Enviador, ErroDeEnvio, Mensagem
 from app.erros import ErroDaApi
 from app.models.clientes import Cliente
-from app.models.novidades import InscricaoPendente, TentativaDeNovidades
+from app.models.novidades import (
+    TIPO_BOAS_VINDAS,
+    TIPO_CODIGO,
+    InscricaoPendente,
+    TentativaDeNovidades,
+)
 from app.schemas.novidades import PedidoNovidades, RespostaNovidades
 from app.services.limites import hmac_com_etiqueta
 from app.services.novidades_entrada import validar_pedido
@@ -54,6 +61,24 @@ CORPO_DE_BOAS_VINDAS = (
 )
 MENSAGEM_ENVIO_FALHOU = (
     "Não conseguimos enviar o email agora. Tenta outra vez daqui a pouco."
+)
+
+#: Limites do desenho 7.3. Decisão A do Tomás (4 de dezembro de 2026): o
+#: total conta emails enviados, por isso o isco não conta para ele.
+CODIGOS_POR_IP_POR_HORA = 20
+CODIGOS_POR_EMAIL_POR_HORA = 3
+CODIGOS_POR_EMAIL_POR_DIA = 6
+EMAILS_POR_HORA = 50
+HORA = timedelta(hours=1)
+DIA = timedelta(hours=24)
+
+MENSAGEM_LIMITE_DO_IP = (
+    "Já foram pedidos muitos códigos a partir desta rede. "
+    "Tenta outra vez daqui a pouco."
+)
+MENSAGEM_LIMITE_DO_EMAIL = "Já pediste vários códigos. Tenta outra vez daqui a pouco."
+MENSAGEM_LIMITE_TOTAL = (
+    "Estamos a receber muitos pedidos neste momento. Tenta outra vez daqui a pouco."
 )
 
 _RESPOSTA = RespostaNovidades(estado="codigo_enviado")
@@ -89,15 +114,121 @@ def _falha_de_envio(erro: ErroDeEnvio) -> ErroDaApi:
     return ErroDaApi(503, "envio_de_email_falhou", MENSAGEM_ENVIO_FALHOU)
 
 
+@dataclass(frozen=True)
+class _Balde:
+    filtro: ColumnElement[bool]
+    limite: int
+    janela: timedelta
+    mensagem: str
+
+
+def _contar(sessao: Session, balde: _Balde, agora: datetime) -> int:
+    total = sessao.scalar(
+        select(func.count())
+        .select_from(TentativaDeNovidades)
+        .where(balde.filtro, TentativaDeNovidades.criada_em > agora - balde.janela)
+    )
+    return total or 0
+
+
+def _espera(sessao: Session, balde: _Balde, agora: datetime) -> int:
+    """Segundos até a mais antiga, dentro da janela, a deixar de contar."""
+    mais_antiga = sessao.scalar(
+        select(func.min(TentativaDeNovidades.criada_em)).where(
+            balde.filtro, TentativaDeNovidades.criada_em > agora - balde.janela
+        )
+    )
+    if mais_antiga is None:
+        return 1
+    return max(1, math.ceil((mais_antiga + balde.janela - agora).total_seconds()))
+
+
+def _baldes(ip_hash: str, email_hash: str | None) -> list[_Balde]:
+    """Por ordem de desempate: email, IP, total. Sem `email_hash` (isco), só o IP."""
+    do_ip = _Balde(
+        and_(
+            TentativaDeNovidades.tipo == TIPO_CODIGO,
+            TentativaDeNovidades.ip_hash == ip_hash,
+        ),
+        CODIGOS_POR_IP_POR_HORA,
+        HORA,
+        MENSAGEM_LIMITE_DO_IP,
+    )
+    if email_hash is None:
+        return [do_ip]
+    do_email = and_(
+        TentativaDeNovidades.tipo == TIPO_CODIGO,
+        TentativaDeNovidades.email_hash == email_hash,
+    )
+    total = or_(
+        and_(
+            TentativaDeNovidades.tipo == TIPO_CODIGO,
+            TentativaDeNovidades.email_hash.is_not(None),
+        ),
+        TentativaDeNovidades.tipo == TIPO_BOAS_VINDAS,
+    )
+    return [
+        _Balde(do_email, CODIGOS_POR_EMAIL_POR_HORA, HORA, MENSAGEM_LIMITE_DO_EMAIL),
+        _Balde(do_email, CODIGOS_POR_EMAIL_POR_DIA, DIA, MENSAGEM_LIMITE_DO_EMAIL),
+        do_ip,
+        _Balde(total, EMAILS_POR_HORA, HORA, MENSAGEM_LIMITE_TOTAL),
+    ]
+
+
+def _exigir_vaga(
+    sessao: Session, baldes: list[_Balde], agora: datetime, *, depois: bool
+) -> None:
+    """`429` se algum balde está cheio (`>=` antes de gravar, `>` depois)."""
+    pior: tuple[int, str] | None = None
+    for balde in baldes:
+        total = _contar(sessao, balde, agora)
+        cheio = total > balde.limite if depois else total >= balde.limite
+        if not cheio:
+            continue
+        espera = _espera(sessao, balde, agora)
+        if pior is None or espera > pior[0]:
+            pior = (espera, balde.mensagem)
+    if pior is not None:
+        segundos, mensagem = pior
+        raise ErroDaApi(
+            429,
+            "limite_de_codigos_excedido",
+            mensagem,
+            extra={"segundos_em_falta": segundos},
+            cabecalhos={"Retry-After": str(segundos)},
+        )
+
+
+def _registar_e_limitar(
+    sessao: Session,
+    ip_hash: str,
+    email_hash: str | None,
+    agora: datetime,
+) -> None:
+    """Leitura barata, `INSERT` + `commit`, recontagem: o padrão do ADR 0018."""
+    baldes = _baldes(ip_hash, email_hash)
+    _exigir_vaga(sessao, baldes, agora, depois=False)
+    sessao.add(
+        TentativaDeNovidades(
+            tipo=TIPO_CODIGO, ip_hash=ip_hash, email_hash=email_hash, criada_em=agora
+        )
+    )
+    sessao.commit()
+    _exigir_vaga(sessao, baldes, agora, depois=True)
+
+
 def pedir_codigo(
     sessao: Session,
     pedido: PedidoNovidades,
-    agora: datetime,
+    ip_hash: str,
     enviador: Enviador,
+    agora: datetime,
 ) -> RespostaNovidades:
     if pedido.website != "":
+        _registar_e_limitar(sessao, ip_hash, None, agora)
         return _RESPOSTA
     inscricao = validar_pedido(pedido)
+    _registar_e_limitar(sessao, ip_hash, hash_do_email(inscricao.email), agora)
 
     token = sessao.scalar(
         select(Cliente.token_cancelar).where(Cliente.email == inscricao.email)

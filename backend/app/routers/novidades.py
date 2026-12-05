@@ -36,8 +36,7 @@ def pedir_codigo(
     enviador: Annotated[Enviador, Depends(obter_enviador)],
 ) -> RespostaNovidades:
     resposta.headers["Cache-Control"] = "no-store"
-    # Task 8: o `ip_hash` passa a servir os limites.
-    _ip_hash = hash_do_ip(ip_do_cliente(request) or "")
+    ip_hash = hash_do_ip(ip_do_cliente(request) or "")
     agora = agora_utc()
     servico.limpar_expirados(sessao, agora)
-    return servico.pedir_codigo(sessao, pedido, agora, enviador)
+    return servico.pedir_codigo(sessao, pedido, ip_hash, enviador, agora)
