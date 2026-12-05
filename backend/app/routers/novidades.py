@@ -1,0 +1,43 @@
+"""`POST /novidades`: pedir o código de seis dígitos por email (P-02)."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response
+
+from app.dependencias import SessaoDaBD
+from app.email import Enviador, obter_enviador
+from app.models.tipos import agora_utc
+from app.rede import ip_do_cliente
+from app.schemas.erros import RespostaDeErro
+from app.schemas.novidades import PedidoNovidades, RespostaNovidades
+from app.services import novidades as servico
+from app.services.limites import hash_do_ip
+
+router = APIRouter(tags=["novidades"])
+
+
+@router.post(
+    "/novidades",
+    status_code=202,
+    response_model=RespostaNovidades,
+    responses={
+        409: {"model": RespostaDeErro},
+        429: {"model": RespostaDeErro},
+        503: {"model": RespostaDeErro},
+    },
+)
+def pedir_codigo(
+    pedido: PedidoNovidades,
+    request: Request,
+    resposta: Response,
+    sessao: SessaoDaBD,
+    enviador: Annotated[Enviador, Depends(obter_enviador)],
+) -> RespostaNovidades:
+    resposta.headers["Cache-Control"] = "no-store"
+    # Task 8: o `ip_hash` passa a servir os limites.
+    _ip_hash = hash_do_ip(ip_do_cliente(request) or "")
+    agora = agora_utc()
+    servico.limpar_expirados(sessao, agora)
+    return servico.pedir_codigo(sessao, pedido, agora, enviador)
