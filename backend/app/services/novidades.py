@@ -423,3 +423,12 @@ def confirmar(
     except ErroDeEnvio as erro:
         logger.warning("envio das boas-vindas falhou: %s", erro)
     return RespostaConfirmar(estado="inscrito")
+
+
+def cancelar(sessao: Session, token: str) -> None:
+    """Apaga o cliente com este token. Igual quer apague quer não (desenho 7.5).
+
+    Um erro da BD sobe: é `500`, nunca `204`.
+    """
+    sessao.execute(delete(Cliente).where(Cliente.token_cancelar == token))
+    sessao.commit()

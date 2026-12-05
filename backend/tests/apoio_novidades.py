@@ -70,6 +70,12 @@ def confirmar(
     )
 
 
+def cancelar(cliente: TestClient, token: str) -> Any:
+    return cliente.post(
+        "/novidades/cancelar", json={"token": token}, headers=CABECALHO_MUTACAO
+    )
+
+
 def pedir_codigo(cliente: TestClient, **campos: Any) -> Any:
     """Pede o código (espera 202) e devolve a resposta."""
     resposta = pedir(cliente, **campos)

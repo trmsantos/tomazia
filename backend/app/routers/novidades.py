@@ -1,4 +1,4 @@
-"""`POST /novidades` e `POST /novidades/confirmar` (P-02)."""
+"""`POST /novidades`, `/novidades/confirmar` e `/novidades/cancelar` (P-02)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from app.models.tipos import agora_utc
 from app.rede import ip_do_cliente
 from app.schemas.erros import RespostaDeErro
 from app.schemas.novidades import (
+    PedidoCancelar,
     PedidoConfirmar,
     PedidoNovidades,
     RespostaConfirmar,
@@ -64,3 +65,10 @@ def confirmar(
     agora = agora_utc()
     servico.limpar_expirados(sessao, agora)
     return servico.confirmar(sessao, pedido, ip_hash, enviador, agora)
+
+
+@router.post("/novidades/cancelar", status_code=204, response_class=Response)
+def cancelar(pedido: PedidoCancelar, sessao: SessaoDaBD) -> Response:
+    servico.limpar_expirados(sessao, agora_utc())
+    servico.cancelar(sessao, pedido.token)
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
