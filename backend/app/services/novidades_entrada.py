@@ -17,6 +17,9 @@ from app.schemas.novidades import VERSAO_DOS_TERMOS, PedidoNovidades
 
 MENSAGEM_NOME_EM_FALTA = "Escreve o teu nome."
 MENSAGEM_NOME_LONGO = "O nome tem no máximo 80 caracteres."
+MENSAGEM_NOME_COM_CARACTERES_INVALIDOS = (
+    "Escreve o teu nome só com letras, espaços e sinais comuns."
+)
 MENSAGEM_EMAIL_INVALIDO = (
     "Este email não parece completo. Confirma se está bem escrito."
 )
@@ -57,6 +60,10 @@ def normalizar_nome(valor: str) -> str:
         raise _invalido("nome", MENSAGEM_NOME_EM_FALTA)
     if len(nome) > _NOME_MAXIMO:
         raise _invalido("nome", MENSAGEM_NOME_LONGO)
+    # Controlo, formatação (bidi como U+202E), privados e por atribuir: o nome
+    # aparece na gestão e no CSV, onde estes viram o texto ou partem a linha.
+    if any(unicodedata.category(c).startswith("C") for c in nome):
+        raise _invalido("nome", MENSAGEM_NOME_COM_CARACTERES_INVALIDOS)
     return nome
 
 

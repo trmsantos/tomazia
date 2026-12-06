@@ -630,6 +630,9 @@ Erros (as frases do backend; o ecrã mostra a `mensagem`):
 
 - Consentimento: "Para te inscreveres, marca a caixa do consentimento."
 - Nome: "Escreve o teu nome."
+- Nome com caracteres de controlo ou invisíveis (categoria Unicode C*, como
+  U+202E): "Escreve o teu nome só com letras, espaços e sinais comuns." (frase
+  nova da revisão final da P-02, por validar pelo dominio-bar)
 - Email: "Este email não parece completo. Confirma se está bem escrito."
 - Telemóvel: "O telemóvel tem de ter 9 dígitos e começar por 91, 92, 93 ou 96."
 - Termos: "Os termos mudaram entretanto. Recarrega a página e tenta outra vez."
@@ -1007,6 +1010,7 @@ folha das novidades; a tabela da API ganha `POST /novidades/confirmar` e o
   - total: «Estamos a receber muitos pedidos neste momento. Tenta outra vez daqui a pouco.»
   - confirmações: «Já tentaste confirmar muitas vezes. Tenta outra vez daqui a pouco.»
   - nome longo: «O nome tem no máximo 80 caracteres.»
+- **Frase nova do nome com caracteres de controlo** (revisão final da P-02, F7; por validar pelo dominio-bar): «Escreve o teu nome só com letras, espaços e sinais comuns.»
 
 ### Em aberto
 

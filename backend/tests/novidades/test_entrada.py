@@ -8,6 +8,7 @@ from app.erros import ErroDaApi
 from app.schemas.novidades import VERSAO_DOS_TERMOS, PedidoNovidades
 from app.services.novidades_entrada import (
     MENSAGEM_EMAIL_INVALIDO,
+    MENSAGEM_NOME_COM_CARACTERES_INVALIDOS,
     MENSAGEM_NOME_EM_FALTA,
     MENSAGEM_NOME_LONGO,
     MENSAGEM_SEM_CONSENTIMENTO,
@@ -118,6 +119,11 @@ def test_nome_aparado() -> None:
         ("", MENSAGEM_NOME_EM_FALTA),
         ("   ", MENSAGEM_NOME_EM_FALTA),
         ("a" * 81, MENSAGEM_NOME_LONGO),
+        ("Ana\u202eavlis", MENSAGEM_NOME_COM_CARACTERES_INVALIDOS),
+        ("Ana\u200bSilva", MENSAGEM_NOME_COM_CARACTERES_INVALIDOS),
+        ("Ana\x00Silva", MENSAGEM_NOME_COM_CARACTERES_INVALIDOS),
+        ("Ana\tSilva", MENSAGEM_NOME_COM_CARACTERES_INVALIDOS),
+        ("Ana\nSilva", MENSAGEM_NOME_COM_CARACTERES_INVALIDOS),
     ],
 )
 def test_nome_recusado(entrada: str, mensagem: str) -> None:
@@ -128,6 +134,16 @@ def test_nome_recusado(entrada: str, mensagem: str) -> None:
         "dados_invalidos",
         "nome",
         mensagem,
+    )
+
+
+def test_nome_com_acentos_e_sinais_comuns_passa() -> None:
+    assert normalizar_nome("Ana-Maria d'Ávila Jr.") == "Ana-Maria d'Ávila Jr."
+
+
+def test_mensagem_do_nome_com_caracteres_invalidos() -> None:
+    assert MENSAGEM_NOME_COM_CARACTERES_INVALIDOS == (
+        "Escreve o teu nome só com letras, espaços e sinais comuns."
     )
 
 
