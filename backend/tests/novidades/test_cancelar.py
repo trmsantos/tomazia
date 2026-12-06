@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session as SessaoDaBD
 from sqlalchemy.orm import Session as SessaoOrm
 
 from app.models.clientes import Cliente
@@ -88,22 +89,65 @@ def test_token_curto_ou_longo_e_422(
     assert _clientes(motor) == antes
 
 
-def test_falha_da_bd_e_500_nunca_204(
-    motor: Engine, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def _http_sem_excecoes() -> Any:
     from fastapi.testclient import TestClient
-    from sqlalchemy.orm import Session as SessaoDaBD
 
     from app.main import criar_app
 
-    with TestClient(criar_app(), raise_server_exceptions=False) as http:
-        controlo = cancelar(http, "x" * 43)
-        assert controlo.status_code == 204
+    return TestClient(criar_app(), raise_server_exceptions=False)
 
-        def rebenta(*args: object, **kwargs: object) -> None:
+
+def test_falha_do_delete_do_cancelar_e_500_nunca_204(
+    motor: Engine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = SessaoDaBD.execute
+
+    def execute(self: Any, instrucao: Any, *args: Any, **kwargs: Any) -> Any:
+        # Só o `DELETE` do cancelar: a limpeza preguiçosa corre antes e passa.
+        tabela = getattr(instrucao, "table", None)
+        if getattr(tabela, "name", None) == Cliente.__tablename__:
             raise OperationalError("DELETE", {}, Exception("bd indisponivel"))
+        return original(self, instrucao, *args, **kwargs)
 
-        monkeypatch.setattr(SessaoDaBD, "execute", rebenta)
+    with _http_sem_excecoes() as http:
+        assert cancelar(http, "x" * 43).status_code == 204  # controlo
+        monkeypatch.setattr(SessaoDaBD, "execute", execute)
         resposta = cancelar(http, "x" * 43)
 
     assert resposta.status_code == 500
+
+
+def test_falha_do_commit_do_cancelar_e_500_nunca_204(
+    motor: Engine, sessao: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    semear_cliente_inscrito(sessao, "outra@exemplo.pt", "t" * 43)
+    antes = _clientes(motor)
+    original = SessaoDaBD.commit
+
+    chamadas: list[str] = []
+    em_cancelar = {"ativo": False}
+
+    def commit_do_cancelar(self: Any) -> None:
+        if em_cancelar["ativo"]:
+            chamadas.append("commit")
+            raise OperationalError("COMMIT", {}, Exception("bd indisponivel"))
+        original(self)
+
+    import app.services.novidades as servico
+
+    original_cancelar = servico.cancelar
+
+    def cancelar_marcado(sessao_: Any, token: str) -> None:
+        # A limpeza preguiçosa já correu: a partir daqui o `commit` falha.
+        em_cancelar["ativo"] = True
+        original_cancelar(sessao_, token)
+
+    monkeypatch.setattr(servico, "cancelar", cancelar_marcado)
+    monkeypatch.setattr(SessaoDaBD, "commit", commit_do_cancelar)
+
+    with _http_sem_excecoes() as http:
+        resposta = cancelar(http, "t" * 43)
+
+    assert resposta.status_code == 500
+    assert chamadas == ["commit"]
+    assert _clientes(motor) == antes
