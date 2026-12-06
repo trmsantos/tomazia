@@ -4,6 +4,7 @@
 - Estado: aceite (Tomás, 2026-11-30)
 - Nota da aprovação: nas palavras do Tomás, «a newsletter está aprovada, eu depois vejo como fica». Os pormenores (textos, limites) podem ainda mudar na P-02 e na P-04; o que mudar de decisão leva ADR novo.
 - Nota de 2026-12-04: o limite total passa de 60 a 50 emails por hora, e conta todos os emails do site. O remetente é `newsletter@bardatomazia.pt`, por `mail.bardatomazia.pt`:465 com SSL. O envio pela gestão é a P-06. Estes são pormenores que a nota da aprovação já admitia, e por isso não há ADR novo.
+- Nota de 2026-12-06: o tempo de resposta do `POST /novidades/confirmar` pode revelar que existe um pendente para um email (com pendente há uma comparação e uma escrita a mais). O risco é aceite: cada pendente dá no máximo 5 amostras antes de ser apagado, e cada IP no máximo 30 por hora.
 
 ## Contexto
 
