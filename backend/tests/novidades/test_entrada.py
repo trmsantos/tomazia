@@ -143,7 +143,7 @@ def test_nome_com_acentos_e_sinais_comuns_passa() -> None:
 
 def test_mensagem_do_nome_com_caracteres_invalidos() -> None:
     assert MENSAGEM_NOME_COM_CARACTERES_INVALIDOS == (
-        "Escreve o teu nome só com letras, espaços e sinais comuns."
+        "Escreve o teu nome só com letras, espaços e sinais comuns, sem caracteres escondidos."
     )
 
 

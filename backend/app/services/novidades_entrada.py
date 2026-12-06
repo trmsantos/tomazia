@@ -17,9 +17,7 @@ from app.schemas.novidades import VERSAO_DOS_TERMOS, PedidoNovidades
 
 MENSAGEM_NOME_EM_FALTA = "Escreve o teu nome."
 MENSAGEM_NOME_LONGO = "O nome tem no máximo 80 caracteres."
-MENSAGEM_NOME_COM_CARACTERES_INVALIDOS = (
-    "Escreve o teu nome só com letras, espaços e sinais comuns."
-)
+MENSAGEM_NOME_COM_CARACTERES_INVALIDOS = "Escreve o teu nome só com letras, espaços e sinais comuns, sem caracteres escondidos."
 MENSAGEM_EMAIL_INVALIDO = (
     "Este email não parece completo. Confirma se está bem escrito."
 )
