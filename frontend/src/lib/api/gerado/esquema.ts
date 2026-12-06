@@ -714,6 +714,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/novidades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pedir Codigo */
+        post: operations["pedir_codigo_novidades_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/novidades/cancelar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancelar */
+        post: operations["cancelar_novidades_cancelar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/novidades/confirmar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirmar */
+        post: operations["confirmar_novidades_confirmar_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -964,6 +1015,18 @@ export interface components {
             /** Preco Cent */
             preco_cent?: number;
         };
+        /** PedidoCancelar */
+        PedidoCancelar: {
+            /** Token */
+            token: string;
+        };
+        /** PedidoConfirmar */
+        PedidoConfirmar: {
+            /** Codigo */
+            codigo: string;
+            /** Email */
+            email: string;
+        };
         /** PedidoCriarCategoria */
         PedidoCriarCategoria: {
             /** Nome */
@@ -1065,6 +1128,30 @@ export interface components {
             /** Password Nova */
             password_nova: string;
         };
+        /** PedidoNovidades */
+        PedidoNovidades: {
+            /**
+             * Consentimento
+             * @enum {boolean}
+             */
+            consentimento: true;
+            /** Email */
+            email: string;
+            /** Nome */
+            nome: string;
+            /** Telemovel */
+            telemovel?: string | null;
+            /**
+             * Versao Termos
+             * @enum {string}
+             */
+            versao_termos: "2026-12-04";
+            /**
+             * Website
+             * @default
+             */
+            website: string;
+        };
         /**
          * PedidoOrdem
          * @description A lista completa de ids, na ordem pretendida, sem repetidos.
@@ -1139,12 +1226,21 @@ export interface components {
             /** Clientes */
             clientes: components["schemas"]["ClienteGestao"][];
         };
+        /** RespostaConfirmar */
+        RespostaConfirmar: {
+            /**
+             * Estado
+             * @constant
+             */
+            estado: "inscrito";
+        };
         /**
          * RespostaDeErro
          * @description `{"erro", "mensagem"}` da especificação, com dois opcionais.
          *
          *     - `campo`: o campo do corpo a que o erro se refere (422 e alguns 409).
-         *     - `segundos_em_falta`: só o `429 conta_bloqueada` do login.
+         *     - `segundos_em_falta`: os 429 com espera: `conta_bloqueada` do login e
+         *       os dos limites das fotos e das novidades (com `Retry-After`).
          */
         RespostaDeErro: {
             /** Campo */
@@ -1278,6 +1374,14 @@ export interface components {
             estado: components["schemas"]["EstadoFoto"];
             /** Id */
             id: number;
+        };
+        /** RespostaNovidades */
+        RespostaNovidades: {
+            /**
+             * Estado
+             * @constant
+             */
+            estado: "codigo_enviado";
         };
         /**
          * RespostaResumo
@@ -3135,6 +3239,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RespostaInfo"];
+                };
+            };
+        };
+    };
+    pedir_codigo_novidades_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoNovidades"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaNovidades"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description Corpo ou parâmetros inválidos: `erro` é `dados_invalidos` e `campo` diz qual o campo do corpo, quando se sabe. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+        };
+    };
+    cancelar_novidades_cancelar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoCancelar"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Corpo ou parâmetros inválidos: `erro` é `dados_invalidos` e `campo` diz qual o campo do corpo, quando se sabe. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+        };
+    };
+    confirmar_novidades_confirmar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoConfirmar"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaConfirmar"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description Corpo ou parâmetros inválidos: `erro` é `dados_invalidos` e `campo` diz qual o campo do corpo, quando se sabe. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RespostaDeErro"];
                 };
             };
         };
