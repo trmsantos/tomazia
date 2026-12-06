@@ -17,7 +17,6 @@ from app.email import ErroDeEnvio, Mensagem
 
 # Capturados à importação, antes de a fixture `_smtp_proibido` os trocar.
 SMTP_ORIGINAL = smtplib.SMTP
-SMTP_SSL_ORIGINAL = smtplib.SMTP_SSL
 construir_enviador_real = app.email.construir_enviador
 
 
