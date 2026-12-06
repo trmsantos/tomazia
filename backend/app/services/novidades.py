@@ -131,8 +131,9 @@ def limpar_expirados(sessao: Session, agora: datetime) -> None:
     sessao.commit()
 
 
-def _falha_de_envio(erro: ErroDeEnvio) -> ErroDaApi:
-    logger.warning("envio do código falhou: %s", erro)
+def _falha_de_envio(erro: ErroDeEnvio, o_que: str) -> ErroDaApi:
+    """`o_que` diz qual email falhou; nunca leva dados pessoais."""
+    logger.warning("envio %s falhou: %s", o_que, erro)
     return ErroDaApi(503, "envio_de_email_falhou", MENSAGEM_ENVIO_FALHOU)
 
 
@@ -310,7 +311,7 @@ def pedir_codigo(
         try:
             enviador.enviar(mensagem)
         except ErroDeEnvio as erro:
-            raise _falha_de_envio(erro) from None
+            raise _falha_de_envio(erro, "do «já inscrito»") from None
         return _RESPOSTA
 
     codigo = f"{secrets.randbelow(10**6):06d}"
@@ -348,7 +349,7 @@ def pedir_codigo(
             )
         )
         sessao.commit()
-        raise _falha_de_envio(erro) from None
+        raise _falha_de_envio(erro, "do código") from None
     return _RESPOSTA
 
 

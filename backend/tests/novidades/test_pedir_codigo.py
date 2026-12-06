@@ -230,6 +230,8 @@ def test_falha_do_envio_503_sem_pendente_e_sem_o_email_no_registo(
     (corpo,) = vistos
     assert codigo_do_corpo(corpo) not in caplog.text
     assert any(r.levelname == "WARNING" for r in caplog.records)
+    avisos = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert avisos == ["envio do código falhou: falha simulada"]
 
 
 def test_falha_do_envio_do_ja_inscrito_503(
@@ -248,7 +250,8 @@ def test_falha_do_envio_do_ja_inscrito_503(
     assert resposta.status_code == 503
     assert resposta.json()["erro"] == "envio_de_email_falhou"
     assert pendentes(motor) == []
-    assert any(r.levelname == "WARNING" for r in caplog.records)
+    avisos = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
+    assert avisos == ["envio do «já inscrito» falhou: falha simulada"]
 
 
 def test_limpeza_apos_falha_do_envio_so_apaga_a_linha_com_o_mesmo_hash(
