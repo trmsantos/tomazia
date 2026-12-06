@@ -142,6 +142,7 @@ def test_destinatario_recusado_e_erro_de_envio_sem_o_endereco(
         _smtp(servidor.porta).enviar(MENSAGEM)
     assert "ana@exemplo.pt" not in str(info.value)
     assert info.value.__cause__ is None
+    assert info.value.__suppress_context__ is True
 
 
 def test_ligacao_recusada_e_erro_de_envio(monkeypatch: pytest.MonkeyPatch) -> None:

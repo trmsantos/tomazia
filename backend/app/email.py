@@ -12,8 +12,9 @@ sobe como `ErroDeEnvio` para o chamador a tratar (regra 10: "não enviei" e
 
 Porque se levanta `from None`: uma exceção da `smtplib` pode trazer o
 endereço do destinatário (`SMTPRecipientsRefused`). O `ErroDeEnvio` leva só
-o nome da classe, e a causa original é descartada para o endereço não
-chegar aos registos por `__cause__` nem por `__context__` suprimido.
+o nome da classe, e a causa original fica suprimida (o `from None` deixa
+`__cause__` a `None` e põe `__suppress_context__`), para o endereço não
+chegar aos registos pelo rasto da exceção.
 
 O certificado do servidor é sempre verificado (`ssl.create_default_context()`).
 """
