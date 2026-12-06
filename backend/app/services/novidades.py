@@ -1,4 +1,4 @@
-"""Pedir o código das novidades por email (P-02, desenho 7.3 e 7.11).
+"""Novidades: pedir o código, confirmar, cancelar e limpar (P-02, desenho 7).
 
 O código nunca se guarda em claro, só o `hmac` (`codigo_hash`). O email da
 pessoa nunca vai para os registos: o `str` de um `ErroDeEnvio` é só o nome
