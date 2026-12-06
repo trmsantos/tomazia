@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import email as biblioteca_email
 import email.policy
+import logging
 import smtplib
 import socket
 import ssl
@@ -152,3 +153,37 @@ def test_ligacao_recusada_e_erro_de_envio(monkeypatch: pytest.MonkeyPatch) -> No
         porta = s.getsockname()[1]
     with pytest.raises(ErroDeEnvio):
         _smtp(porta).enviar(MENSAGEM)
+
+
+def test_quit_falhado_depois_do_envio_nao_e_erro_de_envio(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """F6: o email já foi aceite; um `QUIT` sem 221 não pode virar 503."""
+    monkeypatch.setattr(smtplib, "SMTP", SMTP_ORIGINAL)
+    monkeypatch.setattr(smtplib.SMTP, "starttls", lambda self, **_: (220, b""))
+    with (
+        caplog.at_level(logging.WARNING, logger="app.email"),
+        ServidorSmtpFalso(responder_mal_ao_quit=True) as servidor,
+    ):
+        _smtp(servidor.porta).enviar(MENSAGEM)
+
+    assert servidor.destinatarios == ["ana@exemplo.pt"]
+    avisos = [r for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(avisos) == 1
+    assert "ana@exemplo.pt" not in caplog.text
+    assert "utilizador-falso" not in caplog.text
+
+
+def test_falha_antes_do_envio_continua_erro_de_envio(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Controlo do F6: sem `send_message` aceite, a falha sobe."""
+    monkeypatch.setattr(smtplib, "SMTP", SMTP_ORIGINAL)
+    monkeypatch.setattr(smtplib.SMTP, "starttls", lambda self, **_: (220, b""))
+    with (
+        ServidorSmtpFalso(
+            recusar_destinatario=True, responder_mal_ao_quit=True
+        ) as servidor,
+        pytest.raises(ErroDeEnvio),
+    ):
+        _smtp(servidor.porta).enviar(MENSAGEM)

@@ -90,7 +90,10 @@ class _Manipulador(socketserver.StreamRequestHandler):
             elif comando == "RSET":
                 self._responder("250 ok")
             elif comando == "QUIT":
-                self._responder("221 adeus")
+                if estado.responder_mal_ao_quit:
+                    self._responder("451 4.3.0 falha no fim")
+                else:
+                    self._responder("221 adeus")
                 return
             else:
                 self._responder("502 comando desconhecido")
@@ -105,8 +108,14 @@ class _Servidor(socketserver.ThreadingTCPServer):
 class ServidorSmtpFalso:
     """Servidor SMTP falso em 127.0.0.1, porta escolhida pelo sistema."""
 
-    def __init__(self, *, recusar_destinatario: bool = False) -> None:
+    def __init__(
+        self,
+        *,
+        recusar_destinatario: bool = False,
+        responder_mal_ao_quit: bool = False,
+    ) -> None:
         self.recusar_destinatario = recusar_destinatario
+        self.responder_mal_ao_quit = responder_mal_ao_quit
         self.logins: list[tuple[str, str]] = []
         self.remetentes: list[str] = []
         self.destinatarios: list[str] = []

@@ -21,6 +21,7 @@ O certificado do servidor é sempre verificado (`ssl.create_default_context()`).
 
 from __future__ import annotations
 
+import logging
 import smtplib
 import ssl
 import uuid
@@ -36,6 +37,8 @@ from typing import Literal, NamedTuple, Protocol
 from pydantic import SecretStr
 
 from app.config import Definicoes, obter_definicoes
+
+logger = logging.getLogger(__name__)
 
 TIMEOUT_SMTP_SEGUNDOS = 10
 
@@ -128,7 +131,14 @@ class EnviadorSmtp:
         self._remetente = remetente
 
     def enviar(self, mensagem: Mensagem) -> None:
+        """Levanta `ErroDeEnvio`, exceto se a falha vier depois do envio.
+
+        Depois de o `send_message` voltar, o servidor já aceitou o email: uma
+        falha no `QUIT` (a saída do `with`) só fica num WARNING, sem dados
+        pessoais, para a pessoa não ver um 503 e pedir outro código.
+        """
         contexto = ssl.create_default_context()
+        enviado = False
         try:
             pronta = construir_mensagem(mensagem, self._remetente)
             if self._seguranca == "ssl":
@@ -140,6 +150,7 @@ class EnviadorSmtp:
                 ) as ligacao:
                     ligacao.login(self._utilizador, self._password.get_secret_value())
                     ligacao.send_message(pronta, to_addrs=[mensagem.para])
+                    enviado = True
             else:
                 with smtplib.SMTP(
                     self._servidor, self._porta, timeout=TIMEOUT_SMTP_SEGUNDOS
@@ -147,7 +158,14 @@ class EnviadorSmtp:
                     ligacao.starttls(context=contexto)
                     ligacao.login(self._utilizador, self._password.get_secret_value())
                     ligacao.send_message(pronta, to_addrs=[mensagem.para])
+                    enviado = True
         except (smtplib.SMTPException, OSError) as erro:
+            if enviado:
+                logger.warning(
+                    "email aceite, mas o fim da ligação SMTP falhou: %s",
+                    type(erro).__name__,
+                )
+                return
             raise ErroDeEnvio(type(erro).__name__) from None
 
 
