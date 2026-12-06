@@ -11,6 +11,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
+from app.email import endereco_sobrevive_ao_cabecalho
 from app.erros import ErroDaApi
 from app.schemas.novidades import VERSAO_DOS_TERMOS, PedidoNovidades
 
@@ -30,8 +31,11 @@ MENSAGEM_TERMOS_DESATUALIZADOS = (
 _NOME_MAXIMO = 80
 _EMAIL_MAXIMO = 254
 _LOCAL_MAXIMO = 64
-# Separam destinatários ou abrem formas "Nome <a@b>" / comentários.
-_EMAIL_PROIBIDOS = frozenset(',;<>"()[]')
+# Separam destinatários ou abrem formas "Nome <a@b>" / comentários; o «:»
+# abre um grupo e o «\\» escapa (S1 da revisão final da P-02).
+_EMAIL_PROIBIDOS = frozenset(',;<>"()[]:\\')
+# Abre uma encoded-word, que o `getaddresses` descodifica noutro endereço.
+_EMAIL_SEQUENCIAS_PROIBIDAS = ("=?",)
 _TELEMOVEL = re.compile(r"^9[1236][0-9]{7}$")
 
 
@@ -69,8 +73,14 @@ def normalizar_email(valor: str) -> str:
             raise _invalido("email", MENSAGEM_EMAIL_INVALIDO)
     if email.count("@") != 1:
         raise _invalido("email", MENSAGEM_EMAIL_INVALIDO)
+    if any(sequencia in email for sequencia in _EMAIL_SEQUENCIAS_PROIBIDAS):
+        raise _invalido("email", MENSAGEM_EMAIL_INVALIDO)
     local, dominio = email.split("@")
     if not local or len(local) > _LOCAL_MAXIMO or not dominio or "." not in dominio:
+        raise _invalido("email", MENSAGEM_EMAIL_INVALIDO)
+    # O mesmo endereço que o `smtplib` leria no `To`: um só, igual, sem
+    # defeitos (fora o do local não-ASCII, ver `app.email`).
+    if not endereco_sobrevive_ao_cabecalho(email):
         raise _invalido("email", MENSAGEM_EMAIL_INVALIDO)
     return email
 

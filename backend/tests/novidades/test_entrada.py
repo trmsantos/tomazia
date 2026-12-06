@@ -54,6 +54,12 @@ def test_email_normalizado(entrada: str, esperado: str) -> None:
         'a"b@x.pt',
         "a(b)@x.pt",
         "a[b]@x.pt",
+        "g0:a@x.pt",
+        "a@x.pt:",
+        "=?utf-8?q?a?=@x.pt",
+        "a\\@x.pt",
+        "a@x.pt.",
+        "a..b@x.pt",
     ],
 )
 def test_email_recusado(entrada: str) -> None:

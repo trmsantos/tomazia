@@ -24,6 +24,8 @@ import smtplib
 import ssl
 import uuid
 from datetime import UTC, datetime
+from email.errors import NonASCIILocalPartDefect
+from email.headerregistry import AddressHeader, HeaderRegistry
 from email.message import EmailMessage
 from email.policy import SMTP as POLITICA_SMTP
 from email.utils import format_datetime, make_msgid
@@ -53,15 +55,56 @@ class Enviador(Protocol):
         ...
 
 
+_REGISTO_DE_CABECALHOS = HeaderRegistry()
+
+
+def endereco_sobrevive_ao_cabecalho(endereco: str) -> bool:
+    """`True` se o analisador de cabeçalhos lê aqui um só endereço, igual.
+
+    O `smtplib` sem `to_addrs` tira os destinatários do `To` com o
+    `getaddresses`, que lê grupos («g0:a@b»), larga um «:» do fim e
+    descodifica encoded-words: um endereço que muda nesta leitura pode ir
+    parar a outra caixa. O único defeito aceite é o `NonASCIILocalPartDefect`
+    («joão@exemplo.pt»): o endereço volta igual, e o `smtplib` só o envia
+    com `SMTPUTF8`.
+    """
+    if "\r" in endereco or "\n" in endereco:
+        return False
+    try:
+        cabecalho = _REGISTO_DE_CABECALHOS("To", endereco)
+    except (ValueError, IndexError, TypeError):  # pragma: no cover - defensivo
+        return False
+    if not isinstance(cabecalho, AddressHeader):  # pragma: no cover - defensivo
+        return False
+    if any(not isinstance(d, NonASCIILocalPartDefect) for d in cabecalho.defects):
+        return False
+    if len(cabecalho.groups) != 1 or cabecalho.groups[0].display_name is not None:
+        return False
+    if len(cabecalho.addresses) != 1:
+        return False
+    unico = cabecalho.addresses[0]
+    return bool(unico.display_name == "" and unico.addr_spec == endereco)
+
+
 def construir_mensagem(mensagem: Mensagem, remetente: str) -> EmailMessage:
-    """Levanta `ValueError` se um cabeçalho tiver CR ou LF."""
-    resultado = EmailMessage(policy=POLITICA_SMTP)
-    resultado["From"] = remetente
-    resultado["To"] = mensagem.para
-    resultado["Subject"] = mensagem.assunto
-    resultado["Date"] = format_datetime(datetime.now(UTC))
-    resultado["Message-ID"] = make_msgid(domain=remetente.rpartition("@")[2])
-    resultado.set_content(mensagem.corpo)
+    """Levanta `ErroDeEnvio` se um cabeçalho tiver CR ou LF ou o `To` mudar.
+
+    O `To` tem de sobreviver à ida e volta pelo analisador de cabeçalhos
+    (`endereco_sobrevive_ao_cabecalho`). O `ValueError` da `email` vira
+    `ErroDeEnvio` `from None`, para o chamador tratar um só tipo.
+    """
+    if not endereco_sobrevive_ao_cabecalho(mensagem.para):
+        raise ErroDeEnvio("DestinatarioInvalido")
+    try:
+        resultado = EmailMessage(policy=POLITICA_SMTP)
+        resultado["From"] = remetente
+        resultado["To"] = mensagem.para
+        resultado["Subject"] = mensagem.assunto
+        resultado["Date"] = format_datetime(datetime.now(UTC))
+        resultado["Message-ID"] = make_msgid(domain=remetente.rpartition("@")[2])
+        resultado.set_content(mensagem.corpo)
+    except ValueError as erro:
+        raise ErroDeEnvio(type(erro).__name__) from None
     return resultado
 
 
@@ -84,9 +127,9 @@ class EnviadorSmtp:
         self._remetente = remetente
 
     def enviar(self, mensagem: Mensagem) -> None:
-        pronta = construir_mensagem(mensagem, self._remetente)
         contexto = ssl.create_default_context()
         try:
+            pronta = construir_mensagem(mensagem, self._remetente)
             if self._seguranca == "ssl":
                 with smtplib.SMTP_SSL(
                     self._servidor,
@@ -95,14 +138,14 @@ class EnviadorSmtp:
                     context=contexto,
                 ) as ligacao:
                     ligacao.login(self._utilizador, self._password.get_secret_value())
-                    ligacao.send_message(pronta)
+                    ligacao.send_message(pronta, to_addrs=[mensagem.para])
             else:
                 with smtplib.SMTP(
                     self._servidor, self._porta, timeout=TIMEOUT_SMTP_SEGUNDOS
                 ) as ligacao:
                     ligacao.starttls(context=contexto)
                     ligacao.login(self._utilizador, self._password.get_secret_value())
-                    ligacao.send_message(pronta)
+                    ligacao.send_message(pronta, to_addrs=[mensagem.para])
         except (smtplib.SMTPException, OSError) as erro:
             raise ErroDeEnvio(type(erro).__name__) from None
 
@@ -115,9 +158,9 @@ class EnviadorParaPasta:
         self._remetente = remetente
 
     def enviar(self, mensagem: Mensagem) -> None:
-        pronta = construir_mensagem(mensagem, self._remetente)
         agora = datetime.now(UTC).strftime("%Y%m%dT%H%M%S")
         try:
+            pronta = construir_mensagem(mensagem, self._remetente)
             self._pasta.mkdir(parents=True, exist_ok=True)
             (self._pasta / f"{agora}-{uuid.uuid4()}.eml").write_bytes(pronta.as_bytes())
         except OSError as erro:
