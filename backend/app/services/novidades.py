@@ -72,7 +72,10 @@ MENSAGEM_ENVIO_FALHOU = (
 )
 
 #: Limites do desenho 7.3. Decisão A do Tomás (4 de dezembro de 2026): o
-#: total conta emails enviados, por isso o isco não conta para ele.
+#: total conta emails enviados, por isso o isco não conta para ele. As
+#: boas-vindas nunca se recusam, por isso cada pendente vivo conta já no
+#: total, como umas boas-vindas reservadas: códigos e boas-vindas ficam em
+#: cerca de 50 por hora (revisão final, F2).
 CODIGOS_POR_IP_POR_HORA = 20
 CODIGOS_POR_EMAIL_POR_HORA = 3
 CODIGOS_POR_EMAIL_POR_DIA = 6
@@ -139,6 +142,8 @@ class _Balde:
     limite: int
     janela: timedelta
     mensagem: str
+    #: Conta também os pendentes vivos, como boas-vindas reservadas (F2).
+    reserva_pendentes: bool = False
 
 
 def _contar(sessao: Session, balde: _Balde, agora: datetime) -> int:
@@ -147,19 +152,44 @@ def _contar(sessao: Session, balde: _Balde, agora: datetime) -> int:
         .select_from(TentativaDeNovidades)
         .where(balde.filtro, TentativaDeNovidades.criada_em > agora - balde.janela)
     )
+    if balde.reserva_pendentes:
+        total = (total or 0) + (
+            sessao.scalar(
+                select(func.count())
+                .select_from(InscricaoPendente)
+                .where(InscricaoPendente.expira_em > agora)
+            )
+            or 0
+        )
     return total or 0
 
 
 def _espera(sessao: Session, balde: _Balde, agora: datetime) -> int:
-    """Segundos até a mais antiga, dentro da janela, a deixar de contar."""
+    """Segundos até a primeira linha a deixar de contar.
+
+    Uma tentativa deixa de contar quando sai da janela; um pendente
+    reservado, quando expira (se for confirmado, a reserva vira umas
+    boas-vindas, que contam a hora inteira).
+    """
+    candidatos: list[datetime] = []
     mais_antiga = sessao.scalar(
         select(func.min(TentativaDeNovidades.criada_em)).where(
             balde.filtro, TentativaDeNovidades.criada_em > agora - balde.janela
         )
     )
-    if mais_antiga is None:
+    if mais_antiga is not None:
+        candidatos.append(mais_antiga + balde.janela)
+    if balde.reserva_pendentes:
+        primeira_a_expirar = sessao.scalar(
+            select(func.min(InscricaoPendente.expira_em)).where(
+                InscricaoPendente.expira_em > agora
+            )
+        )
+        if primeira_a_expirar is not None:
+            candidatos.append(primeira_a_expirar)
+    if not candidatos:
         return 1
-    return max(1, math.ceil((mais_antiga + balde.janela - agora).total_seconds()))
+    return max(1, math.ceil((min(candidatos) - agora).total_seconds()))
 
 
 def _baldes(ip_hash: str, email_hash: str | None) -> list[_Balde]:
@@ -190,7 +220,13 @@ def _baldes(ip_hash: str, email_hash: str | None) -> list[_Balde]:
         _Balde(do_email, CODIGOS_POR_EMAIL_POR_HORA, HORA, MENSAGEM_LIMITE_DO_EMAIL),
         _Balde(do_email, CODIGOS_POR_EMAIL_POR_DIA, DIA, MENSAGEM_LIMITE_DO_EMAIL),
         do_ip,
-        _Balde(total, EMAILS_POR_HORA, HORA, MENSAGEM_LIMITE_TOTAL),
+        _Balde(
+            total,
+            EMAILS_POR_HORA,
+            HORA,
+            MENSAGEM_LIMITE_TOTAL,
+            reserva_pendentes=True,
+        ),
     ]
 
 

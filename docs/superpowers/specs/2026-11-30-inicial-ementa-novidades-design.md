@@ -379,7 +379,7 @@ tabela própria.
 | --- | --- | --- |
 | Pedidos de código por IP | 20 por hora | Numa noite de samba o grupo partilha o IP do WiFi do bar (aviso do dominio-bar na F3-05). 5 por hora, como nas fotos, deixava a sexta pessoa da mesa sem conseguir inscrever-se. |
 | Pedidos de código por email | 3 por hora e 6 por 24 horas | É o limite que impede o site de servir para encher a caixa de outra pessoa. |
-| Pedidos de código no total | 50 por hora (decidido pelo Tomás em 2026-12-04) | Protege a reputação do domínio e o limite de envios por hora do alojamento (pergunta 5, respondida). Conta todos os emails que o site envia: códigos, «já inscrito» e boas-vindas; as boas-vindas nunca se recusam, mas contam. Acima disto, alguém está a abusar. |
+| Pedidos de código no total | 50 por hora (decidido pelo Tomás em 2026-12-04) | Protege a reputação do domínio e o limite de envios por hora do alojamento (pergunta 5, respondida). Conta todos os emails que o site envia: códigos, «já inscrito» e boas-vindas; as boas-vindas nunca se recusam, por isso cada pendente vivo conta já como umas boas-vindas reservadas. Pior caso real: 51 emails por hora (ver a nota abaixo). Acima disto, alguém está a abusar. |
 | Validade de um código | 15 minutos | |
 | Tentativas por código | 5; à quinta errada o pendente apaga-se | 6 códigos por dia × 5 tentativas = 30 palpites em 10⁶ por email e por dia. |
 | Confirmações por IP | 30 por hora | Trava quem tente palpites contra vários pendentes ao mesmo tempo. |
@@ -389,6 +389,15 @@ tabela própria.
   `Retry-After`, como nas fotos.
 - O limite por email conta mesmo que o email já esteja inscrito; o 429 não diz
   nada sobre a inscrição.
+- O total (nota da revisão final da P-02, F2): um código novo só passa se os
+  códigos e «já inscrito» da última hora, as boas-vindas da última hora e os
+  pendentes vivos somarem menos de 50. Cada pendente vivo é umas boas-vindas
+  reservadas, porque as boas-vindas nunca se recusam; um código com o seu
+  pendente gasta duas unidades, e um pendente que expira sem confirmação
+  devolve a sua. Com todos confirmados, cabem cerca de 25 códigos e 25
+  boas-vindas por hora. O pior caso real numa hora é 51 emails (49 unidades
+  mais o código e a reserva do último pedido aceite), mais uma margem pequena
+  de pedidos concorrentes entre a recontagem e a gravação do pendente.
 - Os limites ficam em constantes de `app/services/novidades.py`, não no
   `.env`: mudam-se com um PR e um teste, não à mão no servidor.
 

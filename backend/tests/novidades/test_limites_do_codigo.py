@@ -291,3 +291,60 @@ def test_recontagem_das_confirmacoes_apanha_os_concorrentes(
     assert resposta.json()["segundos_em_falta"] == 3600
     assert contar(motor) == CONFIRMACOES_POR_IP_POR_HORA + 1
     assert emails_enviados.mensagens == []
+
+
+def _semear_pendentes(sessao: Session, quantos: int, expira_em: Any) -> None:
+    from app.models.novidades import InscricaoPendente
+
+    for n in range(quantos):
+        sessao.add(
+            InscricaoPendente(
+                email=f"pendente-{n}@exemplo.pt",
+                nome="Pendente de Exemplo",
+                telemovel=None,
+                versao_termos="v-teste",
+                consentimento_em=T0 - timedelta(minutes=5),
+                codigo_hash=f"hash-{n}",
+                tentativas_falhadas=0,
+                expira_em=expira_em,
+            )
+        )
+    sessao.commit()
+
+
+@pytest.mark.parametrize(
+    "pendentes_vivos,codigos,estado",
+    [(20, 30, 429), (20, 29, 202), (0, 49, 202), (50, 0, 429)],
+)
+def test_total_reserva_as_boas_vindas_dos_pendentes_vivos(
+    cliente: TestClient,
+    sessao: Session,
+    emails_enviados: EnviadorEmMemoria,
+    outro_ip: str,
+    pendentes_vivos: int,
+    codigos: int,
+    estado: int,
+) -> None:
+    """Cada pendente vivo pode ainda dar umas boas-vindas: conta já no total."""
+    _semear_pendentes(sessao, pendentes_vivos, T0 + timedelta(minutes=10))
+    semear_tentativas(
+        sessao, TIPO_CODIGO, [T0 - timedelta(minutes=5)] * codigos, ip_hash=outro_ip
+    )
+
+    resposta = pedir(cliente, email="rui@exemplo.pt")
+
+    assert resposta.status_code == estado, resposta.text
+    if estado == 429:
+        assert resposta.json()["mensagem"] == MENSAGEM_LIMITE_TOTAL
+        assert emails_enviados.mensagens == []
+
+
+def test_pendentes_expirados_nao_reservam(
+    cliente: TestClient, sessao: Session, outro_ip: str
+) -> None:
+    _semear_pendentes(sessao, 20, T0)
+    semear_tentativas(
+        sessao, TIPO_CODIGO, [T0 - timedelta(minutes=5)] * 30, ip_hash=outro_ip
+    )
+
+    assert pedir(cliente, email="rui@exemplo.pt").status_code == 202
