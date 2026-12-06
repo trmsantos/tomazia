@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from app.models.novidades import TIPO_BOAS_VINDAS, TIPO_CODIGO
+from app.models.novidades import TIPO_BOAS_VINDAS, TIPO_CODIGO, TIPO_CONFIRMACAO
 from app.services.limites import hash_do_ip
 from app.services.novidades import (
+    CODIGOS_POR_EMAIL_POR_HORA,
+    CONFIRMACOES_POR_IP_POR_HORA,
+    MENSAGEM_LIMITE_DE_CONFIRMACOES,
     MENSAGEM_LIMITE_DO_EMAIL,
     MENSAGEM_LIMITE_DO_IP,
     MENSAGEM_LIMITE_TOTAL,
@@ -17,6 +20,7 @@ from app.services.novidades import (
 )
 from tests.apoio_novidades import (
     T0,
+    confirmar,
     contar,
     fixar_relogio_novidades,
     pedir,
@@ -28,6 +32,8 @@ if TYPE_CHECKING:
     from fastapi.testclient import TestClient
     from sqlalchemy import Engine
     from sqlalchemy.orm import Session
+
+    from tests.apoio_email import EnviadorEmMemoria
 
 
 @pytest.fixture
@@ -195,3 +201,93 @@ def test_tentativas_com_mais_de_24h_sao_apagadas(
 
     # A de há 23 h fica, a de há 25 h vai-se embora; mais a deste pedido.
     assert contar(motor) == 2
+
+
+def _concorrentes_depois_da_leitura(
+    monkeypatch: pytest.MonkeyPatch,
+    motor: Engine,
+    tipo: str,
+    quantas: int,
+    *,
+    ip_hash: str,
+    email_hash: str | None,
+) -> None:
+    """Faz `_exigir_vaga(depois=False)` passar e só depois grava `quantas` linhas.
+
+    São os pedidos concorrentes que entram entre a leitura barata e o
+    `INSERT` deste pedido: só a recontagem (`depois=True`) os apanha.
+    """
+    from sqlalchemy.orm import Session as SessaoOrm
+
+    import app.services.novidades as servico
+
+    original = servico._exigir_vaga
+    feito = False
+
+    def espiao(sessao: Session, baldes: Any, agora: Any, *, depois: bool) -> None:
+        nonlocal feito
+        original(sessao, baldes, agora, depois=depois)
+        if not depois and not feito:
+            feito = True
+            with SessaoOrm(motor) as outra:
+                semear_tentativas(
+                    outra,
+                    tipo,
+                    [T0] * quantas,
+                    ip_hash=ip_hash,
+                    email_hashes=[email_hash] * quantas,
+                )
+
+    monkeypatch.setattr(servico, "_exigir_vaga", espiao)
+
+
+def test_recontagem_do_codigo_apanha_os_concorrentes(
+    cliente: TestClient,
+    motor: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    emails_enviados: EnviadorEmMemoria,
+    outro_ip: str,
+) -> None:
+    email_hash = hash_do_email("ana@exemplo.pt")
+    _concorrentes_depois_da_leitura(
+        monkeypatch,
+        motor,
+        TIPO_CODIGO,
+        CODIGOS_POR_EMAIL_POR_HORA,
+        ip_hash=outro_ip,
+        email_hash=email_hash,
+    )
+
+    resposta = pedir(cliente)
+
+    assert resposta.status_code == 429, resposta.text
+    assert resposta.json()["mensagem"] == MENSAGEM_LIMITE_DO_EMAIL
+    assert resposta.json()["segundos_em_falta"] == 3600
+    # As três concorrentes e a deste pedido, que fica gravada.
+    assert contar(motor) == CODIGOS_POR_EMAIL_POR_HORA + 1
+    assert emails_enviados.mensagens == []
+
+
+def test_recontagem_das_confirmacoes_apanha_os_concorrentes(
+    cliente: TestClient,
+    motor: Engine,
+    monkeypatch: pytest.MonkeyPatch,
+    emails_enviados: EnviadorEmMemoria,
+    ip: str,
+) -> None:
+    _concorrentes_depois_da_leitura(
+        monkeypatch,
+        motor,
+        TIPO_CONFIRMACAO,
+        CONFIRMACOES_POR_IP_POR_HORA,
+        ip_hash=ip,
+        email_hash=None,
+    )
+
+    resposta = confirmar(cliente)
+
+    assert resposta.status_code == 429, resposta.text
+    assert resposta.json()["mensagem"] == MENSAGEM_LIMITE_DE_CONFIRMACOES
+    assert resposta.json()["segundos_em_falta"] == 3600
+    assert contar(motor) == CONFIRMACOES_POR_IP_POR_HORA + 1
+    assert emails_enviados.mensagens == []

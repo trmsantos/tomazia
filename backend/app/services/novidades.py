@@ -218,18 +218,23 @@ def _exigir_vaga(
         )
 
 
-def _registar_e_limitar(
+def _registar(
     sessao: Session,
+    tipo: str,
     ip_hash: str,
     email_hash: str | None,
+    baldes: list[_Balde],
     agora: datetime,
 ) -> None:
-    """Leitura barata, `INSERT` + `commit`, recontagem: o padrão do ADR 0018."""
-    baldes = _baldes(ip_hash, email_hash)
+    """Leitura barata, `INSERT` + `commit`, recontagem: o padrão do ADR 0018.
+
+    A recontagem apanha os pedidos concorrentes que entraram entre a leitura
+    e o `INSERT`; a linha deste pedido fica gravada mesmo com o `429`.
+    """
     _exigir_vaga(sessao, baldes, agora, depois=False)
     sessao.add(
         TentativaDeNovidades(
-            tipo=TIPO_CODIGO, ip_hash=ip_hash, email_hash=email_hash, criada_em=agora
+            tipo=tipo, ip_hash=ip_hash, email_hash=email_hash, criada_em=agora
         )
     )
     sessao.commit()
@@ -244,10 +249,18 @@ def pedir_codigo(
     agora: datetime,
 ) -> RespostaNovidades:
     if pedido.website != "":
-        _registar_e_limitar(sessao, ip_hash, None, agora)
+        _registar(sessao, TIPO_CODIGO, ip_hash, None, _baldes(ip_hash, None), agora)
         return _RESPOSTA
     inscricao = validar_pedido(pedido)
-    _registar_e_limitar(sessao, ip_hash, hash_do_email(inscricao.email), agora)
+    email_hash = hash_do_email(inscricao.email)
+    _registar(
+        sessao,
+        TIPO_CODIGO,
+        ip_hash,
+        email_hash,
+        _baldes(ip_hash, email_hash),
+        agora,
+    )
 
     token = sessao.scalar(
         select(Cliente.token_cancelar).where(Cliente.email == inscricao.email)
@@ -308,8 +321,8 @@ def _codigo_invalido() -> ErroDaApi:
     return ErroDaApi(400, "codigo_invalido", MENSAGEM_CODIGO_INVALIDO)
 
 
-def _registar_confirmacao(sessao: Session, ip_hash: str, agora: datetime) -> None:
-    baldes = [
+def _baldes_da_confirmacao(ip_hash: str) -> list[_Balde]:
+    return [
         _Balde(
             and_(
                 TentativaDeNovidades.tipo == TIPO_CONFIRMACAO,
@@ -320,14 +333,6 @@ def _registar_confirmacao(sessao: Session, ip_hash: str, agora: datetime) -> Non
             MENSAGEM_LIMITE_DE_CONFIRMACOES,
         )
     ]
-    _exigir_vaga(sessao, baldes, agora, depois=False)
-    sessao.add(
-        TentativaDeNovidades(
-            tipo=TIPO_CONFIRMACAO, ip_hash=ip_hash, email_hash=None, criada_em=agora
-        )
-    )
-    sessao.commit()
-    _exigir_vaga(sessao, baldes, agora, depois=True)
 
 
 def confirmar(
@@ -338,7 +343,14 @@ def confirmar(
     agora: datetime,
 ) -> RespostaConfirmar:
     email = normalizar_email(pedido.email)
-    _registar_confirmacao(sessao, ip_hash, agora)
+    _registar(
+        sessao,
+        TIPO_CONFIRMACAO,
+        ip_hash,
+        None,
+        _baldes_da_confirmacao(ip_hash),
+        agora,
+    )
 
     linha = sessao.execute(
         select(InscricaoPendente).where(
