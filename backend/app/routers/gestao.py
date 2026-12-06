@@ -30,6 +30,7 @@ from fastapi.routing import APIRoute
 from app import envio
 from app.dependencias import IdDaBD, SessaoDaBD
 from app.models.admins import Admin
+from app.models.tipos import agora_utc
 from app.schemas.auth import RespostaAdmin
 from app.schemas.erros import RespostaDeErro
 from app.schemas.fotos import (
@@ -64,6 +65,7 @@ from app.services import definicoes as servico_definicoes
 from app.services import eventos as servico_eventos
 from app.services import fotos as servico
 from app.services import gestao as ementa
+from app.services import novidades as servico_novidades
 from app.services.auth import exigir_admin
 
 #: Nunca em cache: a foto que o dono acabou de rejeitar não pode continuar
@@ -466,6 +468,7 @@ def retirar_cartaz(id_evento: IdDaBD, sessao: SessaoDaBD) -> EventoGestao:
 @router.get("/resumo", response_model=RespostaResumo)
 def obter_resumo(sessao: SessaoDaBD) -> RespostaResumo:
     """Fotos pendentes, próximos eventos (até 3) e novos registos (7 dias)."""
+    servico_novidades.limpar_expirados(sessao, agora_utc())
     return servico_eventos.obter_resumo(sessao)
 
 
@@ -509,6 +512,7 @@ def substituir_definicoes(
 @router.get("/clientes", response_model=RespostaClientes)
 def listar_clientes(sessao: SessaoDaBD) -> RespostaClientes:
     """Do mais recente para o mais antigo, sem nenhuma credencial."""
+    servico_novidades.limpar_expirados(sessao, agora_utc())
     return servico_clientes.obter_clientes(sessao)
 
 
