@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 
+import { resolverAlvoDaApi, resolverPastaDoMedia } from "./alvos-locais";
 import { resolverUrlPublica } from "./url-publica";
 
 /**
@@ -32,7 +33,13 @@ const MARCA_DE_BUILD_PUBLICO = "TOMAZIA_PACOTE_PUBLICO";
  * (`./var/media`, relativo a `backend/`). Está escrito nos dois sítios e
  * não há como o derivar daqui: o `config.py` é Python e lê-se em runtime.
  */
-const MEDIA_EM_DESENVOLVIMENTO = resolve(__dirname, "..", "backend", "var", "media");
+const MEDIA_POR_OMISSAO = resolve(__dirname, "..", "backend", "var", "media");
+
+/**
+ * A pasta servida de facto: a de omissão, ou a de `TOMAZIA_MEDIA_DIR` quando se
+ * mede contra um backend semeado numa pasta temporária (`alvos-locais.ts`).
+ */
+const MEDIA_EM_DESENVOLVIMENTO = resolverPastaDoMedia(MEDIA_POR_OMISSAO);
 
 /** Os tipos que a lista branca do importador deixa entrar no `media/`. */
 const TIPOS_DE_IMAGEM: Record<string, string> = {
@@ -206,7 +213,9 @@ export default defineConfig(({ command }) => {
         // barra. Só em desenvolvimento e sem ganho de privilégio nenhum,
         // mas o emparelhamento tem de dizer o que parece dizer.
         "^/api/": {
-          target: "http://127.0.0.1:8070",
+          // `TOMAZIA_PORTA_DA_API` muda a porta só para medir contra um
+          // backend semeado à parte (F3-07, Task 8b; ver `alvos-locais.ts`).
+          target: resolverAlvoDaApi(),
           changeOrigin: false,
           rewrite: (caminho) => caminho.replace(/^\/api/, ""),
         },
