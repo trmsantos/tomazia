@@ -8,6 +8,7 @@ import { guardar } from "./apoio/capturas";
 import { fingirEmentaFixa } from "./apoio/ementa";
 import { fingirEventosFixos } from "./apoio/eventos";
 import {
+  ROTA_DA_GALERIA,
   ROTA_DE_MEDIA,
   abrirComGaleria,
   botaoDeTentarOutraVez,
@@ -116,6 +117,28 @@ test.describe("390 × 844", () => {
     );
   });
 
+  test("a carregar, o esqueleto", async ({ page }) => {
+    await fingirInfoFixo(page);
+    await fingirEmentaFixa(page);
+    await fingirEventosFixos(page, SEM_EVENTOS);
+    let libertar: () => void = () => undefined;
+    const retida = new Promise<void>((resolver) => {
+      libertar = resolver;
+    });
+    await page.route(ROTA_DA_GALERIA, async (rota) => {
+      await retida;
+      await rota.abort("failed");
+    });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: TEXTOS_DA_GALERIA.titulo })).toBeVisible();
+    await seccaoDaGaleria(page).scrollIntoViewIfNeeded();
+
+    await guardar("390-galeria-carregar", (caminho) =>
+      seccaoDaGaleria(page).screenshot({ path: caminho }),
+    );
+    libertar();
+  });
+
   test("a galeria vazia, o estado de lançamento", async ({ page }) => {
     await abrir(page, SEM_FOTOS);
     await expect(page.getByText(TEXTOS_DA_GALERIA.vazioTitulo)).toBeVisible();
@@ -142,6 +165,18 @@ test.describe("390 × 844", () => {
 
 test.describe("1024 × 768", () => {
   test.use({ viewport: { width: 1024, height: 1000 }, isMobile: false, hasTouch: false });
+
+  test("o foco visível na foto", async ({ page }) => {
+    await abrir(page, DEZ_FOTOS);
+    await faixa(page).getByRole("button").first().focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(faixa(page).getByRole("button").first()).toBeFocused();
+
+    await guardar("1024-galeria-foco", (caminho) =>
+      seccaoDaGaleria(page).screenshot({ path: caminho }),
+    );
+  });
 
   test("a primeira foto, com os botões nas margens", async ({ page }) => {
     await abrir(page, DEZ_FOTOS);

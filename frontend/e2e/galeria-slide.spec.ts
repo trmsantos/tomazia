@@ -135,6 +135,30 @@ test("ao fechar o Visualizador, o slide fica na foto onde ele terminou", async (
   await expect(faixa(page).getByRole("button").nth(2)).toBeFocused();
 });
 
+test("abrir e fechar o Visualizador na mesma foto não prende o slide", async ({ page }) => {
+  await abrir(page);
+
+  await faixa(page).getByRole("button").first().click();
+  await expect(dialogoAberto(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialogoAberto(page)).toBeHidden();
+
+  await deslizarPara(page, 3);
+  await expect(posicaoDoSlide(page, posicao(4, 10))).toBeVisible();
+  await botaoSeguinte(page).click();
+  await expect(posicaoDoSlide(page, posicao(5, 10))).toBeVisible();
+});
+
+test("com larguras fracionárias a última foto é a «Foto 10 de 10.»", async ({ page }) => {
+  await abrir(page);
+  await page.evaluate(() => {
+    document.documentElement.style.zoom = "0.97";
+  });
+
+  await deslizarPara(page, 9);
+  await expect(posicaoDoSlide(page, posicao(10, 10))).toBeVisible();
+});
+
 for (const largura of [360, 390]) {
   test(`a ${String(largura)} px a página não tem rolagem horizontal`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 844 });
@@ -167,11 +191,13 @@ test.describe("movimento", () => {
 test.describe("1024 × 768", () => {
   test.use({ viewport: { width: 1024, height: 768 }, isMobile: false, hasTouch: false });
 
-  test("os botões estão a 44 × 44 e a foto mede 480", async ({ page }) => {
+  test("os botões estão a 44 × 44 e a foto mede 472 (480 menos a folga do anel)", async ({
+    page,
+  }) => {
     await abrir(page);
 
     const foto = await faixa(page).getByRole("img").first().boundingBox();
-    expect(foto?.width).toBeCloseTo(480, 0);
+    expect(foto?.width).toBeCloseTo(472, 0);
     for (const botao of [botaoAnterior(page), botaoSeguinte(page)]) {
       const caixa = await botao.boundingBox();
       expect(caixa?.width).toBeGreaterThanOrEqual(44);
