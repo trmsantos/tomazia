@@ -21,7 +21,7 @@ from app.config import obter_definicoes
 from app.erros import registar_tratadores_de_erro
 from app.limite_do_corpo import LimiteDoCorpo
 from app.marca import GuardaXTomazia
-from app.routers import auth, fotos, gestao, publico, saude
+from app.routers import auth, fotos, gestao, novidades, publico, saude
 from app.schemas.erros import RespostaDeErro
 
 #: Instante, em UTC, em que este *processo* importou `app.main` — não em
@@ -137,6 +137,7 @@ def criar_app() -> FastAPI:
     aplicacao.include_router(saude.router)
     aplicacao.include_router(publico.router)
     aplicacao.include_router(fotos.router)
+    aplicacao.include_router(novidades.router)
     aplicacao.include_router(auth.router)
     aplicacao.include_router(gestao.router, prefix="/gestao", tags=["gestao"])
     return aplicacao
