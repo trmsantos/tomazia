@@ -467,9 +467,10 @@ test.describe("o Visualizador, num browser a sério", () => {
     await expect(visualizador).toBeHidden();
 
     await expect(
-      primeiraFoto,
-      "ao fechar, o foco volta ao botão da grelha que abriu o Visualizador (5.2)",
+      fotosDaGrelha(page).nth(1).getByRole("button"),
+      "ao fechar, o foco vai para a foto do slide onde o Visualizador terminou (F3-10, 6)",
     ).toBeFocused();
+    await expect(primeiraFoto).not.toBeFocused();
   });
 
   test("um gesto de arrastar na foto também navega", async ({ page }) => {

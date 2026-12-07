@@ -134,7 +134,7 @@ function ItemDoSlide({
   const [falhou, setFalhou] = useState(false);
 
   return (
-    <li className="w-full shrink-0 snap-center snap-always p-1">
+    <li className="w-full shrink-0 snap-center snap-always">
       {/* O botão herda o `alt` da `<img>` como nome acessível, sem
           `aria-label` próprio (3, 5.4) — exceto quando a imagem falha: aí
           não há `alt` nenhum para herdar (a caixa neutra é decorativa), e
@@ -144,7 +144,7 @@ function ItemDoSlide({
         type="button"
         tabIndex={focavel ? 0 : -1}
         aria-label={falhou ? altDaFoto(foto) : undefined}
-        className="block w-full rounded-pequeno bg-esqueleto"
+        className="block w-full rounded-pequeno bg-esqueleto focus-visible:-outline-offset-foco"
         onClick={onAbrir}
       >
         {falhou ? (
@@ -369,7 +369,7 @@ export function Galeria(): ReactElement {
                 onWheel={() => {
                   destinoRef.current = null;
                 }}
-                className="sem-barra-de-deslocamento order-first -m-1 flex w-full min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto motion-safe:scroll-smooth lg:order-none lg:w-auto lg:max-w-folha lg:flex-1"
+                className="sem-barra-de-deslocamento order-first flex w-full min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto motion-safe:scroll-smooth lg:order-none lg:w-auto lg:max-w-folha lg:flex-1"
               >
                 {fotos.map((foto, posicaoDaFoto) => (
                   <ItemDoSlide
@@ -407,7 +407,9 @@ export function Galeria(): ReactElement {
             </div>
           </div>
 
-          <div className="mx-auto max-w-coluna px-4 pt-3">{acaoDeEnviar}</div>
+          <div className="mx-auto max-w-coluna px-4 pt-3 lg:flex lg:justify-center">
+            {acaoDeEnviar}
+          </div>
         </>
       )}
 

@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { SEM_FOTOS, SETE_FOTOS, TEXTOS_DA_GALERIA } from "../src/testes/galeria";
+import { DEZ_FOTOS, SEM_FOTOS, TEXTOS_DA_GALERIA, posicao } from "../src/testes/galeria";
 import type { Galeria } from "../src/lib/api/publico";
 import { fingirInfoFixo } from "./apoio/cabecalho";
 import { guardar } from "./apoio/capturas";
 import { fingirEmentaFixa } from "./apoio/ementa";
 import { fingirEventosFixos } from "./apoio/eventos";
 import {
+  ROTA_DE_MEDIA,
   abrirComGaleria,
   botaoDeTentarOutraVez,
   fingirFalhaDaGaleria,
@@ -16,37 +17,106 @@ import {
 import { SEM_EVENTOS } from "../src/testes/eventos";
 
 /**
- * F3-05, 14 — as capturas que a revisão ui-ux abre.
+ * F3-10 — as capturas do slide, para a revisão ui-ux e para o PR (o
+ * `CLAUDE.md` obriga a capturas a 390 × 844 em alterações visuais).
  *
- * No padrão do `capturas-eventos.spec.ts`: não comparam com imagem de
- * referência, servem a revisão e o PR (o `CLAUDE.md` obriga a capturas a
- * 390 × 844 para qualquer alteração visual).
- *
- * **Duas decisões desta tarefa ficam por confirmar em cima de píxeis, não
- * em palavras** (18, "Perguntas e entregas"):
- *
- *  - o número de colunas a 1024 px (4.1) — três colunas dão fotos de
- *    ~205 px de lado, "é a `1024-galeria.png` que decide se a parede fica
- *    densa de mais ou se lê bem";
- *  - a ausência de um contador visível no 429 (9.2) — essa tem captura
- *    própria em `e2e/galeria.spec.ts` (16.5, ponto 5), não aqui.
- *
- * **O que estas capturas deixam passar:** tudo o que é movimento, estado
- * dinâmico e gesto — o Visualizador, o 429 composto, a redução no browser.
- * Isso é `e2e/galeria.spec.ts`.
+ * Não comparam com imagem de referência. As fotos são SVG de uma só cor, uma
+ * por ficheiro, servidos no lugar de `/media/**` (dados falsos): assim cada
+ * foto distingue-se à vista. O nome do ficheiro leva o número da foto.
  */
+
+const CORES = ["#6b4f3a", "#3a5f6b", "#6b3a55", "#4f6b3a", "#6b5f3a"];
+
+async function fingirFotosColoridas(pagina: Page): Promise<void> {
+  await pagina.route(ROTA_DE_MEDIA, async (rota) => {
+    const nome = new URL(rota.request().url()).pathname;
+    const numero = Number(/(\d+)/.exec(nome)?.[1] ?? "0");
+    const cor = CORES[numero % CORES.length] ?? "#444444";
+    await rota.fulfill({
+      status: 200,
+      contentType: "image/svg+xml",
+      body:
+        `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" ` +
+        `height="400" fill="${cor}"/></svg>`,
+    });
+  });
+}
 
 async function abrir(pagina: Page, corpo: Galeria): Promise<void> {
   await fingirInfoFixo(pagina);
   await fingirEmentaFixa(pagina);
   await fingirEventosFixos(pagina, SEM_EVENTOS);
   await abrirComGaleria(pagina, corpo);
+  // Depois do `abrirComGaleria`: a rota registada por último é a que vale.
+  await fingirFotosColoridas(pagina);
   await seccaoDaGaleria(pagina).scrollIntoViewIfNeeded();
   await pagina.waitForLoadState("networkidle");
 }
 
+function faixa(pagina: Page) {
+  return seccaoDaGaleria(pagina).getByRole("list");
+}
+
+async function deslizarPara(pagina: Page, n: number): Promise<void> {
+  await faixa(pagina).evaluate((lista, indice) => {
+    const itens = Array.from(lista.children) as HTMLElement[];
+    const primeiro = itens[0];
+    const alvo = itens[indice];
+    if (primeiro === undefined || alvo === undefined) throw new Error("item em falta");
+    lista.scrollTo({ left: alvo.offsetLeft - primeiro.offsetLeft, behavior: "instant" });
+  }, n);
+}
+
 test.describe("390 × 844", () => {
-  test("a galeria vazia, o estado de lançamento (4.3)", async ({ page }) => {
+  test("a primeira foto", async ({ page }) => {
+    await abrir(page, DEZ_FOTOS);
+    await expect(
+      page.getByRole("group", { name: "Fotos do bar" }).getByText(posicao(1, 10)),
+    ).toBeVisible();
+
+    await guardar("390-galeria-primeira", (caminho) =>
+      seccaoDaGaleria(page).screenshot({ path: caminho }),
+    );
+  });
+
+  test("a foto do meio, com os dois botões ativos", async ({ page }) => {
+    await abrir(page, DEZ_FOTOS);
+    await deslizarPara(page, 4);
+    await expect(
+      page.getByRole("group", { name: "Fotos do bar" }).getByText(posicao(5, 10)),
+    ).toBeVisible();
+
+    await guardar("390-galeria-meio", (caminho) =>
+      seccaoDaGaleria(page).screenshot({ path: caminho }),
+    );
+  });
+
+  test("a última foto", async ({ page }) => {
+    await abrir(page, DEZ_FOTOS);
+    await deslizarPara(page, 9);
+    await expect(
+      page.getByRole("group", { name: "Fotos do bar" }).getByText(posicao(10, 10)),
+    ).toBeVisible();
+
+    await guardar("390-galeria-ultima", (caminho) =>
+      seccaoDaGaleria(page).screenshot({ path: caminho }),
+    );
+  });
+
+  test("o foco visível na foto", async ({ page }) => {
+    await abrir(page, DEZ_FOTOS);
+    await page.keyboard.press("Tab");
+    await faixa(page).getByRole("button").first().focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(faixa(page).getByRole("button").first()).toBeFocused();
+
+    await guardar("390-galeria-foco", (caminho) =>
+      seccaoDaGaleria(page).screenshot({ path: caminho }),
+    );
+  });
+
+  test("a galeria vazia, o estado de lançamento", async ({ page }) => {
     await abrir(page, SEM_FOTOS);
     await expect(page.getByText(TEXTOS_DA_GALERIA.vazioTitulo)).toBeVisible();
 
@@ -55,14 +125,7 @@ test.describe("390 × 844", () => {
     );
   });
 
-  test("a grelha com fotos, e 'Ver mais fotos' (4.6)", async ({ page }) => {
-    await abrir(page, SETE_FOTOS);
-    await expect(page.getByRole("button", { name: TEXTOS_DA_GALERIA.verMaisFotos })).toBeVisible();
-
-    await guardar("390-galeria", (caminho) => seccaoDaGaleria(page).screenshot({ path: caminho }));
-  });
-
-  test("o erro, com o título presente por cima (4.5)", async ({ page }) => {
+  test("o erro, com o título presente por cima", async ({ page }) => {
     await fingirInfoFixo(page);
     await fingirEmentaFixa(page);
     await fingirEventosFixos(page, SEM_EVENTOS);
@@ -78,11 +141,13 @@ test.describe("390 × 844", () => {
 });
 
 test.describe("1024 × 768", () => {
-  test.use({ viewport: { width: 1024, height: 768 }, isMobile: false, hasTouch: false });
+  test.use({ viewport: { width: 1024, height: 1000 }, isMobile: false, hasTouch: false });
 
-  test("a grelha a três colunas — por confirmar em cima de píxeis (4.1)", async ({ page }) => {
-    await abrir(page, SETE_FOTOS);
+  test("a primeira foto, com os botões nas margens", async ({ page }) => {
+    await abrir(page, DEZ_FOTOS);
 
-    await guardar("1024-galeria", (caminho) => seccaoDaGaleria(page).screenshot({ path: caminho }));
+    await guardar("1024-galeria-primeira", (caminho) =>
+      seccaoDaGaleria(page).screenshot({ path: caminho }),
+    );
   });
 });
