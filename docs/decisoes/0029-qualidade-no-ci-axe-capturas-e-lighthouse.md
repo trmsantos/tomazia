@@ -1,7 +1,7 @@
 # 0029. Qualidade no CI: axe e capturas num job, Lighthouse a bloquear com o backend real
 
 - Data: 2026-12-07
-- Estado: proposta
+- Estado: aceite (Tomás, 2026-12-07)
 - Decidido pelo Tomás em 2026-12-07: pontos 1 e 2 abaixo. O resto é proposta do arquiteto, para o Tomás aceitar ou mudar.
 
 ## Contexto
@@ -18,11 +18,11 @@ A bateria Playwright inteira tem cerca de 50 ficheiros e 20 000 linhas. Corrê-l
 
 1. **(Tomás)** O CI ganha um job `e2e` que corre só os testes marcados com `@ci`: axe em cada página pública e de gestão, sem violações `serious` nem `critical` (Q-03), e uma captura 390×844 de cada ecrã, guardada como artefacto. O resto da bateria continua local.
 2. **(Tomás)** O Q-01 mede-se com Lighthouse CI (`@lhci/cli`, dependência nova) num job `lighthouse` que bloqueia o merge: 3 corridas, mediana do `largest-contentful-paint` ≤ 2500 ms.
-3. **(proposta)** O job `e2e` corre contra o servidor de desenvolvimento do Vite, com a API intercetada pelos mesmos `fingir*` dos e2e de hoje. Assim é determinista e cobre estados que uma base de dados só não tem (menu vazio, galeria sem fila). Não há Python neste job.
-4. **(proposta)** O job `lighthouse` mede o **build de produção** (`vite build` + `vite preview`) com o **backend real** (uvicorn) sobre uma base de dados de dados falsos, semeada por um script que vive em `backend/tests/` e por isso nunca chega ao servidor (S-12). Um LCP medido com a API intercetada, ou com a API a falhar, media um ecrã que ninguém vê. O `vite preview` herda o proxy de `/api` do `server.proxy`, e o plugin do `media/` passa a servir também no `preview`.
-5. **(proposta)** O throttling é o de omissão do Lighthouse para telemóvel: simulado (Lantern), 150 ms de RTT, cerca de 1,6 Mb/s e CPU 4×. É o perfil a que o Lighthouse chama "Slow 4G". É mais apertado do que "4G" e fica assim de propósito: não se afina o perfil para o critério passar.
-6. **(proposta)** O preview serve **sem compressão**, porque o `deploy/htaccess.exemplo` não liga `mod_deflate`. Se o Tomás confirmar que a dominios.pt comprime por omissão, o preview passa a comprimir igual. Até lá, mede-se o pior caso que o repositório garante.
-7. **(proposta)** Os relatórios do Lighthouse ficam em `filesystem` e sobem como artefacto. Nunca usam `temporary-public-storage`, que publica o relatório num serviço da Google.
+3. **(aceite)** O job `e2e` corre contra o servidor de desenvolvimento do Vite, com a API intercetada pelos mesmos `fingir*` dos e2e de hoje. Assim é determinista e cobre estados que uma base de dados só não tem (menu vazio, galeria sem fila). Não há Python neste job.
+4. **(aceite)** O job `lighthouse` mede o **build de produção** (`vite build` + `vite preview`) com o **backend real** (uvicorn) sobre uma base de dados de dados falsos, semeada por um script que vive em `backend/tests/` e por isso nunca chega ao servidor (S-12). Um LCP medido com a API intercetada, ou com a API a falhar, media um ecrã que ninguém vê. O `vite preview` herda o proxy de `/api` do `server.proxy`, e o plugin do `media/` passa a servir também no `preview`.
+5. **(aceite)** O throttling é o de omissão do Lighthouse para telemóvel: simulado (Lantern), 150 ms de RTT, cerca de 1,6 Mb/s e CPU 4×. É o perfil a que o Lighthouse chama "Slow 4G". É mais apertado do que "4G" e fica assim de propósito: não se afina o perfil para o critério passar.
+6. **(Tomás)** O preview serve **com gzip**, como a produção: o Tomás confirmou a 2026-12-07 que `https://new.bardatomazia.pt/` responde com `Content-Encoding: gzip`, apesar de o `deploy/htaccess.exemplo` não ligar o `mod_deflate` (é o alojamento que comprime). A compressão do preview usa o `node:zlib`, sem dependência nova.
+7. **(aceite)** Os relatórios do Lighthouse ficam em `filesystem` e sobem como artefacto. Nunca usam `temporary-public-storage`, que publica o relatório num serviço da Google.
 8. Os dois jobs entram no `needs` do `resumo`, que continua a ser o único check que decide.
 
 ## Consequências
