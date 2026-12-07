@@ -41,6 +41,10 @@ export const PASTAS_IGNORADAS = [
   ".impeccable",
   "playwright-report",
   "test-results",
+  // Os relatórios do `npm run lighthouse` (F3-07): HTML gerado, com classes
+  // do próprio Lighthouse. Sem isto, um `npm test` depois de medir falhava na
+  // varredura dos HTML da raiz.
+  ".lighthouseci",
 ];
 
 type OpcoesDeVarrimento = {
