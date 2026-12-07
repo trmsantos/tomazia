@@ -1,5 +1,5 @@
 /**
- * F3-05, secção 16.2 — a secção `<section id="galeria">`, com um cliente
+ * F3-05, secção 16.2, e F3-10 (o slide) — a secção `<section id="galeria">`, com um cliente
  * falso.
  *
  * Contrato que este ficheiro define e que `Galeria.tsx` tem de cumprir:
@@ -35,7 +35,7 @@
  * **Deixa passar:** tudo o que é layout — número de colunas, tamanho dos
  * quadrados. jsdom não mede nada disto; isso é `e2e/galeria.spec.ts`.
  */
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { RenderResult } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
@@ -47,12 +47,14 @@ import {
   FOTO_COM_LEGENDA,
   ID_DA_SECCAO,
   ID_DO_TITULO,
-  SEIS_FOTOS,
+  DEZ_FOTOS,
+  DOZE_FOTOS,
   SEM_FOTOS,
-  SETE_FOTOS,
   TEXTOS_DA_GALERIA,
   UMA_FOTO,
+  posicao,
 } from "../../testes/galeria";
+import type { FotoPublica } from "../../testes/galeria";
 import { Galeria, altDaFoto } from "./Galeria";
 
 vi.mock("../../lib/api/publico", () => ({ obterGaleria: vi.fn() }));
@@ -72,12 +74,21 @@ vi.mock("./VisualizadorDeFotos", () => ({
     fotos: { id: number }[];
     indiceAberto: number | null;
     aoFechar: () => void;
+    aoNavegar: (novoIndice: number) => void;
   }) => (
     <div
       data-testid="visualizador-mock"
       data-indice={String(propriedades.indiceAberto)}
       data-total={String(propriedades.fotos.length)}
     >
+      <button
+        type="button"
+        onClick={() => {
+          propriedades.aoNavegar(6);
+        }}
+      >
+        navegar para a sétima (mock)
+      </button>
       <button type="button" onClick={propriedades.aoFechar}>
         fechar o visualizador (mock)
       </button>
@@ -147,26 +158,21 @@ beforeEach(() => {
 });
 
 describe("o <h2> está sempre presente (a galeria nunca desaparece, 2.1)", () => {
-  it("a carregar: <h2> mais seis quadrados aria-hidden, numa região aria-busy", async () => {
+  it("a carregar: <h2> mais o esqueleto do slide, numa região aria-busy, sem botões", () => {
     clienteFalso();
     render(<Galeria />);
 
     expect(screen.getByRole("heading", { name: TEXTOS_DA_GALERIA.titulo })).toBeInTheDocument();
 
-    const regiao = seccao();
-    const grelha = within(regiao).getByRole("list", { hidden: true });
-    expect(grelha).toHaveAttribute("aria-busy", "true");
-
-    const quadrados = within(regiao).getAllByRole("listitem", { hidden: true });
-    expect(quadrados).toHaveLength(6);
-    for (const quadrado of quadrados) {
-      expect(quadrado).toHaveAttribute("aria-hidden", "true");
+    const regiao = seccao().querySelector('[aria-busy="true"]');
+    expect(regiao).not.toBeNull();
+    for (const filho of Array.from(regiao?.querySelectorAll("div") ?? [])) {
+      if (filho.className.includes("bg-esqueleto") || filho.className.includes("min-h-toque")) {
+        expect(filho).toHaveAttribute("aria-hidden", "true");
+      }
     }
-
-    expect(
-      screen.queryByRole("button", { name: TEXTOS_DA_GALERIA.enviarUmaFoto }),
-      "a carregar não há nada para enviar ainda — o botão só chega com a resposta",
-    ).toBeNull();
+    expect(regiao?.querySelector("button, img, [tabindex]")).toBeNull();
+    expect(within(seccao()).queryByRole("list", { hidden: true })).toBeNull();
   });
 
   it("zero fotos: <h2> mais o EstadoVazio, com o botão SECUNDÁRIO (emenda de 4.3)", async () => {
@@ -221,56 +227,374 @@ describe("o <h2> está sempre presente (a galeria nunca desaparece, 2.1)", () =>
   });
 });
 
-describe("a grelha, de uma a seis fotos", () => {
-  it("uma foto: o botão 'Enviar uma foto' aparece no topo, e há um item na grelha", async () => {
-    await comResposta(UMA_FOTO);
+/**
+ * Como o slide decide a foto atual em jsdom: o índice vive em estado; os
+ * botões e as setas mudam-no e chamam `scrollTo({ left })` na faixa; o gesto
+ * (scroll nativo) lê-se do `scrollLeft` dividido pelo passo entre itens
+ * (`offsetLeft`), no evento `scroll`. O jsdom não faz layout, por isso aqui o
+ * `offsetLeft` é simulado (100 px por item) e o gesto é um `scrollLeft`
+ * escrito à mão seguido de `fireEvent.scroll`.
+ */
+const PASSO = 100;
 
-    expect(
-      screen.getByRole("button", { name: TEXTOS_DA_GALERIA.enviarUmaFoto }),
-    ).toBeInTheDocument();
-    expect(within(seccao()).getAllByRole("listitem")).toHaveLength(1);
+let chamadasDeScrollTo: ScrollToOptions[] = [];
+
+beforeEach(() => {
+  chamadasDeScrollTo = [];
+  Object.defineProperty(HTMLElement.prototype, "scrollTo", {
+    configurable: true,
+    writable: true,
+    value(opcoes: ScrollToOptions) {
+      chamadasDeScrollTo.push(opcoes);
+    },
   });
-
-  it("exatamente seis fotos: seis itens, e nenhum 'Ver mais fotos'", async () => {
-    await comResposta(SEIS_FOTOS);
-
-    expect(within(seccao()).getAllByRole("listitem")).toHaveLength(6);
-    expect(screen.queryByRole("button", { name: TEXTOS_DA_GALERIA.verMaisFotos })).toBeNull();
+  Object.defineProperty(HTMLLIElement.prototype, "offsetLeft", {
+    configurable: true,
+    get(this: HTMLLIElement) {
+      return Array.from(this.parentElement?.children ?? []).indexOf(this) * PASSO;
+    },
   });
 });
 
-describe("mais de seis fotos: o corte, e 'Ver mais fotos' sem pedido novo", () => {
-  it("sete fotos mostram exatamente seis, mais o botão", async () => {
-    await comResposta(SETE_FOTOS);
+function faixa(): HTMLElement {
+  return within(seccao()).getByRole("list");
+}
 
-    expect(within(seccao()).getAllByRole("listitem")).toHaveLength(6);
-    expect(
-      screen.getByRole("button", { name: TEXTOS_DA_GALERIA.verMaisFotos }),
-    ).toBeInTheDocument();
+function botaoAnterior(): HTMLElement {
+  return screen.getByRole("button", { name: TEXTOS_DA_GALERIA.fotoAnterior });
+}
+
+function botaoSeguinte(): HTMLElement {
+  return screen.getByRole("button", { name: TEXTOS_DA_GALERIA.fotoSeguinte });
+}
+
+/** O gesto: o scroll nativo assentou no item `n` (a partir de 0). */
+function deslizarPara(n: number): void {
+  const lista = faixa();
+  Object.defineProperty(lista, "scrollLeft", { configurable: true, value: n * PASSO });
+  fireEvent.scroll(lista);
+}
+
+function posicaoLida(): string {
+  return within(seccao()).getByText(/^Foto \d+ de \d+\.$/).textContent ?? "";
+}
+
+describe("o slide, de uma a dez fotos", () => {
+  it("uma foto: o slide, a posição «Foto 1 de 1.» e os dois botões em aria-disabled", async () => {
+    await comResposta(UMA_FOTO);
+
+    expect(within(faixa()).getAllByRole("listitem")).toHaveLength(1);
+    expect(posicaoLida()).toBe(posicao(1, 1));
+    expect(botaoAnterior()).toHaveAttribute("aria-disabled", "true");
+    expect(botaoSeguinte()).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("carregar em 'Ver mais fotos' revela a sétima sem um segundo pedido de rede", async () => {
-    await comResposta(SETE_FOTOS);
+  it("o grupo tem o nome «Fotos do bar» e a descrição de função «slide»", async () => {
+    await comResposta(DEZ_FOTOS);
 
-    fireEvent.click(screen.getByRole("button", { name: TEXTOS_DA_GALERIA.verMaisFotos }));
-
-    await waitFor(() => {
-      expect(within(seccao()).getAllByRole("listitem")).toHaveLength(7);
-    });
-    expect(
-      pedir,
-      "os dados já estavam todos em memória — não há razão nenhuma para um GET novo (4.6)",
-    ).toHaveBeenCalledTimes(1);
+    const grupo = screen.getByRole("group", { name: "Fotos do bar" });
+    expect(grupo).toHaveAttribute("aria-roledescription", "slide");
   });
 
-  it("depois de 'Ver mais fotos', o botão desaparece — não há 'ver menos'", async () => {
-    await comResposta(SETE_FOTOS);
+  it("a faixa tem as classes de scroll-snap e nenhum elemento do slide leva style", async () => {
+    await comResposta(DEZ_FOTOS);
 
-    fireEvent.click(screen.getByRole("button", { name: TEXTOS_DA_GALERIA.verMaisFotos }));
+    for (const classe of [
+      "snap-x",
+      "snap-mandatory",
+      "overflow-x-auto",
+      "motion-safe:scroll-smooth",
+    ]) {
+      expect(faixa()).toHaveClass(classe);
+    }
+    expect(
+      seccao().querySelectorAll("[style]"),
+      "CSP style-src 'self': nenhum elemento do slide pode ter style inline",
+    ).toHaveLength(0);
+  });
 
-    await waitFor(() => {
-      expect(screen.queryByRole("button", { name: TEXTOS_DA_GALERIA.verMaisFotos })).toBeNull();
+  it("dez fotos: dez itens, sem «Ver mais fotos»", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    expect(within(faixa()).getAllByRole("listitem")).toHaveLength(10);
+    expect(posicaoLida()).toBe(posicao(1, 10));
+    expect(screen.queryByRole("button", { name: TEXTOS_DA_GALERIA.verMaisFotos })).toBeNull();
+  });
+
+  it("doze fotos: só as dez primeiras (as mais recentes) entram no slide e no Visualizador", async () => {
+    await comResposta(DOZE_FOTOS);
+
+    expect(within(faixa()).getAllByRole("listitem")).toHaveLength(10);
+    expect(within(faixa()).getAllByRole("img")).toHaveLength(10);
+    expect(posicaoLida()).toBe(posicao(1, 10));
+    expect(screen.queryByRole("button", { name: TEXTOS_DA_GALERIA.verMaisFotos })).toBeNull();
+    expect(screen.getByTestId("visualizador-mock")).toHaveAttribute("data-total", "10");
+  });
+
+  it("«Enviar uma foto» fica por baixo do slide e da posição", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    const enviar = screen.getByRole("button", { name: TEXTOS_DA_GALERIA.enviarUmaFoto });
+    const lista = faixa();
+    expect(
+      lista.compareDocumentPosition(enviar) & Node.DOCUMENT_POSITION_FOLLOWING,
+      "o botão de enviar vem depois da faixa no DOM",
+    ).toBeTruthy();
+    expect(enviar.className).not.toMatch(/\bbg-acao\b/);
+    expect(
+      screen.getByText(posicao(1, 10)).compareDocumentPosition(enviar) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
+
+describe("a posição «Foto n de m.»", () => {
+  it("tem aria-live=polite e aria-atomic=true, e não é role=status", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    const linha = screen.getByText(posicao(1, 10));
+    expect(linha).toHaveAttribute("aria-live", "polite");
+    expect(linha).toHaveAttribute("aria-atomic", "true");
+    expect(linha).not.toHaveAttribute("role", "status");
+  });
+});
+
+describe("as três vias levam à mesma foto (critério 2)", () => {
+  it("o botão «Foto seguinte»: foto 2, scrollTo ao passo do segundo item, foco no botão", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    botaoSeguinte().focus();
+    fireEvent.click(botaoSeguinte());
+
+    expect(posicaoLida()).toBe(posicao(2, 10));
+    expect(chamadasDeScrollTo).toEqual([{ left: PASSO }]);
+    expect(
+      chamadasDeScrollTo[0],
+      "sem behavior: o motion-safe:scroll-smooth da faixa decide (3.4)",
+    ).not.toHaveProperty("behavior");
+    expect(botaoSeguinte()).toHaveFocus();
+  });
+
+  it("a seta ArrowRight na faixa: foto 2", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    fireEvent.keyDown(faixa(), { key: "ArrowRight" });
+
+    expect(posicaoLida()).toBe(posicao(2, 10));
+    expect(chamadasDeScrollTo).toEqual([{ left: PASSO }]);
+  });
+
+  it("a seta ArrowRight com o foco no botão da foto: foto 2 e o foco não se move", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    const botaoDaFoto = within(faixa()).getAllByRole("button")[0] as HTMLElement;
+    botaoDaFoto.focus();
+    fireEvent.keyDown(botaoDaFoto, { key: "ArrowRight" });
+
+    expect(posicaoLida()).toBe(posicao(2, 10));
+    expect(botaoDaFoto).toHaveFocus();
+  });
+
+  it("o gesto (scroll nativo até ao segundo item): foto 2, sem scrollTo", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    deslizarPara(1);
+
+    expect(posicaoLida()).toBe(posicao(2, 10));
+    expect(chamadasDeScrollTo, "o gesto já moveu a faixa, o código não a mexe outra vez").toEqual(
+      [],
+    );
+  });
+
+  it("depois do gesto, o botão seguinte leva à foto 3 e a seta anterior volta à 2", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    deslizarPara(1);
+    fireEvent.click(botaoSeguinte());
+    expect(posicaoLida()).toBe(posicao(3, 10));
+
+    fireEvent.keyDown(faixa(), { key: "ArrowLeft" });
+    expect(posicaoLida()).toBe(posicao(2, 10));
+  });
+
+  it("um scroll a meio caminho entre duas fotos não muda a posição anunciada", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    const lista = faixa();
+    Object.defineProperty(lista, "scrollLeft", { configurable: true, value: PASSO / 2 });
+    fireEvent.scroll(lista);
+
+    expect(posicaoLida()).toBe(posicao(1, 10));
+  });
+
+  it("durante um deslize pedido pelo botão, os scrolls intermédios não repõem a foto antiga", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    fireEvent.click(botaoSeguinte());
+    deslizarPara(0);
+    expect(posicaoLida()).toBe(posicao(2, 10));
+
+    deslizarPara(1);
+    expect(posicaoLida()).toBe(posicao(2, 10));
+  });
+});
+
+describe("o destino de um deslize nunca fica preso", () => {
+  it("abrir e fechar o Visualizador na mesma foto e depois um scroll para a quarta dá «Foto 4 de 10.»", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    fireEvent.click(within(faixa()).getAllByRole("button")[0] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: /fechar o visualizador/i }));
+    deslizarPara(3);
+
+    expect(posicaoLida()).toBe(posicao(4, 10));
+    fireEvent.click(botaoSeguinte());
+    expect(posicaoLida()).toBe(posicao(5, 10));
+  });
+
+  it("o evento scrollend limpa o destino de um deslize que não chegou lá", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    fireEvent.click(botaoSeguinte());
+    fireEvent(faixa(), new Event("scrollend"));
+    deslizarPara(0);
+
+    expect(posicaoLida()).toBe(posicao(1, 10));
+  });
+});
+
+describe("larguras fracionárias", () => {
+  it("com a faixa a 357,6 px, assentar na décima foto dá «Foto 10 de 10.»", async () => {
+    Object.defineProperty(HTMLLIElement.prototype, "offsetLeft", {
+      configurable: true,
+      get(this: HTMLLIElement) {
+        const i = Array.from(this.parentElement?.children ?? []).indexOf(this);
+        return Math.round(i * 365.6);
+      },
     });
+    await comResposta(DEZ_FOTOS);
+
+    const lista = faixa();
+    Object.defineProperty(lista, "scrollLeft", { configurable: true, value: 9 * 365.6 });
+    fireEvent.scroll(lista);
+
+    expect(posicaoLida()).toBe(posicao(10, 10));
+  });
+});
+
+describe("os extremos, sem ciclo (critério 4)", () => {
+  it("na primeira: «Foto anterior» está em aria-disabled, sem disabled, e clicar não muda nada", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    expect(botaoAnterior()).toHaveAttribute("aria-disabled", "true");
+    expect(botaoAnterior()).not.toBeDisabled();
+    expect(botaoSeguinte()).not.toHaveAttribute("aria-disabled");
+
+    fireEvent.click(botaoAnterior());
+    fireEvent.keyDown(faixa(), { key: "ArrowLeft" });
+
+    expect(posicaoLida()).toBe(posicao(1, 10));
+    expect(chamadasDeScrollTo).toEqual([]);
+  });
+
+  it("na última: «Foto seguinte» está em aria-disabled, e não há ciclo para a primeira", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    deslizarPara(9);
+    expect(posicaoLida()).toBe(posicao(10, 10));
+    expect(botaoSeguinte()).toHaveAttribute("aria-disabled", "true");
+    expect(botaoSeguinte()).not.toBeDisabled();
+    expect(botaoAnterior()).not.toHaveAttribute("aria-disabled");
+
+    fireEvent.click(botaoSeguinte());
+    fireEvent.keyDown(faixa(), { key: "ArrowRight" });
+
+    expect(posicaoLida()).toBe(posicao(10, 10));
+    expect(chamadasDeScrollTo).toEqual([]);
+  });
+
+  it("as setas da faixa não saltam nos extremos (preventDefault só quando há para onde ir)", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    expect(fireEvent.keyDown(faixa(), { key: "ArrowLeft" })).toBe(true);
+    expect(fireEvent.keyDown(faixa(), { key: "ArrowRight" })).toBe(false);
+  });
+});
+
+describe("nenhum temporizador mexe no slide (critério 3)", () => {
+  it("com relógio simulado, 60 s não mudam a foto atual", async () => {
+    vi.useFakeTimers();
+    try {
+      await comResposta(DEZ_FOTOS);
+
+      expect(posicaoLida()).toBe(posicao(1, 10));
+      act(() => {
+        vi.advanceTimersByTime(60_000);
+      });
+
+      expect(posicaoLida()).toBe(posicao(1, 10));
+      expect(chamadasDeScrollTo).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("a ordem de tabulação e o carregamento das imagens", () => {
+  it("só o botão da foto atual é paragem de tabulação; os outros têm tabindex=-1", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    const botoes = within(faixa()).getAllByRole("button");
+    expect(botoes[0]).not.toHaveAttribute("tabindex", "-1");
+    for (const botao of botoes.slice(1)) expect(botao).toHaveAttribute("tabindex", "-1");
+
+    deslizarPara(3);
+    const depois = within(faixa()).getAllByRole("button");
+    expect(depois[3]).not.toHaveAttribute("tabindex", "-1");
+    expect(depois[0]).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("a faixa não é paragem de tabulação, nem inert nem aria-hidden", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    expect(faixa()).not.toHaveAttribute("tabindex");
+    expect(faixa()).not.toHaveAttribute("inert");
+    expect(faixa()).not.toHaveAttribute("aria-hidden");
+  });
+
+  it("a ordem no DOM é: anterior, foto, seguinte, enviar", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    const focaveis = within(seccao())
+      .getAllByRole("button")
+      .filter(
+        (botao) =>
+          botao.getAttribute("tabindex") !== "-1" &&
+          botao.closest('[data-testid$="-mock"]') === null,
+      )
+      .map(
+        (botao) =>
+          botao.getAttribute("aria-label") ??
+          botao.querySelector("img")?.getAttribute("alt") ??
+          botao.textContent,
+      );
+    expect(focaveis).toEqual([
+      TEXTOS_DA_GALERIA.fotoAnterior,
+      altDaFoto(DEZ_FOTOS.fotos[0] as FotoPublica),
+      TEXTOS_DA_GALERIA.fotoSeguinte,
+      TEXTOS_DA_GALERIA.enviarUmaFoto,
+    ]);
+  });
+
+  it("exatamente uma <img> sem loading=lazy (a primeira); as outras são lazy", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    const imagens = within(faixa()).getAllByRole("img");
+    expect(imagens).toHaveLength(10);
+    expect(imagens.filter((imagem) => imagem.getAttribute("loading") !== "lazy")).toEqual([
+      imagens[0],
+    ]);
+    for (const imagem of imagens.slice(1)) expect(imagem).toHaveAttribute("loading", "lazy");
   });
 });
 
@@ -304,78 +628,60 @@ describe("abrir a Folha 'Enviar uma foto'", () => {
   });
 });
 
-describe("abrir o Visualizador numa foto da grelha", () => {
-  it("tocar na primeira foto passa indiceAberto=0 ao mock do Visualizador", async () => {
-    await comResposta(SETE_FOTOS);
+describe("abrir o Visualizador numa foto do slide (F3-10, 6)", () => {
+  it("tocar na foto atual passa indiceAberto=0 e as dez fotos ao Visualizador", async () => {
+    await comResposta(DOZE_FOTOS);
 
     expect(screen.getByTestId("visualizador-mock")).toHaveAttribute("data-indice", "null");
 
-    const botoesDaGrelha = within(seccao())
-      .getAllByRole("listitem")
-      .map((item) => within(item).getByRole("button"));
-    fireEvent.click(botoesDaGrelha[0] as HTMLElement);
+    fireEvent.click(within(faixa()).getAllByRole("button")[0] as HTMLElement);
 
     expect(screen.getByTestId("visualizador-mock")).toHaveAttribute("data-indice", "0");
-    expect(screen.getByTestId("visualizador-mock")).toHaveAttribute("data-total", "7");
+    expect(screen.getByTestId("visualizador-mock")).toHaveAttribute("data-total", "10");
   });
 
-  it("tocar na terceira foto passa indiceAberto=2", async () => {
-    await comResposta(SETE_FOTOS);
+  it("depois de deslizar para a quarta, tocar abre o Visualizador no índice 3", async () => {
+    await comResposta(DEZ_FOTOS);
 
-    const botoesDaGrelha = within(seccao())
-      .getAllByRole("listitem")
-      .map((item) => within(item).getByRole("button"));
-    fireEvent.click(botoesDaGrelha[2] as HTMLElement);
+    deslizarPara(3);
+    fireEvent.click(within(faixa()).getAllByRole("button")[3] as HTMLElement);
 
-    expect(screen.getByTestId("visualizador-mock")).toHaveAttribute("data-indice", "2");
+    expect(screen.getByTestId("visualizador-mock")).toHaveAttribute("data-indice", "3");
   });
 
-  it("cada item da grelha é um <button> à volta de uma <img>, nunca uma <a> (3)", async () => {
+  it("ao fechar, o slide fica na foto onde o Visualizador terminou, sem animação, com o foco nela", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    deslizarPara(3);
+    fireEvent.click(within(faixa()).getAllByRole("button")[3] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: /navegar para a sétima/i }));
+    expect(screen.getByTestId("visualizador-mock")).toHaveAttribute("data-indice", "6");
+    chamadasDeScrollTo = [];
+
+    fireEvent.click(screen.getByRole("button", { name: /fechar o visualizador/i }));
+
+    expect(screen.getByTestId("visualizador-mock")).toHaveAttribute("data-indice", "null");
+    expect(posicaoLida()).toBe(posicao(7, 10));
+    expect(chamadasDeScrollTo).toEqual([{ left: 6 * PASSO, behavior: "instant" }]);
+    expect(within(faixa()).getAllByRole("button")[6]).toHaveFocus();
+    expect(within(faixa()).getAllByRole("button")[6]).not.toHaveAttribute("tabindex", "-1");
+  });
+
+  it("cada item é um <button> à volta de uma <img>, nunca uma <a>, e só ganha aria-label se a imagem falhar", async () => {
     await comResposta(UMA_FOTO);
 
-    const item = within(seccao()).getAllByRole("listitem")[0];
-    expect(item).toBeDefined();
-    expect(
-      within(item as HTMLElement)
-        .getByRole("img")
-        .closest("a"),
-    ).toBeNull();
-    const botao = within(item as HTMLElement).getByRole("button");
-    expect(botao).toBeInTheDocument();
-    // Enquanto a imagem está a aparecer normalmente, o botão não tem
-    // `aria-label` nenhum — herda o `alt` da `<img>` como nome acessível
-    // (3, 5.4). Um `aria-label` posto aqui incondicionalmente passaria
-    // despercebido: para a árvore de acessibilidade, "aria-label igual ao
-    // alt" e "nome herdado do alt" dão o mesmo nome computado.
-    expect(
-      botao,
-      "o aria-label do botão só existe quando a imagem falha (onError) — nunca aqui",
-    ).not.toHaveAttribute("aria-label");
-  });
+    const item = within(faixa()).getAllByRole("listitem")[0] as HTMLElement;
+    expect(within(item).getByRole("img").closest("a")).toBeNull();
+    const botao = within(item).getByRole("button");
+    expect(botao).not.toHaveAttribute("aria-label");
+    expect(botao).toHaveClass("bg-esqueleto", "rounded-pequeno");
 
-  it("se a imagem falhar (onError), a caixa neutra substitui-a e o botão ganha o alt como aria-label", async () => {
-    // Três mutações que o resto da bateria deixava passar (revisão de
-    // código): apagar o `onError` inteiro (o ícone nativo de imagem
-    // partida volta), tirar o `aria-label` condicional (o botão fica sem
-    // nome acessível quando a imagem falha, já que o `alt` que ele herdava
-    // desapareceu com a `<img>`), ou pô-lo incondicional (duplica o nome
-    // com o `alt`, quando a imagem está a aparecer normalmente).
-    await comResposta(UMA_FOTO);
+    fireEvent.error(within(item).getByRole("img"));
 
-    const item = within(seccao()).getAllByRole("listitem")[0];
-    expect(item).toBeDefined();
-    const imagem = within(item as HTMLElement).getByRole("img");
-
-    fireEvent.error(imagem);
-
+    expect(within(item).queryByRole("img")).toBeNull();
     expect(
-      within(item as HTMLElement).queryByRole("img"),
-      "a <img> partida tem de sair — não fica atrás da caixa neutra",
-    ).toBeNull();
-    expect(
-      within(item as HTMLElement).getByRole("button", { name: altDaFoto(FOTO_COM_LEGENDA) }),
-      "sem a <img> (e sem o seu alt para herdar), o botão só tem nome acessível porque " +
-        "ganhou o seu próprio aria-label — sem ele, ficava sem nome nenhum",
+      within(item).getByRole("button", { name: altDaFoto(FOTO_COM_LEGENDA) }),
+      "sem a <img> o botão só tem nome por causa do aria-label",
     ).toBeInTheDocument();
   });
 });
@@ -422,45 +728,5 @@ describe("o nome acessível da secção vem do <h2>, pelo id do contrato (3)", (
       "id",
       ID_DO_TITULO,
     );
-  });
-});
-
-// R-02 (3.7): a grelha no estilo B.
-describe("R-02: a grelha no estilo B", () => {
-  it("o esqueleto tem gap-2 e não gap-1", () => {
-    clienteFalso();
-    render(<Galeria />);
-
-    const grelha = within(seccao()).getByRole("list", { hidden: true });
-    expect(grelha).toHaveClass("gap-2");
-    expect(grelha).not.toHaveClass("gap-1");
-  });
-
-  it("a caixa de cada foto lazy tem o fio interno por trás, enquanto a imagem não chega", async () => {
-    // R-02 / ADR 0024: o botão que segura a `<img loading="lazy">` é o
-    // esqueleto dela — o quadrado aparece logo, e a foto pinta-se por cima.
-    // O tom é o `bg-esqueleto`, o mesmo dos outros esqueletos.
-    await comResposta(SEIS_FOTOS);
-
-    const imagens = within(seccao()).getAllByRole("img");
-    expect(imagens.length, "guarda: não há fotos na grelha").toBe(6);
-    for (const imagem of imagens) {
-      expect(imagem).toHaveAttribute("loading", "lazy");
-      expect(imagem.parentElement).toHaveClass("bg-esqueleto");
-    }
-  });
-
-  it("a grelha tem gap-2 e não gap-1, e o botão de cada foto tem rounded-pequeno", async () => {
-    await comResposta(SEIS_FOTOS);
-
-    const grelha = within(seccao()).getByRole("list");
-    expect(grelha).toHaveClass("gap-2");
-    expect(grelha).not.toHaveClass("gap-1");
-
-    const botoes = within(grelha).getAllByRole("button");
-    expect(botoes).toHaveLength(6);
-    for (const botao of botoes) {
-      expect(botao).toHaveClass("rounded-pequeno");
-    }
   });
 });
