@@ -134,7 +134,7 @@ function ItemDoSlide({
   const [falhou, setFalhou] = useState(false);
 
   return (
-    <li className="w-full shrink-0 snap-center snap-always">
+    <li className="w-full shrink-0 snap-center snap-always p-1">
       {/* O botão herda o `alt` da `<img>` como nome acessível, sem
           `aria-label` próprio (3, 5.4) — exceto quando a imagem falha: aí
           não há `alt` nenhum para herdar (a caixa neutra é decorativa), e
@@ -144,7 +144,7 @@ function ItemDoSlide({
         type="button"
         tabIndex={focavel ? 0 : -1}
         aria-label={falhou ? altDaFoto(foto) : undefined}
-        className="block w-full rounded-pequeno bg-esqueleto focus-visible:-outline-offset-foco"
+        className="block w-full rounded-pequeno bg-esqueleto"
         onClick={onAbrir}
       >
         {falhou ? (
@@ -170,11 +170,15 @@ function ItemDoSlide({
   );
 }
 
-/** O passo entre dois itens da faixa, em px (largura da foto mais o intervalo). 0 se não houver dois. */
-function passoDaFaixa(faixa: HTMLElement): number {
-  const [primeiro, segundo] = Array.from(faixa.children) as HTMLElement[];
-  if (primeiro === undefined || segundo === undefined) return 0;
-  return segundo.offsetLeft - primeiro.offsetLeft;
+/**
+ * As posições de scroll de cada foto, em px, a contar do primeiro item. Cada
+ * `offsetLeft` é arredondado à parte, por isso o erro não cresce com o índice
+ * (um passo único, multiplicado pelo índice, fazia-o crescer).
+ */
+function posicoesDaFaixa(faixa: HTMLElement): number[] {
+  const itens = Array.from(faixa.children) as HTMLElement[];
+  const origem = itens[0]?.offsetLeft ?? 0;
+  return itens.map((item) => item.offsetLeft - origem);
 }
 
 export function Galeria(): ReactElement {
@@ -226,6 +230,21 @@ export function Galeria(): ReactElement {
     };
   }, [tentativa]);
 
+  // `scrollend` (onde o browser o tem) diz que o deslize acabou, tenha chegado
+  // ao destino ou não. O ESLint não conhece `onScrollEnd`, por isso ouve-se à mão.
+  const haFaixa = estado.estado === "pronto" && estado.fotos.length > 0;
+  useEffect(() => {
+    const faixa = faixaRef.current;
+    if (faixa === null) return;
+    const largar = (): void => {
+      destinoRef.current = null;
+    };
+    faixa.addEventListener("scrollend", largar);
+    return () => {
+      faixa.removeEventListener("scrollend", largar);
+    };
+  }, [haFaixa]);
+
   // O Visualizador devolve o foco ao botão que o abriu; se a pessoa mudou de
   // foto lá dentro, o foco vai antes para a foto onde ele acabou (F3-10, 6).
   // Este efeito corre depois do dele (filho primeiro), por isso ganha.
@@ -247,9 +266,11 @@ export function Galeria(): ReactElement {
     const alvo = faixa.children[destino] as HTMLElement | undefined;
     if (primeiro === undefined || alvo === undefined) return;
 
-    destinoRef.current = destino;
     setIndice(destino);
     const left = alvo.offsetLeft - primeiro.offsetLeft;
+    // Se a faixa já lá está o browser não dispara `scroll`, e um destino
+    // marcado nunca se limparia: os scrolls seguintes seriam ignorados.
+    destinoRef.current = Math.abs(faixa.scrollLeft - left) <= TOLERANCIA_PX ? null : destino;
     faixa.scrollTo(instantaneo ? { left, behavior: "instant" } : { left });
   }
 
@@ -263,18 +284,26 @@ export function Galeria(): ReactElement {
   function aoDeslizar(): void {
     const faixa = faixaRef.current;
     if (faixa === null) return;
-    const passo = passoDaFaixa(faixa);
-    if (passo <= 0) return;
-
-    const chegou = Math.min(Math.max(Math.round(faixa.scrollLeft / passo), 0), ultima);
-    // Só conta quando a faixa assenta numa foto, e não a cada pixel (3.7).
-    if (Math.abs(faixa.scrollLeft - chegou * passo) > TOLERANCIA_PX) return;
+    const posicoes = posicoesDaFaixa(faixa);
+    // A foto mais perto do scroll; só conta quando a faixa assenta nela, e não a cada pixel (3.7).
+    let chegou = 0;
+    for (let i = 1; i < posicoes.length; i += 1) {
+      const candidata = posicoes[i] ?? 0;
+      const atual = posicoes[chegou] ?? 0;
+      if (Math.abs(faixa.scrollLeft - candidata) < Math.abs(faixa.scrollLeft - atual)) chegou = i;
+    }
+    if (Math.abs(faixa.scrollLeft - (posicoes[chegou] ?? 0)) > TOLERANCIA_PX) return;
 
     if (destinoRef.current !== null) {
       if (chegou === destinoRef.current) destinoRef.current = null;
       return;
     }
     setIndice(chegou);
+  }
+
+  /** O deslize acabou ou a pessoa pegou na faixa: já não há destino pedido por esperar. */
+  function largarODestino(): void {
+    destinoRef.current = null;
   }
 
   function aoTeclar(evento: KeyboardEvent<HTMLElement>): void {
@@ -353,7 +382,9 @@ export function Galeria(): ReactElement {
                   andar(-1);
                 }}
               >
-                <span aria-hidden="true">‹</span>
+                <span aria-hidden="true" className="text-titulo">
+                  ‹
+                </span>
               </Botao>
 
               {/* As setas do teclado valem na faixa e nos botões das fotos (F3-10, 3.5): o
@@ -363,13 +394,10 @@ export function Galeria(): ReactElement {
                 ref={faixaRef}
                 onKeyDown={aoTeclar}
                 onScroll={aoDeslizar}
-                onPointerDown={() => {
-                  destinoRef.current = null;
-                }}
-                onWheel={() => {
-                  destinoRef.current = null;
-                }}
-                className="sem-barra-de-deslocamento order-first flex w-full min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto motion-safe:scroll-smooth lg:order-none lg:w-auto lg:max-w-folha lg:flex-1"
+                onTouchStart={largarODestino}
+                onPointerDown={largarODestino}
+                onWheel={largarODestino}
+                className="sem-barra-de-deslocamento order-first -m-1 flex min-w-0 grow basis-full snap-x snap-mandatory gap-2 overflow-x-auto motion-safe:scroll-smooth lg:order-none lg:max-w-folha lg:flex-1 lg:basis-auto"
               >
                 {fotos.map((foto, posicaoDaFoto) => (
                   <ItemDoSlide
@@ -402,7 +430,9 @@ export function Galeria(): ReactElement {
                   andar(1);
                 }}
               >
-                <span aria-hidden="true">›</span>
+                <span aria-hidden="true" className="text-titulo">
+                  ›
+                </span>
               </Botao>
             </div>
           </div>

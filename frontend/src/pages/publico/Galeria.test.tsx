@@ -439,6 +439,49 @@ describe("as três vias levam à mesma foto (critério 2)", () => {
   });
 });
 
+describe("o destino de um deslize nunca fica preso", () => {
+  it("abrir e fechar o Visualizador na mesma foto e depois um scroll para a quarta dá «Foto 4 de 10.»", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    fireEvent.click(within(faixa()).getAllByRole("button")[0] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: /fechar o visualizador/i }));
+    deslizarPara(3);
+
+    expect(posicaoLida()).toBe(posicao(4, 10));
+    fireEvent.click(botaoSeguinte());
+    expect(posicaoLida()).toBe(posicao(5, 10));
+  });
+
+  it("o evento scrollend limpa o destino de um deslize que não chegou lá", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    fireEvent.click(botaoSeguinte());
+    fireEvent(faixa(), new Event("scrollend"));
+    deslizarPara(0);
+
+    expect(posicaoLida()).toBe(posicao(1, 10));
+  });
+});
+
+describe("larguras fracionárias", () => {
+  it("com a faixa a 357,6 px, assentar na décima foto dá «Foto 10 de 10.»", async () => {
+    Object.defineProperty(HTMLLIElement.prototype, "offsetLeft", {
+      configurable: true,
+      get(this: HTMLLIElement) {
+        const i = Array.from(this.parentElement?.children ?? []).indexOf(this);
+        return Math.round(i * 365.6);
+      },
+    });
+    await comResposta(DEZ_FOTOS);
+
+    const lista = faixa();
+    Object.defineProperty(lista, "scrollLeft", { configurable: true, value: 9 * 365.6 });
+    fireEvent.scroll(lista);
+
+    expect(posicaoLida()).toBe(posicao(10, 10));
+  });
+});
+
 describe("os extremos, sem ciclo (critério 4)", () => {
   it("na primeira: «Foto anterior» está em aria-disabled, sem disabled, e clicar não muda nada", async () => {
     await comResposta(DEZ_FOTOS);
