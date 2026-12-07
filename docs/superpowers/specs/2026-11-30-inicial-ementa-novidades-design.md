@@ -50,7 +50,8 @@ desenho não mexe em tokens nem em componentes base.
 
 - Enviar newsletters, por email ou por SMS. A especificação deixa isso fora da
   v1 (linha 16) e este desenho não muda isso: os inscritos aparecem em
-  Mais › Clientes e saem em CSV, como já existe (F4-05b).
+  Mais › Clientes e saem em CSV, como já existe (F4-05b). O envio pela
+  gestão é a P-06 (decisão do Tomás de 2026-12-04), com desenho e ADR próprios.
 - Contas de cliente, login de cliente, "a minha inscrição".
 - Editar uma inscrição existente (mudar o nome ou o telemóvel). Quem quiser,
   cancela e volta a inscrever-se.
@@ -378,7 +379,7 @@ tabela própria.
 | --- | --- | --- |
 | Pedidos de código por IP | 20 por hora | Numa noite de samba o grupo partilha o IP do WiFi do bar (aviso do dominio-bar na F3-05). 5 por hora, como nas fotos, deixava a sexta pessoa da mesa sem conseguir inscrever-se. |
 | Pedidos de código por email | 3 por hora e 6 por 24 horas | É o limite que impede o site de servir para encher a caixa de outra pessoa. |
-| Pedidos de código no total | 60 por hora | Protege a reputação do domínio e o limite de envios por hora do alojamento (pergunta 5). Acima disto, alguém está a abusar. |
+| Pedidos de código no total | 50 por hora (decidido pelo Tomás em 2026-12-04) | Protege a reputação do domínio e o limite de envios por hora do alojamento (pergunta 5, respondida). Conta todos os emails que o site envia: códigos, «já inscrito» e boas-vindas; as boas-vindas nunca se recusam, por isso cada pendente vivo conta já como umas boas-vindas reservadas. Pior caso real: 51 emails por hora (ver a nota abaixo). Acima disto, alguém está a abusar. |
 | Validade de um código | 15 minutos | |
 | Tentativas por código | 5; à quinta errada o pendente apaga-se | 6 códigos por dia × 5 tentativas = 30 palpites em 10⁶ por email e por dia. |
 | Confirmações por IP | 30 por hora | Trava quem tente palpites contra vários pendentes ao mesmo tempo. |
@@ -388,6 +389,15 @@ tabela própria.
   `Retry-After`, como nas fotos.
 - O limite por email conta mesmo que o email já esteja inscrito; o 429 não diz
   nada sobre a inscrição.
+- O total (nota da revisão final da P-02, F2): um código novo só passa se os
+  códigos e «já inscrito» da última hora, as boas-vindas da última hora e os
+  pendentes vivos somarem menos de 50. Cada pendente vivo é umas boas-vindas
+  reservadas, porque as boas-vindas nunca se recusam; um código com o seu
+  pendente gasta duas unidades, e um pendente que expira sem confirmação
+  devolve a sua. Com todos confirmados, cabem cerca de 25 códigos e 25
+  boas-vindas por hora. O pior caso real numa hora é 51 emails (49 unidades
+  mais o código e a reserva do último pedido aceite), mais uma margem pequena
+  de pedidos concorrentes entre a recontagem e a gravação do pendente.
 - Os limites ficam em constantes de `app/services/novidades.py`, não no
   `.env`: mudam-se com um PR e um teste, não à mão no servidor.
 
@@ -427,7 +437,7 @@ tabela própria.
 | Campo | Tipo | Notas |
 | --- | --- | --- |
 | id | int, pk | |
-| tipo | String(12) | `CHECK IN ('codigo', 'confirmacao')` |
+| tipo | String(12) | `CHECK IN ('codigo', 'confirmacao', 'boas_vindas')`; as linhas `boas_vindas` contam para o total de 50 por hora e nunca se recusam (secção 7.3) |
 | ip_hash | String(64), indexado | como em `tentativas_de_envio` |
 | email_hash | String(64), opcional, indexado | `hmac` do email normalizado; nunca o email em claro |
 | criada_em | DataHoraUTC, indexado | |
@@ -536,7 +546,7 @@ def obter_enviador() -> Enviador: ...  # dependência FastAPI, sobreposta nos te
   cabeçalhos; fica um teste que o prova.
 - **O nome da pessoa não entra em nenhum email** (anti-meta da secção 4).
 - O envio é síncrono, dentro do pedido. Segura um dos 30 processos do Passenger
-  até 10 segundos; o limite global de 60 por hora mantém isso longe de esgotar
+  até 10 segundos; o limite global de 50 por hora mantém isso longe de esgotar
   os processos. Não há `BackgroundTasks`: debaixo do a2wsgi não há garantia de
   que corram, e um envio que não se sabe se aconteceu é a regra 10 partida.
 - Ordem no `POST /novidades`: verifica os limites (cheio: `429` sem gravar
@@ -620,6 +630,9 @@ Erros (as frases do backend; o ecrã mostra a `mensagem`):
 
 - Consentimento: "Para te inscreveres, marca a caixa do consentimento."
 - Nome: "Escreve o teu nome."
+- Nome com caracteres de controlo ou invisíveis (categoria Unicode C*, como
+  U+202E): "Escreve o teu nome só com letras, espaços e sinais comuns, sem caracteres escondidos." (frase
+  nova da revisão final da P-02, por validar pelo dominio-bar)
 - Email: "Este email não parece completo. Confirma se está bem escrito."
 - Telemóvel: "O telemóvel tem de ter 9 dígitos e começar por 91, 92, 93 ou 96."
 - Termos: "Os termos mudaram entretanto. Recarrega a página e tenta outra vez."
@@ -790,7 +803,7 @@ no Google Maps":
   por dia a uma vítima, todos a dizer "ignora".
 - **Reputação do domínio.** Os códigos saem do mesmo domínio que o email do
   bar. SPF e DKIM são obrigatórios antes do lançamento (secção 11), e o limite
-  global protege o limite de envios do alojamento (pergunta 5).
+  global protege o limite de envios do alojamento (pergunta 5, respondida em 2026-12-04).
 - **SMTP lento ou em baixo.** Até 10 s por pedido, `503` com frase, nada
   inscrito. O limite global impede que isto esgote os 30 processos.
 - **Arranque recusado em produção** se o `.env` não tiver as variáveis. É de
@@ -840,18 +853,17 @@ Cada um prova uma coisa só:
 Nenhum agente faz isto: é no cPanel e no `.env` do servidor.
 
 1. **Antes do merge da P-02:**
-   - criar a caixa de email no cPanel (por exemplo `novidades@<domínio>`; o nome
-     é dele) com uma password própria;
+   - criar a caixa de email no cPanel, `newsletter@bardatomazia.pt`, com uma
+     password própria (o servidor é `mail.bardatomazia.pt`, a porta 465 com SSL
+     implícito, e o utilizador é o endereço completo);
    - em "Email Deliverability", confirmar que o SPF e o DKIM do domínio estão
      válidos;
-   - ver nos dados da caixa ("Connect Devices") o servidor SMTP e a porta com
-     SSL;
+   - confirmar no «Connect Devices» que o servidor é `mail.bardatomazia.pt` e a porta 465 com SSL;
    - pôr no `.env` do servidor as linhas `EMAIL_ENVIO=smtp`, `SMTP_SERVIDOR`,
      `SMTP_PORTA`, `SMTP_SEGURANCA`, `SMTP_UTILIZADOR`, `SMTP_PASSWORD`,
      `EMAIL_REMETENTE` e `URL_PUBLICA`, e reiniciar a app no Setup Python App
      (e repor o `PassengerFriendlyErrorPages Off`, como sempre que se mexe no
      painel);
-   - saber o limite de emails por hora da conta na dominios.pt (pergunta 5).
 2. **Antes do merge da P-05:** acrescentar `frame-src https://www.google.com`
    à linha da CSP do `.htaccess` real.
 3. **Depois do merge da P-05:** num computador, copiar do Google Maps o
@@ -898,10 +910,6 @@ acerta a `ESPECIFICACAO.md` e passa os ADR 0025 a 0027 a "aceite".
   obrigatório. **ADR 0027.**
 - **Depende de:** F2-01 (na `main`). **Manual antes do merge:** secção 11,
   ponto 1.
-- **Bloqueada, só no merge, pelas perguntas 4 (remetente) e 5 (limite de
-  envio da dominios.pt).** O código pode ser escrito antes: o remetente é uma
-  variável do `.env`, e o limite global de 60 por hora é uma constante que se
-  acerta com a resposta à pergunta 5 antes do merge.
 - **Faz:** `app/email.py` (os três enviadores); as variáveis em `config.py` e o
   validador de produção; `backend/.env.example`; a migração (só acrescenta):
   `inscricoes_pendentes`, `tentativas_de_novidades`,
@@ -986,11 +994,27 @@ folha das novidades; a tabela da API ganha `POST /novidades/confirmar` e o
 - **Q-02:** o tecto de vigilância sobe quando um PR o ultrapassa, e o PR diz
   quanto e porquê; o limite de 100 kB não muda (secção 9).
 
+### Decidido pelo Tomás em 2026-12-04
+
+- **Pergunta 4, remetente:** a caixa é `newsletter@bardatomazia.pt`, o servidor
+  `mail.bardatomazia.pt`, a porta 465 com SSL implícito, e o utilizador é o
+  endereço completo (secção 11, ponto 1).
+- **Pergunta 5, limite de envio:** 50 emails por hora. Conta todos os emails
+  que o site envia: códigos, «já inscrito» e boas-vindas; as boas-vindas nunca
+  se recusam, mas contam (secção 7.3).
+- **Enviar novidades pela gestão:** é a P-06, com desenho e ADR próprios
+  (secção 3).
+- **Frases novas dos `429` e do nome longo** (validadas pelo dominio-bar em 2026-12-04, aprovadas sem alterações):
+  - por IP: «Já foram pedidos muitos códigos a partir desta rede. Tenta outra vez daqui a pouco.»
+  - por email: «Já pediste vários códigos. Tenta outra vez daqui a pouco.»
+  - total: «Estamos a receber muitos pedidos neste momento. Tenta outra vez daqui a pouco.»
+  - confirmações: «Já tentaste confirmar muitas vezes. Tenta outra vez daqui a pouco.»
+  - nome longo: «O nome tem no máximo 80 caracteres.»
+- **Frase nova do nome com caracteres de controlo** (revisão final da P-02, F7; redação do dominio-bar, aprovada em 2026-12-06): «Escreve o teu nome só com letras, espaços e sinais comuns, sem caracteres escondidos.»
+
 ### Em aberto
 
 | Pergunta | Bloqueia |
 | --- | --- |
 | 2. **Política de privacidade:** quem é o responsável pelo tratamento (nome da empresa ou do empresário, NIF, morada, contacto) e quanto tempo se guardam os inscritos. | **P-03**, e por ela a **P-04** (o cartão das novidades não vai para o ar sem a política). |
 | 3. **QR das mesas:** para onde aponta o que está impresso, e se deve abrir já a `/ementa`. | **F5-01** (o destino do redirecionamento). Não bloqueia nenhuma P. |
-| 4. **Remetente** dos emails (por exemplo `novidades@<domínio>`). | O **merge da P-02** (é o `EMAIL_REMETENTE` do `.env`, e a caixa tem de existir). |
-| 5. **Limite de emails por hora** da conta na dominios.pt. | O **merge da P-02** (acerta a constante do limite global, hoje 60 por hora). |

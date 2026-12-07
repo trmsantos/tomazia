@@ -116,6 +116,7 @@ def motor(request: pytest.FixtureRequest, origem_do_esquema: str) -> Iterator[En
         eventos,
         fotos,
         limites,
+        novidades,
     )
 
     if origem_do_esquema == "migracao":
@@ -185,6 +186,8 @@ def _exigir_as_tabelas_esperadas(motor_da_sessao: Engine, origem: str) -> None:
         # F2-06: limite de 5 envios de fotos por hora por IP, contado por
         # tentativa (ver `app/models/limites.py`).
         "tentativas_de_envio",
+        "inscricoes_pendentes",
+        "tentativas_de_novidades",
     }
     assert tabelas == esperadas, (
         f"o esquema construído por `{origem}` tem {sorted(tabelas)} em vez "

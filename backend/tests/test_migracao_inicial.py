@@ -39,6 +39,8 @@ import ast
 import sqlite3
 from pathlib import Path
 
+import pytest
+
 from tests import apoio_esquema
 from tests.apoio_esquema import RAIZ_BACKEND, correr_alembic, relatorio
 
@@ -55,6 +57,8 @@ TABELAS_ESPERADAS = frozenset(
         "admins",
         "definicoes",
         "tentativas_de_envio",
+        "inscricoes_pendentes",
+        "tentativas_de_novidades",
     }
 )
 
@@ -85,12 +89,15 @@ RESTRICOES_ESPERADAS = frozenset(
         "pk_fotos",
         "pk_produtos",
         "pk_tentativas_de_envio",
+        "pk_inscricoes_pendentes",
+        "pk_tentativas_de_novidades",
         # unicidades
         "uq_admins_utilizador",
         "uq_categorias_slug",
         "uq_clientes_email",
         "uq_clientes_token_cancelar",
         "uq_fotos_ficheiro",
+        "uq_inscricoes_pendentes_email",
         # chave estrangeira
         "fk_produtos_categoria_id_categorias",
         # restrições de valor
@@ -100,6 +107,8 @@ RESTRICOES_ESPERADAS = frozenset(
         "ck_fotos_estadofoto",
         "ck_fotos_ficheiro_sem_caminho",
         "ck_produtos_preco_cent_nao_negativo",
+        "ck_inscricoes_pendentes_tentativas_falhadas_nao_negativas",
+        "ck_tentativas_de_novidades_tipo_valido",
     }
 )
 
@@ -121,9 +130,12 @@ OMISSOES_ESPERADAS = {
     "clientes.criado_em": "CURRENT_TIMESTAMP",
     "eventos.publicado": "0",
     "fotos.criada_em": "CURRENT_TIMESTAMP",
+    "inscricoes_pendentes.criada_em": "CURRENT_TIMESTAMP",
+    "inscricoes_pendentes.tentativas_falhadas": "0",
     "produtos.disponivel": "1",
     "produtos.ordem": "0",
     "tentativas_de_envio.criada_em": "CURRENT_TIMESTAMP",
+    "tentativas_de_novidades.criada_em": "CURRENT_TIMESTAMP",
 }
 
 
@@ -331,6 +343,7 @@ def test_o_esquema_da_migracao_e_o_dos_modelos_sao_o_mesmo(tmp_path: Path) -> No
         eventos,
         fotos,
         limites,
+        novidades,
     )
 
     pela_migracao = _caminho_de_bd_inexistente(tmp_path, "pela-migracao.db")
@@ -418,3 +431,82 @@ def test_os_valores_por_omissao_da_bd_sao_exatamente_estes(tmp_path: Path) -> No
         f"valores por omissão na base de dados: {omissoes}\n"
         f"esperados: {OMISSOES_ESPERADAS}"
     )
+
+
+def _inserir_cliente(
+    ligacao: sqlite3.Connection,
+    email: str,
+    token: str,
+    nome: str = "Cliente de Exemplo",
+) -> None:
+    ligacao.execute(
+        "INSERT INTO clientes (nome, email, telemovel, consentimento_em, "
+        "versao_termos, token_cancelar) VALUES (?, ?, NULL, "
+        "'2026-06-20 11:00:00', '2026-01-01', ?)",
+        (nome, email, token),
+    )
+
+
+def test_upgrade_desde_a_revisao_anterior_mantem_os_dados(tmp_path: Path) -> None:
+    """Um `upgrade` por cima de dados reais: nada se perde, o índice aparece."""
+    base_dados = _caminho_de_bd_inexistente(tmp_path)
+    anterior = correr_alembic("upgrade", "949af696a406", base_dados=base_dados)
+    assert anterior.returncode == 0, relatorio("alembic upgrade 949af696a406", anterior)
+
+    ligacao = sqlite3.connect(base_dados)
+    try:
+        _inserir_cliente(ligacao, "ana@exemplo.pt", "a" * 32, "Ana de Exemplo")
+        _inserir_cliente(ligacao, "rui@exemplo.pt", "b" * 32, "Rui de Exemplo")
+        ligacao.execute(
+            "INSERT INTO categorias (nome, slug) VALUES ('Bebidas de exemplo', 'bebidas')"
+        )
+        ligacao.execute(
+            "INSERT INTO produtos (categoria_id, nome, preco_cent) "
+            "VALUES (1, 'Imperial de exemplo', 150)"
+        )
+        ligacao.commit()
+        antes = {
+            tabela: ligacao.execute(f"SELECT * FROM {tabela} ORDER BY id").fetchall()
+            for tabela in ("clientes", "categorias", "produtos")
+        }
+    finally:
+        ligacao.close()
+
+    resultado = correr_alembic("upgrade", "head", base_dados=base_dados)
+    assert resultado.returncode == 0, relatorio("alembic upgrade head", resultado)
+
+    ligacao = sqlite3.connect(base_dados)
+    try:
+        depois = {
+            tabela: ligacao.execute(f"SELECT * FROM {tabela} ORDER BY id").fetchall()
+            for tabela in ("clientes", "categorias", "produtos")
+        }
+    finally:
+        ligacao.close()
+    assert depois == antes
+    assert len(antes["clientes"]) == 2
+
+    assert (
+        "ux_clientes_email_minusculas",
+        "clientes",
+        1,
+        0,
+        ("expr:lower(email)",),
+    ) in apoio_esquema.indices(base_dados)
+
+
+def test_o_indice_em_minusculas_recusa_o_mesmo_email_com_maiusculas(
+    tmp_path: Path,
+) -> None:
+    base_dados = _caminho_de_bd_inexistente(tmp_path)
+    apoio_esquema.construir_bd_com_alembic(base_dados)
+    copia = base_dados.parent / "escrevivel.db"
+    copia.write_bytes(base_dados.read_bytes())
+
+    ligacao = sqlite3.connect(copia)
+    try:
+        _inserir_cliente(ligacao, "ana@exemplo.pt", "a" * 32)
+        with pytest.raises(sqlite3.IntegrityError):
+            _inserir_cliente(ligacao, "Ana@Exemplo.pt", "b" * 32)
+    finally:
+        ligacao.close()

@@ -70,9 +70,16 @@ JANELA = timedelta(hours=1)
 ETIQUETA_DO_SEGREDO = b"ip.v1"
 
 
-def _chave_derivada() -> bytes:
+def hmac_com_etiqueta(etiqueta: bytes, valor: str) -> str:
+    """`hmac-sha256` de `valor`, com uma chave derivada do `segredo_sessao`.
+
+    A chave é derivada por etiqueta (`hmac(segredo, etiqueta)`), nunca o
+    `segredo_sessao` a assinar o valor diretamente: IPs e emails ficam com
+    chaves diferentes.
+    """
     segredo = obter_definicoes().segredo_sessao.encode("utf-8")
-    return hmac.new(segredo, ETIQUETA_DO_SEGREDO, hashlib.sha256).digest()
+    chave = hmac.new(segredo, etiqueta, hashlib.sha256).digest()
+    return hmac.new(chave, valor.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 def hash_do_ip(ip: str) -> str:
@@ -81,7 +88,7 @@ def hash_do_ip(ip: str) -> str:
     Nunca o IP em claro: é o que vai para `fotos.ip_hash` e para
     `tentativas_de_envio.ip_hash`.
     """
-    return hmac.new(_chave_derivada(), ip.encode("utf-8"), hashlib.sha256).hexdigest()
+    return hmac_com_etiqueta(ETIQUETA_DO_SEGREDO, ip)
 
 
 def registar_tentativa(sessao: Session, ip_hash: str, agora: datetime) -> None:

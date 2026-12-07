@@ -78,6 +78,7 @@ from pathlib import Path
 import pytest
 
 from tests import apoio_subprocesso
+from tests.apoio_email import LINHAS_DE_EMAIL_DE_PRODUCAO
 
 RAIZ_BACKEND = Path(__file__).resolve().parent.parent.parent
 
@@ -286,7 +287,10 @@ def test_producao_com_segredo_forte_arranca_e_health_responde_200(
     """
     segredo_forte = secrets.token_urlsafe(48)
     pasta_tomazia_api, outra_pasta = _preparar_cenario(
-        tmp_path, f"AMBIENTE=producao\nSEGREDO_SESSAO={segredo_forte}\n"
+        tmp_path,
+        f"AMBIENTE=producao\nSEGREDO_SESSAO={segredo_forte}\n"
+        + "\n".join(LINHAS_DE_EMAIL_DE_PRODUCAO)
+        + "\n",
     )
 
     codigo = "import os\nprint('CWD=' + os.getcwd())\n" + (
@@ -567,7 +571,10 @@ class TestTomaziaEnvFileForaDaInstalacao:
         segredo_forte = secrets.token_urlsafe(48)
         ficheiro_fora = tmp_path / "fora-de-tomazia-api.env"
         ficheiro_fora.write_text(
-            f"AMBIENTE=producao\nSEGREDO_SESSAO={segredo_forte}\n", encoding="utf-8"
+            f"AMBIENTE=producao\nSEGREDO_SESSAO={segredo_forte}\n"
+            + "\n".join(LINHAS_DE_EMAIL_DE_PRODUCAO)
+            + "\n",
+            encoding="utf-8",
         )
         outra_pasta = tmp_path / "pasta-de-trabalho-diferente"
         outra_pasta.mkdir()
@@ -586,6 +593,9 @@ class TestTomaziaEnvFileForaDaInstalacao:
             "um TOMAZIA_ENV_FILE fora de tomazia_api/ arrancou com sucesso — "
             "isto é o equivalente a um SetEnv num .htaccess escolher a "
             "configuração de produção inteira a partir de fora"
+        )
+        assert "TOMAZIA_ENV_FILE só pode apontar para um ficheiro dentro desta" in (
+            resultado.stderr
         )
 
 

@@ -25,6 +25,7 @@ from collections.abc import Iterator
 
 import pytest
 
+from tests.apoio_email import AMBIENTE_DE_EMAIL_DE_PRODUCAO
 from tests.apoio_subprocesso import chamar_wsgi
 
 
@@ -50,6 +51,8 @@ class TestDocumentacaoDesligadaEmProducao:
         segredo_forte = secrets.token_urlsafe(48)
         monkeypatch.setenv("AMBIENTE", "producao")
         monkeypatch.setenv("SEGREDO_SESSAO", segredo_forte)
+        for chave, valor in AMBIENTE_DE_EMAIL_DE_PRODUCAO.items():
+            monkeypatch.setenv(chave, valor)
         from app.config import obter_definicoes
 
         obter_definicoes.cache_clear()

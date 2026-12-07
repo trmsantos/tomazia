@@ -81,3 +81,30 @@ def test_nenhum_esquema_de_cliente_do_openapi_tem_o_token() -> None:
     caminhos = criar_app().openapi()["paths"]
     for caminho in ("/gestao/clientes", "/gestao/clientes.csv"):
         assert "token" not in json.dumps(caminhos[caminho]).lower()
+
+
+def test_pendentes_nunca_aparecem(gestao: TestClient, sessao: Any) -> None:
+    from datetime import timedelta
+
+    from app.models.novidades import InscricaoPendente
+    from app.models.tipos import agora_utc
+
+    agora = agora_utc()
+    sessao.add(
+        InscricaoPendente(
+            email="pendente@exemplo.pt",
+            nome="Pendente",
+            telemovel=None,
+            versao_termos="v1",
+            consentimento_em=agora,
+            codigo_hash="0" * 64,
+            expira_em=agora + timedelta(minutes=10),
+        )
+    )
+    sessao.commit()
+    lista = gestao.get("/gestao/clientes")
+    assert len(lista.json()["clientes"]) == 2, "sem clientes o teste não prova nada"
+    assert "pendente@exemplo.pt" not in lista.text
+    csv = gestao.get("/gestao/clientes.csv")
+    assert csv.text.count("\r\n") >= 3, "sem clientes o teste não prova nada"
+    assert "pendente@exemplo.pt" not in csv.content.decode("utf-8-sig")

@@ -40,7 +40,9 @@ Fonte de verdade para pessoas e agentes. O plano completo, com diagramas, vive n
 | produtos | id, categoria_id, nome (120), descricao (280, opcional), preco_cent (int ≥ 0), disponivel (bool, true), ordem (int) |
 | eventos | id, titulo (120), inicio (datetime UTC; obrigatório para publicar — ver ADR 0009), descricao (opcional), imagem (opcional), publicado (bool, false) |
 | fotos | id, ficheiro (uuid.webp), estado (pendente, aprovada, rejeitada), descricao (255, opcional), enviada_por (60, opcional), ip_hash, criada_em, moderada_em |
-| clientes | id, nome (80), email (único), telemovel (opcional), consentimento_em, versao_termos, token_cancelar (único), criado_em |
+| clientes | id, nome (80), email (único; também único em minúsculas, `ux_clientes_email_minusculas`), telemovel (opcional), consentimento_em, versao_termos, token_cancelar (único), criado_em |
+| inscricoes_pendentes | id, email (254, único, já normalizado), nome (80), telemovel (9, opcional, já normalizado), versao_termos (20), consentimento_em, codigo_hash (64; `hmac-sha256` do código, nunca o código em claro), tentativas_falhadas (int, 0, `CHECK >= 0`), expira_em (`criada_em` + 15 min), criada_em. Um pendente expirado nunca é válido; não aparece na lista de clientes (ADR 0027) |
+| tentativas_de_novidades | id, tipo (`codigo`, `confirmacao` ou `boas_vindas`), ip_hash, email_hash (opcional), criada_em — uma linha por tentativa, registada antes do envio; apagadas ao fim de 24 h (ADR 0027) |
 | admins | id, utilizador (único), hash_password (argon2id), tentativas_falhadas, bloqueado_ate, sessao_versao, criado_em |
 | definicoes | chave (pk), valor: wifi_rede, wifi_password, horario (JSON por dia), morada, telefone, instagram, maps_url, maps_embed_url (só `https://www.google.com/maps/embed?pb=…`, com o `pb` em ASCII imprimível sem espaço, `#` nem `&`; ADR 0026) |
 | tentativas_de_envio | id, ip_hash, criada_em — uma linha por tentativa de `POST /fotos`, registada **antes** de a imagem ser tocada. É o contador do limite de 5 por hora por IP (ADR 0018); contar linhas de `fotos` deixava um ficheiro de 58 bytes gastar 90 MB sem gastar quota nenhuma. |
@@ -59,7 +61,7 @@ Caminhos relativos a `/api`. Erros em JSON: `{"erro": "codigo", "mensagem": "Tex
 | `GET /galeria` | Fotos aprovadas | Público |
 | `GET /info` | Horário, morada, contactos, WiFi, mapa embutido | Público |
 | `POST /fotos` | Envio para moderação | Público, 5 por hora por IP |
-| `POST /novidades`, `POST /novidades/cancelar` | Inscrição com consentimento; cancelamento por token | Público, com limite |
+| `POST /novidades`, `POST /novidades/confirmar`, `POST /novidades/cancelar` | Pedir o código (`202` igual para todos), confirmar o código, cancelar por token (ADR 0027) | Público, com limites |
 | `POST /auth/login`, `POST /auth/logout`, `GET /auth/eu` | Sessão de admin | Público / admin |
 | `GET /gestao/resumo` | Pendentes, próximos eventos, novos registos | Admin |
 | `/gestao/categorias`, `/gestao/produtos`, `/gestao/eventos` | CRUD e reordenação | Admin |
@@ -87,7 +89,7 @@ Cartaz: o mesmo pipeline das fotos (ignora nome e `Content-Type`, Pillow valida,
 | S-05 | Rota que crie admins | Não existe |
 | S-06 | Mutação sem `X-Tomazia` | 403 |
 | S-07 | Sexta tentativa de login falhada | 429 com tempo de espera |
-| S-08 | `POST /novidades` com o email de outra pessoa | Registo existente não muda |
+| S-08 | `POST /novidades` e `POST /novidades/confirmar` com o email de outra pessoa | Registo existente não muda |
 | S-09 | Texto com aspas e `<script>` | Guardado e devolvido igual; mostrado como texto |
 | S-10 | `.db`, `.sqlite` ou `.env` no repositório ou no build | CI falha |
 | S-11 | Imagem acima do limite de píxeis | 400 sem esgotar memória |

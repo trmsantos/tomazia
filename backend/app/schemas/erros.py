@@ -9,7 +9,8 @@ class RespostaDeErro(BaseModel):
     """`{"erro", "mensagem"}` da especificação, com dois opcionais.
 
     - `campo`: o campo do corpo a que o erro se refere (422 e alguns 409).
-    - `segundos_em_falta`: só o `429 conta_bloqueada` do login.
+    - `segundos_em_falta`: os 429 com espera: `conta_bloqueada` do login e
+      os dos limites das fotos e das novidades (com `Retry-After`).
     """
 
     erro: str

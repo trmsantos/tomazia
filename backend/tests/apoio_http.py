@@ -58,6 +58,8 @@ TABELAS_ESPERADAS = frozenset(
         # F2-06: sustenta o limite de 5 envios por hora por IP, contando
         # tentativas (não só envios aceites) — ver `app/models/limites.py`.
         "tentativas_de_envio",
+        "inscricoes_pendentes",
+        "tentativas_de_novidades",
     }
 )
 
@@ -128,6 +130,7 @@ def motor(request: pytest.FixtureRequest, origem_do_esquema: str) -> Iterator[En
         eventos,
         fotos,
         limites,
+        novidades,
     )
 
     if origem_do_esquema == "migracao":
