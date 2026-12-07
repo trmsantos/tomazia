@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest",
     "size": "size-limit",
-    "gerar-api": "node ferramentas/gerar-api.mjs"
+    "gerar-api": "node ferramentas/gerar-api.mjs",
+    "lighthouse": "lhci autorun"
   },
   "dependencies": {
     "react": "^19.3.1",
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.39.5",
+    "@lhci/cli": "^0.16.1",
     "@playwright/test": "^1.65.2",
     "@size-limit/file": "^14.3.0",
     "@testing-library/jest-dom": "^8.0.0",
