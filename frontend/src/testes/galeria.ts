@@ -140,3 +140,13 @@ export const SEIS_FOTOS = resposta(
 export const SETE_FOTOS = resposta(
   Array.from({ length: 7 }, (_valor, indice) => foto({ id: indice + 1 })),
 );
+
+/** Dez: o máximo do slide (F3-10, 1.1), sem nenhuma fora. */
+export const DEZ_FOTOS = resposta(
+  Array.from({ length: 10 }, (_valor, indice) => foto({ id: indice + 1 })),
+);
+
+/** Doze, mais recentes primeiro: o slide só leva as dez primeiras (F3-10, 1.1). */
+export const DOZE_FOTOS = resposta(
+  Array.from({ length: 12 }, (_valor, indice) => foto({ id: indice + 1 })),
+);
