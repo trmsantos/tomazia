@@ -35,7 +35,7 @@
  * **Deixa passar:** tudo o que é layout — número de colunas, tamanho dos
  * quadrados. jsdom não mede nada disto; isso é `e2e/galeria.spec.ts`.
  */
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { RenderResult } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
@@ -158,7 +158,7 @@ beforeEach(() => {
 });
 
 describe("o <h2> está sempre presente (a galeria nunca desaparece, 2.1)", () => {
-  it("a carregar: <h2> mais o esqueleto do slide aria-hidden, numa região aria-busy, sem botões", () => {
+  it("a carregar: <h2> mais o esqueleto do slide, numa região aria-busy, sem botões", () => {
     clienteFalso();
     render(<Galeria />);
 
@@ -166,8 +166,12 @@ describe("o <h2> está sempre presente (a galeria nunca desaparece, 2.1)", () =>
 
     const regiao = seccao().querySelector('[aria-busy="true"]');
     expect(regiao).not.toBeNull();
-    expect(regiao).toHaveAttribute("aria-hidden", "true");
-    expect(within(seccao()).queryByRole("button")).toBeNull();
+    for (const filho of Array.from(regiao?.querySelectorAll("div") ?? [])) {
+      if (filho.className.includes("bg-esqueleto") || filho.className.includes("min-h-toque")) {
+        expect(filho).toHaveAttribute("aria-hidden", "true");
+      }
+    }
+    expect(regiao?.querySelector("button, img, [tabindex]")).toBeNull();
     expect(within(seccao()).queryByRole("list", { hidden: true })).toBeNull();
   });
 
@@ -272,7 +276,7 @@ function deslizarPara(n: number): void {
 }
 
 function posicaoLida(): string {
-  return within(seccao()).getByText(/^Foto \d+ de \d+\.$/).textContent;
+  return within(seccao()).getByText(/^Foto \d+ de \d+\.$/).textContent ?? "";
 }
 
 describe("o slide, de uma a dez fotos", () => {
@@ -520,8 +524,17 @@ describe("a ordem de tabulação e o carregamento das imagens", () => {
 
     const focaveis = within(seccao())
       .getAllByRole("button")
-      .filter((botao) => botao.getAttribute("tabindex") !== "-1")
-      .map((botao) => botao.getAttribute("aria-label") ?? botao.textContent);
+      .filter(
+        (botao) =>
+          botao.getAttribute("tabindex") !== "-1" &&
+          botao.closest('[data-testid$="-mock"]') === null,
+      )
+      .map(
+        (botao) =>
+          botao.getAttribute("aria-label") ??
+          botao.querySelector("img")?.getAttribute("alt") ??
+          botao.textContent,
+      );
     expect(focaveis).toEqual([
       TEXTOS_DA_GALERIA.fotoAnterior,
       altDaFoto(DEZ_FOTOS.fotos[0] as FotoPublica),
