@@ -9,12 +9,16 @@ script nunca chega ao servidor.
 
 Recusa, com estado diferente de zero e uma mensagem:
 
-- qualquer `AMBIENTE` que não seja `desenvolvimento` (verificado **antes** de
-  carregar a configuração, para a recusa não depender de segredos de
-  produção bem formados);
-- uma base de dados que já tem produtos. Não é idempotente por acaso: diz que
-  a base de dados não está vazia e não escreve nada;
-- uma base de dados por migrar (sem a tabela `produtos`).
+- qualquer `AMBIENTE` que não seja `desenvolvimento`, estado 3 (verificado
+  **antes** de carregar a configuração, para a recusa não depender de segredos
+  de produção bem formados, e outra vez sobre as definições carregadas);
+- uma base de dados que já tem categorias, produtos, eventos, fotos ou
+  definições, estado 4. Não é idempotente por acaso: diz que a base de dados
+  não está vazia e não escreve nada;
+- uma base de dados por migrar (sem as tabelas), estado 4.
+
+Estados: 0 semeou; 1 falha (exceção, com traceback); 2 argumentos errados
+(`argparse`); 3 e 4 recusas.
 
 As tabelas são as da migração (`alembic upgrade head` corre antes); nada de
 `create_all`. Os nomes das categorias e dos produtos vêm de
@@ -35,6 +39,7 @@ import json
 import os
 import random
 import sys
+import traceback
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
@@ -71,6 +76,13 @@ EVENTOS_FALSOS = (
 )
 
 
+#: Estados de saída reservados (regra 10): uma recusa nunca pode dar o mesmo
+#: estado que uma falha. O 2 é do `argparse`; o 1 é de qualquer exceção.
+FALHA = 1
+RECUSA_AMBIENTE = 3
+RECUSA_BD = 4
+
+
 class Recusa(Exception):
     """Uma razão para não semear; a mensagem é o que se mostra."""
 
@@ -91,16 +103,33 @@ def _imagem_de_ruido(largura: int, altura: int, semente: int) -> bytes:
 
 
 def _exigir_destino_vazio(sessao: Session) -> None:
-    from app.models.ementa import Produto
+    from app.models.definicoes import Definicao
+    from app.models.ementa import Categoria, Produto
+    from app.models.eventos import Evento
+    from app.models.fotos import Foto
 
-    if "produtos" not in inspect(sessao.get_bind()).get_table_names():
+    tabelas = {
+        "categorias": Categoria,
+        "produtos": Produto,
+        "eventos": Evento,
+        "fotos": Foto,
+        "definicoes": Definicao,
+    }
+    existentes = set(inspect(sessao.get_bind()).get_table_names())
+    em_falta = sorted(set(tabelas) - existentes)
+    if em_falta:
         raise Recusa(
-            "A base de dados não tem tabelas: corre `alembic upgrade head` primeiro."
+            f"A base de dados não tem as tabelas {', '.join(em_falta)}: "
+            "corre `alembic upgrade head` primeiro."
         )
-    produtos = sessao.scalar(select(func.count()).select_from(Produto))
-    if produtos:
+    cheias = []
+    for nome, modelo in tabelas.items():
+        linhas = sessao.scalar(select(func.count()).select_from(modelo))
+        if linhas:
+            cheias.append(f"{nome}: {linhas}")
+    if cheias:
         raise Recusa(
-            f"A base de dados não está vazia (tem {produtos} produtos). "
+            f"A base de dados não está vazia ({', '.join(cheias)}). "
             "Este script só semeia uma base de dados acabada de migrar."
         )
 
@@ -212,19 +241,31 @@ def main(argv: Sequence[str] | None = None) -> int:
             f"(AMBIENTE={ambiente!r}).",
             file=sys.stderr,
         )
-        return 2
+        return RECUSA_AMBIENTE
 
-    from app.config import obter_definicoes
-    from app.db import obter_engine
-
-    definicoes = obter_definicoes()
     try:
+        from app.config import obter_definicoes
+        from app.db import obter_engine
+
+        definicoes = obter_definicoes()
+        if definicoes.ambiente != "desenvolvimento":
+            print(
+                "Recusado: a configuração carregada diz "
+                f"AMBIENTE={definicoes.ambiente!r}; este script só corre com "
+                "AMBIENTE=desenvolvimento.",
+                file=sys.stderr,
+            )
+            return RECUSA_AMBIENTE
         with Session(obter_engine()) as sessao:
             _exigir_destino_vazio(sessao)
             semear(sessao, definicoes.media_dir, datetime.now(UTC))
     except Recusa as recusa:
         print(f"Recusado: {recusa}", file=sys.stderr)
-        return 1
+        return RECUSA_BD
+    except Exception:
+        print("Falhou ao semear:", file=sys.stderr)
+        traceback.print_exc()
+        return FALHA
     print(
         f"Dados falsos semeados: {len(CATEGORIAS_ESPERADAS)} categorias, "
         f"{len(PRODUTOS_ESPERADOS)} produtos, {len(EVENTOS_FALSOS)} eventos, "
