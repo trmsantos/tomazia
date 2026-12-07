@@ -1876,37 +1876,73 @@ def test_um_numero_que_nao_bate_recusa_e_nao_escreve_nada(
 # =========================================================================
 
 
-def test_um_defeito_do_script_tem_conclusao_propria_e_nao_se_cala(
+def test_main_com_excecao_inesperada_escreve_o_detalhe_e_a_conclusao_e_re_levanta(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """O contrato do `except Exception` do `main`, em processo e sem mundo real.
+
+    O `importar` é substituído por uma função que levanta uma exceção com uma
+    mensagem de duas linhas (como a de um `IntegrityError`, que traz o SQL e
+    os parâmetros). Prova, só com isso: (a) a exceção volta a ser levantada,
+    e é **a mesma**; (b) o detalhe sai em `stdout`, em linha própria e antes
+    da conclusão; (c) a última linha não vazia é a conclusão, e diz que não é
+    uma recusa; (d) a conclusão é uma linha, e o `\\n` da mensagem não entra.
+
+    Não depende de nenhuma condição do destino: o gatilho real está no teste
+    por subprocesso, `test_um_defeito_do_script_sai_com_estado_e_traceback`.
+    """
+    from scripts import importar_bd_antiga
+
+    erro = RuntimeError("primeira\nsegunda")
+
+    def explode(opcoes: object) -> int:
+        raise erro
+
+    monkeypatch.setattr(importar_bd_antiga, "importar", explode)
+
+    with pytest.raises(RuntimeError) as info:
+        importar_bd_antiga.main(
+            ["--origem", "nao-existe.db", "--imagens", "nao-existe"]
+        )
+
+    assert info.value is erro, "a exceção tem de ser a mesma, não uma cópia"
+    saida = capsys.readouterr().out
+    linhas = [linha for linha in saida.splitlines() if linha.strip()]
+    assert linhas, "não saiu nada em stdout"
+    conclusoes = [linha for linha in linhas if linha.startswith("Rebentei a meio")]
+    assert len(conclusoes) == 1, f"a conclusão é uma linha só\n{saida}"
+    assert linhas[-1] == conclusoes[0], f"a última linha é a conclusão\n{saida}"
+    assert "não é uma recusa" in linhas[-1], saida
+    assert "segunda" not in linhas[-1], "o `\\n` da mensagem não entra na conclusão"
+    detalhe = [
+        i
+        for i, linha in enumerate(linhas)
+        if linha == "O erro foi: RuntimeError: primeira"
+    ]
+    assert detalhe, f"falta «O erro foi: RuntimeError: primeira» numa linha\n{saida}"
+    assert detalhe[0] < len(linhas) - 1, "o detalhe tem de vir antes da conclusão"
+
+
+def test_um_defeito_do_script_sai_com_estado_e_traceback(
     tmp_path: Path,
     origem_falsa: Path,
     destino_em_head: Path,
     pasta_de_imagens: Path,
     media_dir: Path,
 ) -> None:
-    """Uma exceção inesperada sai com conclusão em `stdout` e traceback em `stderr`.
+    """O que só um processo a sério prova, com um gatilho real.
+
+    O contrato da conclusão está em
+    `test_main_com_excecao_inesperada_escreve_o_detalhe_e_a_conclusao_e_re_levanta`.
+    Aqui fica o resto: o estado de saída diferente de zero através do
+    `raise SystemExit(main())`, o traceback em `stderr` e **não** em `stdout`,
+    a transação desfeita e o `MEDIA_DIR` vazio.
 
     O gatilho é um **índice único que o esquema não tem**, posto à mão no
     destino sobre `produtos.categoria_id`: o segundo produto da mesma
-    categoria faz o `flush` levantar `IntegrityError`. É literalmente a
-    família que o `except Exception` do `main` existe para apanhar, e é de
-    propósito que não há guarda nenhum a prevê-la: o `problemas_do_destino`
-    confere a versão do `alembic_version`, não o esquema linha a linha, e
-    um destino com qualquer coisa a mais lá dentro é exatamente o que
-    **não se consegue** antecipar.
-
-    (O gatilho já foi outro — um `MEDIA_DIR` a apontar para um ficheiro —
-    e deixou de servir no dia em que isso passou a ter recusa própria. É a
-    vida de um teste destes: à medida que as condições previsíveis ganham
-    nome, o "imprevisto" tem de ser procurado mais fundo.)
-
-    Sem o `except Exception` do `main`, isto saía em `stderr`, com estado
-    diferente de zero e **sem linha nenhuma de conclusão**: um quarto
-    resultado sem frase, encostado às três que têm uma, e o relatório a
-    contradizer o próprio docstring do script.
-
-    A exceção volta a ser levantada de propósito. O traceback é a única
-    coisa que diz **onde** rebentou, e engoli-lo era trocar um defeito
-    visível por um silencioso.
+    categoria faz o `flush` levantar `IntegrityError`. O `problemas_do_destino`
+    confere a versão do `alembic_version`, não o esquema linha a linha.
 
     **Deixa passar:** o que acontece a meio de uma cópia de imagens que
     falhe no terceiro ficheiro. Aqui rebenta antes da primeira cópia.
@@ -1925,28 +1961,18 @@ def test_um_defeito_do_script_tem_conclusao_propria_e_nao_se_cala(
         media=media_dir,
     )
 
-    assert resultado.estado != 0, resultado.relatorio()
-    linhas = [linha for linha in resultado.stdout.splitlines() if linha.strip()]
-    assert linhas, f"não saiu nada em stdout\n{resultado.relatorio()}"
-    assert linhas[-1].startswith("Rebentei a meio"), (
-        "a última linha do relatório tem de ser uma conclusão, e um defeito "
-        "do script tem a sua — diferente das três de sempre\n"
-        f"{resultado.relatorio()}"
-    )
-    assert "não é uma recusa" in linhas[-1], (
-        "a conclusão tem de dizer que isto não é uma recusa: uma recusa "
-        "corrige-se na origem, um defeito abre uma tarefa\n"
-        f"{resultado.relatorio()}"
-    )
-    assert "O erro foi: IntegrityError" in resultado.stdout, (
-        "o detalhe do erro tem de sair em linha própria, antes da conclusão: "
-        "a mensagem de um IntegrityError traz o SQL e os parâmetros em "
-        "várias linhas, e dentro da conclusão fazia da última linha do "
-        f"relatório um pedaço de um URL\n{resultado.relatorio()}"
+    assert resultado.estado != 0 and "Rebentei a meio" in resultado.stdout, (
+        "o índice único deixou de ser imprevisto; procura outro gatilho, o "
+        "contrato está provado em "
+        "`test_main_com_excecao_inesperada_escreve_o_detalhe_e_a_conclusao_e_re_levanta`"
+        f"\n{resultado.relatorio()}"
     )
     assert "Traceback (most recent call last)" in resultado.stderr, (
         "a exceção tem de ser re-levantada: o traceback é a única coisa que "
         f"diz onde rebentou\n{resultado.relatorio()}"
+    )
+    assert "Traceback" not in resultado.stdout, (
+        f"o traceback é de stderr\n{resultado.relatorio()}"
     )
     assert contagens(destino_em_head) == TABELAS_DO_DESTINO_VAZIAS, (
         "rebentou a meio e deixou linhas escritas; é tudo numa transação ou "
