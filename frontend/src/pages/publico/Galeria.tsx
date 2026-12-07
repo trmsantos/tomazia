@@ -133,6 +133,8 @@ function ItemDoSlide({
 }): ReactElement {
   const [falhou, setFalhou] = useState(false);
 
+  // `p-1` (4 px) = `--espessura-foco` + `--afastamento-foco`: a folga onde
+  // o anel de foco cabe sem o `overflow-x-auto` da faixa o cortar.
   return (
     <li className="w-full shrink-0 snap-center snap-always p-1">
       {/* O botão herda o `alt` da `<img>` como nome acessível, sem
