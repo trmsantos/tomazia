@@ -35,8 +35,12 @@ truncado — os dois também 400, e os dois também nada escrito.
 from __future__ import annotations
 
 import tracemalloc
+import warnings
 from typing import TYPE_CHECKING
 
+import pytest
+
+from app.services.imagens import ImagemComDemasiadosPixeis, recodificar
 from tests import apoio_fotos
 
 if TYPE_CHECKING:
@@ -117,6 +121,22 @@ class TestPngBomba:
             f"veio {resposta.json()['erro']!r}"
         )
         apoio_fotos.exigir_nada_escrito(sessao)
+
+
+class TestIndependenteDoFiltroDeAvisos:
+    def test_recodificar_na_zona_cinzenta_nao_depende_do_filtro_de_quem_chama(
+        self,
+    ) -> None:
+        """Com `simplefilter("error")`, a recusa tem de ser a mesma.
+
+        Em produção o `DecompressionBombWarning` é engolido; sob
+        `filterwarnings = error` seria levantado dentro de `Image.open()`
+        e a exceção seria outra. O resultado não pode variar com o filtro.
+        """
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            with pytest.raises(ImagemComDemasiadosPixeis):
+                recodificar(apoio_fotos.png_bomba_na_zona_cinzenta())
 
 
 class TestCompanheiros:
