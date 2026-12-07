@@ -189,9 +189,7 @@ class TestDepoisDeSemear:
     ) -> None:
         categorias = cliente.get("/ementa").json()["categorias"]
 
-        assert [c["nome"] for c in categorias] == [
-            c.nome for c in CATEGORIAS_ESPERADAS
-        ]
+        assert [c["nome"] for c in categorias] == [c.nome for c in CATEGORIAS_ESPERADAS]
         assert [c["slug"] for c in categorias] == [c.slug for c in CATEGORIAS_ESPERADAS]
         assert all(c["produtos"] for c in categorias)
         nomes = {p["nome"] for c in categorias for p in c["produtos"]}
@@ -222,7 +220,9 @@ class TestDepoisDeSemear:
     ) -> None:
         referidos = {f["ficheiro"] for f in cliente.get("/galeria").json()["fotos"]}
         referidos |= {
-            e["imagem"] for e in cliente.get("/eventos").json()["eventos"] if e["imagem"]
+            e["imagem"]
+            for e in cliente.get("/eventos").json()["eventos"]
+            if e["imagem"]
         }
 
         assert referidos
