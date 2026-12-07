@@ -72,7 +72,7 @@ jobs:
           fetch-depth: 1
 
       - name: Instalar o uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           # Sem `python-version`: o uv lê `backend/.python-version` sozinho.
           cache-dependency-glob: backend/uv.lock
@@ -164,7 +164,7 @@ jobs:
       # ambiente pronto e o lock intacto: o `uv run` fica sem nada a fazer
       # e nunca re-resolve a rede a meio do teste.
       - name: Instalar o uv (para o teste de gerar-marca)
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           cache-dependency-glob: backend/uv.lock
 
@@ -248,7 +248,7 @@ jobs:
           fetch-depth: 1
 
       - name: Instalar o uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           cache-dependency-glob: backend/uv.lock
 
@@ -331,7 +331,7 @@ jobs:
         run: ${{ github.workspace }}/.github/scripts/auditar-npm.sh
 
       - name: Instalar o uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           cache-dependency-glob: backend/uv.lock
 
