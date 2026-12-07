@@ -18,6 +18,7 @@ interface Configuracao {
       url: string[];
       numberOfRuns: number;
       startServerCommand: string;
+      startServerReadyPattern: string;
       settings: Record<string, unknown>;
     };
     assert: { assertions: Record<string, [string, Record<string, unknown>]> };
@@ -49,9 +50,14 @@ describe("lighthouserc.json (Q-01)", () => {
     expect(config.ci.upload.target).toBe("filesystem");
   });
 
-  it("não afina o throttling nem o perfil (ficam os de omissão para telemóvel)", () => {
-    const chaves = Object.keys(config.ci.collect.settings).map((c) => c.toLowerCase());
-    expect(chaves.filter((c) => c.includes("throttling") || c === "preset")).toEqual([]);
+  it("não afina o perfil: em settings só há onlyCategories e chromeFlags", () => {
+    // Allowlist e não lista negra: formFactor, screenEmulation, throttling,
+    // emulatedUserAgent... todos mudam o perfil de telemóvel de omissão.
+    const permitidas = ["onlyCategories", "chromeFlags"];
+    const proibidas = Object.keys(config.ci.collect.settings).filter(
+      (c) => !permitidas.includes(c),
+    );
+    expect(proibidas).toEqual([]);
     expect(Object.keys(config.ci.collect)).not.toContain("preset");
   });
 
@@ -61,5 +67,8 @@ describe("lighthouserc.json (Q-01)", () => {
     const comando = config.ci.collect.startServerCommand;
     expect(comando).toMatch(new RegExp(`--port ${porta}(\\s|$)`));
     expect(comando).toContain("--strictPort");
+    // O servidor só é dado como pronto quando escreve a porta certa.
+    const padrao = config.ci.collect.startServerReadyPattern;
+    expect(padrao).toMatch(new RegExp(`:${porta}$`));
   });
 });
