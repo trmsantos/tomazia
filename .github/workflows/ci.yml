@@ -551,16 +551,21 @@ jobs:
           # que morreu depois do /health, ou um proxy do preview que não
           # chega à API, faz o Lighthouse medir o ecrã de erro, o job fica
           # verde e o LCP até parece melhor. Em cada relatório: pelo menos
-          # um pedido a /api/ com 200 e nenhum com 4xx/5xx.
+          # um pedido a /api/ com 200 e TODOS os pedidos a /api/ com estado
+          # entre 200 e 399 (3xx aceite de propósito). Um pedido falhado,
+          # bloqueado ou cancelado vem sem estado, 0 ou -1: `// 0` leva-o
+          # para fora do intervalo, em vez de `null >= 400` dar falso.
+          # Só o caminho conta (`^https?://host/api/`): `/media/api/x` e
+          # `?u=/api/` não são a API.
           for relatorio in "${relatorios[@]}"; do
             jq -e --arg r "${relatorio}" '
               [.audits["network-requests"].details.items[]
-                | select(.url | contains("/api/"))] as $api
-              | if ($api | map(select(.statusCode == 200)) | length) == 0
+                | select(.url | test("^https?://[^/]+/api/"))] as $api
+              | if ($api | map(select((.statusCode // 0) == 200)) | length) == 0
                 then error($r + ": nenhum pedido a /api/ com 200 (a página foi medida sem dados)")
                 else . end
-              | if ($api | map(select(.statusCode >= 400)) | length) > 0
-                then error($r + ": pedido a /api/ com estado 4xx/5xx (a página foi medida com a API a falhar)")
+              | if ($api | map(select(((.statusCode // 0) < 200) or ((.statusCode // 0) > 399))) | length) > 0
+                then error($r + ": pedido a /api/ falhado ou com estado fora de 200-399 (a página foi medida com a API a falhar)")
                 else true end' "${relatorio}" >/dev/null
           done
 

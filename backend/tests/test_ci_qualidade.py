@@ -16,7 +16,10 @@ só o que a F3-07 acrescenta (ADR 0029). O YAML é lido como DADOS
 
 from __future__ import annotations
 
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -227,8 +230,7 @@ def test_lighthouse_exige_que_a_pagina_tenha_sido_medida_com_dados() -> None:
     run = _passo_da_mediana()
     assert "network-requests" in run
     assert "/api/" in run
-    assert "statusCode == 200" in run
-    assert "statusCode >= 400" in run
+    assert "statusCode // 0" in run
     assert run.count("error(") >= 3  # LCP, sem pedido 200 à API, pedido 4xx/5xx
 
 
@@ -254,3 +256,93 @@ def test_run_de_varias_linhas_tem_set_euo_pipefail(nome: str) -> None:
 def test_upload_dos_relatorios_nao_tapa_a_causa() -> None:
     passo = _passo_que_usa("lighthouse", "actions/upload-artifact")
     assert passo["if"] == "${{ !cancelled() }}"
+
+
+def _filtro_jq_dos_dados() -> str:
+    """O filtro jq da guarda "medida com dados", tal como está no YAML."""
+    run = _passo_da_mediana()
+    achado = re.search(
+        r"jq -e --arg r \"\$\{relatorio\}\" '(.*?)' \"\$\{relatorio\}\"", run, re.DOTALL
+    )
+    assert achado, "não encontrei o filtro jq da guarda dos dados no passo da mediana"
+    return achado.group(1)
+
+
+def _correr_filtro(pedidos: list[dict[str, Any]]) -> int:
+    if shutil.which("jq") is None:
+        pytest.skip("jq não está instalado aqui (o ubuntu-24.04 do GitHub traz jq)")
+    relatorio = {"audits": {"network-requests": {"details": {"items": pedidos}}}}
+    resultado = subprocess.run(
+        ["jq", "-e", "--arg", "r", "relatorio.json", _filtro_jq_dos_dados()],
+        input=json.dumps(relatorio),
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    # 0 = guarda satisfeita; qualquer outro valor = recusa (ou jq avariado).
+    assert resultado.returncode in (0, 5), resultado.stderr
+    return resultado.returncode
+
+
+_API = "http://127.0.0.1:8077/api/"
+
+
+@pytest.mark.parametrize(
+    ("nome", "pedidos", "esperado"),
+    [
+        ("so um 200", [{"url": _API + "info", "statusCode": 200}], 0),
+        (
+            "200 e 304",
+            [
+                {"url": _API + "info", "statusCode": 304},
+                {"url": _API + "menu", "statusCode": 200},
+            ],
+            0,
+        ),
+        (
+            "200 e um sem statusCode",
+            [{"url": _API + "info", "statusCode": 200}, {"url": _API + "menu"}],
+            5,
+        ),
+        (
+            "200 e um com statusCode null",
+            [
+                {"url": _API + "info", "statusCode": 200},
+                {"url": _API + "menu", "statusCode": None},
+            ],
+            5,
+        ),
+        (
+            "200 e um com 0",
+            [
+                {"url": _API + "info", "statusCode": 200},
+                {"url": _API + "menu", "statusCode": 0},
+            ],
+            5,
+        ),
+        (
+            "200 e um com -1",
+            [
+                {"url": _API + "info", "statusCode": 200},
+                {"url": _API + "menu", "statusCode": -1},
+            ],
+            5,
+        ),
+        ("um 500", [{"url": _API + "info", "statusCode": 500}], 5),
+        (
+            "so /media/api/ com 200",
+            [{"url": "http://127.0.0.1:8077/media/api/x.webp", "statusCode": 200}],
+            5,
+        ),
+        (
+            "/api/ so na query string",
+            [{"url": "http://127.0.0.1:8077/x?u=/api/y", "statusCode": 200}],
+            5,
+        ),
+        ("sem pedidos", [], 5),
+    ],
+)
+def test_filtro_jq_dos_dados_corre_de_verdade(
+    nome: str, pedidos: list[dict[str, Any]], esperado: int
+) -> None:
+    assert _correr_filtro(pedidos) == esperado, nome
