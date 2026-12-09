@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { isAbsolute, resolve } from "node:path";
 
 /**
@@ -49,5 +50,17 @@ export function resolverPastaDoMedia(omissao: string, ambiente: Ambiente = proce
         "para usar backend/var/media.",
     );
   }
-  return resolve(valor);
+  // O caminho **real**: a guarda do `vite.config.ts` compara o `realpath` de
+  // cada ficheiro com esta pasta, e uma pasta sob ligação simbólica (no macOS,
+  // `/tmp` → `/private/tmp`, `/var/folders` → `/private/var`) dava 404 a tudo.
+  // Uma pasta que não existe lança: «não consegui procurar» não pode passar
+  // por «não há ficheiros» (regra 10).
+  try {
+    return realpathSync(resolve(valor));
+  } catch (erro) {
+    throw new Error(
+      `${VARIAVEL_MEDIA_DIR} aponta para uma pasta que não consigo abrir («${valor}»): ` +
+        `${erro instanceof Error ? erro.message : String(erro)}`,
+    );
+  }
 }

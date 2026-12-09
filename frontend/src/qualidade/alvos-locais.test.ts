@@ -1,5 +1,7 @@
 // @vitest-environment node
-import { resolve } from "node:path";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -35,10 +37,44 @@ describe("pasta do media/ do servidor local (F3-07, Task 8b)", () => {
     expect(resolverPastaDoMedia(OMISSAO, {})).toBe(OMISSAO);
   });
 
-  it("com um caminho absoluto usa-o, normalizado", () => {
-    expect(resolverPastaDoMedia(OMISSAO, { [VARIAVEL_MEDIA_DIR]: "/tmp/medir/./media/" })).toBe(
-      resolve("/tmp/medir/media"),
-    );
+  it("com um caminho absoluto devolve o caminho real, já normalizado", () => {
+    const base = mkdtempSync(join(tmpdir(), "tomazia-media-"));
+    try {
+      mkdirSync(join(base, "media"));
+      expect(resolverPastaDoMedia(OMISSAO, { [VARIAVEL_MEDIA_DIR]: `${base}/./media/` })).toBe(
+        realpathSync(join(base, "media")),
+      );
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it("por uma ligação simbólica devolve a pasta real, e um ficheiro lá dentro passa a guarda", () => {
+    // No macOS o `/tmp` aponta para `/private/tmp` e o `mkdtemp` usa
+    // `/var/folders` → `/private/var`. A guarda do `vite.config.ts` compara o
+    // `realpath` do ficheiro com esta pasta: se ela viesse tal como foi
+    // escrita, tudo dava 404 sem aviso.
+    const base = mkdtempSync(join(tmpdir(), "tomazia-media-"));
+    try {
+      const real = join(base, "real");
+      mkdirSync(real);
+      writeFileSync(join(real, "foto.webp"), "x");
+      const ligacao = join(base, "ligacao");
+      symlinkSync(real, ligacao);
+
+      const pasta = resolverPastaDoMedia(OMISSAO, { [VARIAVEL_MEDIA_DIR]: ligacao });
+      expect(pasta).toBe(realpathSync(real));
+      // A mesma comparação que o `middlewareDoMedia` faz depois do `realpathSync` do ficheiro.
+      expect(realpathSync(join(ligacao, "foto.webp")).startsWith(pasta + sep)).toBe(true);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it("uma pasta que não existe lança com o nome da variável, não serve 404 a tudo", () => {
+    expect(() =>
+      resolverPastaDoMedia(OMISSAO, { [VARIAVEL_MEDIA_DIR]: "/nao/existe/tomazia-media" }),
+    ).toThrow(VARIAVEL_MEDIA_DIR);
   });
 
   it.each(["", "  ", "var/media", "./media"])(
