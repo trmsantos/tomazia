@@ -818,15 +818,35 @@ describe("o cartaz (6.1, 6.3, 6.4)", () => {
     }
   });
 
-  it("a imagem é `lazy`, e as três não disputam a ementa (12.6)", async () => {
-    // A secção nasce abaixo de uma ementa de onze categorias: nenhuma
-    // destas imagens está no ecrã quando a página pinta. Sem `lazy`, três
-    // cartazes competem com a carta pela mesma ligação de dados móveis.
+  /*
+   * Mudado na F3-07 (Q-01), decisão do Tomás de 2026-12-09: o cartaz do
+   * **primeiro** evento é o elemento LCP da inicial (medido no Lighthouse,
+   * topo a 494 px num ecrã de 823). Carrega logo e com prioridade alta; os
+   * outros continuam `lazy`, para não disputarem a ligação com ele (12.6).
+   */
+  it("o cartaz do primeiro evento carrega logo e com prioridade alta; os seguintes são lazy", async () => {
+    // TRES_EVENTOS: o 1.º e o 3.º têm cartaz, o 2.º não.
     await comResposta(TRES_EVENTOS);
 
-    for (const imagem of screen.getAllByRole("img")) {
-      expect(imagem).toHaveAttribute("loading", "lazy");
-    }
+    const imagens = screen.getAllByRole("img");
+    expect(imagens, "guarda: o 1.º e o 3.º têm cartaz").toHaveLength(2);
+    const [primeira, seguinte] = imagens;
+    expect(primeira).toHaveAttribute("alt", SAMBA_A_TRES_DIAS.titulo);
+    expect(primeira).not.toHaveAttribute("loading", "lazy");
+    expect(primeira).toHaveAttribute("fetchpriority", "high");
+    expect(seguinte).toHaveAttribute("loading", "lazy");
+    expect(seguinte).not.toHaveAttribute("fetchpriority");
+  });
+
+  it("um primeiro evento sem cartaz não passa a prioridade a ninguém", async () => {
+    // O cartaz do 2.º cartão já está abaixo da dobra: promovê-lo era fazê-lo
+    // disputar a ligação sem ser o LCP.
+    await comResposta(resposta([SAMBA_A_DEZASSETE_DIAS, SAMBA_A_QUARENTA_E_CINCO_DIAS]));
+
+    const imagens = screen.getAllByRole("img");
+    expect(imagens, "guarda: só o 2.º tem cartaz").toHaveLength(1);
+    expect(imagens[0]).toHaveAttribute("loading", "lazy");
+    expect(imagens[0]).not.toHaveAttribute("fetchpriority");
   });
 
   it("quando a imagem falha, a caixa sai do cartão (6.3)", async () => {
