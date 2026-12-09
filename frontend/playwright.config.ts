@@ -31,9 +31,9 @@ const PASTA_DO_BUILD_CSP = join(
  * o axe desliga a regra de contraste quando não consegue pintar nada. Ver
  * `docs/ecras/F3-01.md`, secção 9.4 e Pergunta 5.
  *
- * Fica **de fora do `ci.yml`** nesta tarefa, como combinado: a ligação ao
- * CI (com `playwright install --with-deps chromium`) entra na F3-07, junto
- * com o Lighthouse. Por enquanto corre localmente e no `/verificar`.
+ * O job `e2e` do `ci.yml` corre só o `--grep @ci` (axe e capturas, F3-07),
+ * com `playwright install --with-deps chromium`; o resto corre localmente
+ * e no `/verificar`.
  *
  * Uma só configuração de browser: 390 × 844, que é o telemóvel para que
  * este site é desenhado. As capturas a 1024 × 768 pedem o seu viewport com

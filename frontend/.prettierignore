@@ -18,3 +18,8 @@ openapi.json
 
 # Cache de ferramentas locais de quem desenvolve, nunca versionado.
 .impeccable
+
+# Relatórios do Lighthouse (`npm run lighthouse`, F3-07). Aparecem
+# depois de correr o `lhci` e não são código nosso — sem isto, o
+# `npm run lint` passava a falhar com a pasta presente.
+.lighthouseci

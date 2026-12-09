@@ -50,3 +50,6 @@ test-results/
 
 # Sistema
 .DS_Store
+
+# Relatórios do Lighthouse (F3-07)
+.lighthouseci/

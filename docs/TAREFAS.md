@@ -9,7 +9,7 @@ O estado de cada tarefa vê-se no GitHub (PR aberto ou merged), não neste fiche
 **Decidido pelo Tomás em 2026-11-16**, depois da análise de lacunas entre o site PHP e a app nova. A leitura dela numa frase: o backend está quase todo feito, e o que o dono vê está por fazer — sem a gestão, o WiFi e o Visita-nos públicos mostram "por configurar", os eventos não aparecem e uma foto aprovada não sai da galeria sem SSH.
 
 1. **Gestão primeiro**, por esta ordem: F2-10 Mensagens de recurso (pequena, e o `Entrar` da F4-01 já mostra `ErroDaApi.mensagem`) → F4-05a Definições → F4-03 Eventos (agora com editar e eliminar) → F4-04 Moderação de fotos → F4-04b Retirar foto da galeria → F4-05b Início e Clientes → F4-05c Conta → F4-02b Categorias e eliminar produto → F4-07 Cartaz do evento → F4-08 Evento cancelado ou adiado → F4-09 Manutenção da galeria da gestão → F4-10 Folha e aviso partilhados.
-2. **Depois, o público:** F3-06a Visita-nos → F4-06 Exceções ao horário → F3-08 Logótipo e ícones → R-01 Base do redesign B → R-02 Página pública no estilo B → P-01 Página inicial e ementa à parte → R-03 Gestão no estilo B → F3-10 Galeria em slide → F3-07 Qualidade ponta a ponta → F3-11 Abertura com logótipo e fotografia (quando a fotografia existir) → P-05 Mapa que carrega ao tocar → P-02 Novidades com código por email → P-03 Política de privacidade e rodapé → P-04 Cartão das novidades e página de cancelar → P-06 Enviar novidades pela gestão (depois do desenho próprio; onde entra é do Tomás). ~~F3-09 Atalhos~~ (cancelada), ~~F2-07 Novidades~~ e ~~F3-06b Novidades e rodapé~~ (substituídas pelas P-02, P-03 e P-04): ver a mudança de 2026-11-30 abaixo.
+2. **Depois, o público:** F3-06a Visita-nos → F4-06 Exceções ao horário → F3-08 Logótipo e ícones → R-01 Base do redesign B → R-02 Página pública no estilo B → P-01 Página inicial e ementa à parte → R-03 Gestão no estilo B → F3-10 Galeria em slide → F3-07 Qualidade ponta a ponta → F3-12 Imagens no tamanho em que se mostram (decidida a 2026-12-09) → F3-11 Abertura com logótipo e fotografia (quando a fotografia existir) → P-05 Mapa que carrega ao tocar → P-02 Novidades com código por email → P-03 Política de privacidade e rodapé → P-04 Cartão das novidades e página de cancelar → P-06 Enviar novidades pela gestão (depois do desenho próprio; onde entra é do Tomás). ~~F3-09 Atalhos~~ (cancelada), ~~F2-07 Novidades~~ e ~~F3-06b Novidades e rodapé~~ (substituídas pelas P-02, P-03 e P-04): ver a mudança de 2026-11-30 abaixo.
 3. **Lançamento:** F5-01 (agora também com os endereços sem `.php`) → F5-02.
 
 **Mudança decidida pelo Tomás em 2026-11-25:** o público passa à frente do resto da gestão. Depois da F4-05b (Início e Clientes), a ordem é F3-08 Logótipo e ícones → F3-06a Visita-nos → F3-09 Atalhos → F3-10 Galeria em slide, e só então a F4-05c Conta e o resto da gestão (F4-02b, F4-07, F4-08, F4-09, F4-10). O resto do público (F4-06, F3-07, F3-11, F2-07, F3-06b) mantém a ordem acima. Em 2026-11-26/27 o Tomás aprovou o redesign B (ADR 0023): R-01 → R-02 → R-03 entram entre a F3-08 e a F3-09.
@@ -385,6 +385,14 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 
 **P-01 a P-05 vêm do desenho de 2026-11-30, aprovado pelo Tomás nesse dia** (`docs/superpowers/specs/2026-11-30-inicial-ementa-novidades-design.md`; ADR 0025, 0026 e 0027). Ordem: P-01 → P-05 → P-02 → P-03 → P-04; a P-05 pode correr em paralelo com a P-02. Perguntas em aberto que bloqueiam algumas delas: a 2 (política de privacidade: responsável pelo tratamento, NIF, morada, contacto e prazo de conservação) bloqueia a P-03 e, por ela, a P-04; a 4 (remetente dos emails) e a 5 (limite de emails por hora) foram respondidas pelo Tomás em 2026-12-04 e já não bloqueiam a P-02; a 3 (para onde aponta o QR das mesas) é da F5-01. O que o Tomás tem de fazer à mão está na secção 11 do desenho.
 
+### F3-12 Imagens no tamanho em que se mostram
+
+- **Decidido pelo Tomás em 2026-12-09**, na F3-07 (ADR 0029, ponto 9). Agentes: arquiteto (ADR), backend, frontend, qa; revisor-seguranca obrigatório (mexe no `recodificar` e no `media/`).
+- **Depende de:** F3-07.
+- **Porquê:** medido na F3-07 com dados falsos, o LCP da inicial é o cartaz do primeiro evento (207 KB, 900×1200 mostrado a 346×230), e a galeria acima da dobra carrega ~1,1 MB; a mediana fica entre 3,5 e ~6,5 s em «Slow 4G», contra os 2,5 s do Q-01.
+- **Faz:** o `recodificar` passa a gravar também uma versão pequena de cada foto e cartaz (largura a decidir no ADR, ~400–800 px), com migração que só acrescenta e um script que gera as versões das imagens que já existem; o frontend usa `srcset`/`sizes` no cartaz, na galeria e no Visualizador (que continua a abrir a grande). Volta a ver-se se a galeria acima da dobra precisa de ceder a prioridade ao cartaz.
+- **Feito quando:** o assert do LCP no `frontend/lighthouserc.json` passa de `warn` a `error` e o job `lighthouse` fica verde com a mediana ≤ 2500 ms; nenhuma imagem servida é mais de 2× maior do que o tamanho em que se mostra a 390 px.
+
 ### P-01 Página inicial e ementa à parte
 
 - **Agentes:** ui-ux, dominio-bar, frontend, qa. **ADR 0025.**
@@ -407,7 +415,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Depende de:** P-01 (encaminhamento) e do texto do Tomás.
 - **Bloqueada pela pergunta 2** (política de privacidade).
 - **Faz:** `/privacidade` carregada à parte por `import()`; o rodapé com "Política de privacidade" e o "Livro de Reclamações Eletrónico" (ligação externa normal). A política fala das novidades, do mapa do Google e das fotos enviadas.
-- **Feito quando:** o pacote de entrada não cresce com o texto da política (teste de build); Q-03, Q-04, Q-05.
+- **Feito quando:** o pacote de entrada não cresce com o texto da política (teste de build); Q-03, Q-04, Q-05. A página entra em `e2e/apoio/ecras-publicos.ts` e o `qualidade.spec.ts` @ci passa (F3-07).
 
 ### P-04 Cartão das novidades e página de cancelar (substitui a F3-06b)
 
@@ -415,7 +423,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Depende de:** P-01, P-02, P-03.
 - **Bloqueada pela pergunta 2**, através da P-03: o formulário liga para a política de privacidade e não vai para o ar sem ela.
 - **Faz:** o cartão das novidades na inicial, entre o cartão de cima e os Eventos, com os três passos e os erros da secção 7.1 do desenho, o `sessionStorage` e o campo-isco; `/novidades/cancelar#token`, carregada à parte, com o `POST` só depois do toque e o fragmento apagado do endereço com `replaceState`.
-- **Feito quando:** enviar sem consentimento mostra o erro junto da caixa e o 422 do backend tem a mesma frase; e2e do fluxo inteiro com a API intercetada; abrir a página de cancelar não faz pedido nenhum; recarregar no passo 2 volta ao passo 2; Q-02, Q-03, Q-04, Q-05; capturas 390×844 dos três passos e de um erro.
+- **Feito quando:** enviar sem consentimento mostra o erro junto da caixa e o 422 do backend tem a mesma frase; e2e do fluxo inteiro com a API intercetada; abrir a página de cancelar não faz pedido nenhum; recarregar no passo 2 volta ao passo 2; Q-02, Q-03, Q-04, Q-05; capturas 390×844 dos três passos e de um erro. A página entra em `e2e/apoio/ecras-publicos.ts` e o `qualidade.spec.ts` @ci passa (F3-07).
 
 ### P-05 Mapa que carrega ao tocar
 

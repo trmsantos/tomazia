@@ -1,10 +1,12 @@
 import { createReadStream, existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, extname, join, resolve, sep } from "node:path";
+import type { IncomingMessage, ServerResponse } from "node:http";
 
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
 
+import { resolverAlvoDaApi, resolverPastaDoMedia } from "./alvos-locais";
 import { resolverUrlPublica } from "./url-publica";
 
 /**
@@ -31,7 +33,13 @@ const MARCA_DE_BUILD_PUBLICO = "TOMAZIA_PACOTE_PUBLICO";
  * (`./var/media`, relativo a `backend/`). Está escrito nos dois sítios e
  * não há como o derivar daqui: o `config.py` é Python e lê-se em runtime.
  */
-const MEDIA_EM_DESENVOLVIMENTO = resolve(__dirname, "..", "backend", "var", "media");
+const MEDIA_POR_OMISSAO = resolve(__dirname, "..", "backend", "var", "media");
+
+/**
+ * A pasta servida de facto: a de omissão, ou a de `TOMAZIA_MEDIA_DIR` quando se
+ * mede contra um backend semeado numa pasta temporária (`alvos-locais.ts`).
+ */
+const MEDIA_EM_DESENVOLVIMENTO = resolverPastaDoMedia(MEDIA_POR_OMISSAO);
 
 /** Os tipos que a lista branca do importador deixa entrar no `media/`. */
 const TIPOS_DE_IMAGEM: Record<string, string> = {
@@ -74,78 +82,93 @@ function servirMediaEmDesenvolvimento(): Plugin {
     name: "tomazia-media-em-desenvolvimento",
     apply: "serve",
     configureServer(servidor) {
-      servidor.middlewares.use((pedido, resposta, seguinte) => {
-        const url = pedido.url ?? "";
-        if (!url.startsWith("/media/")) return seguinte();
-
-        // O `decodeURIComponent` **lança** num pedido a `/media/%` ou
-        // `/media/%zz.png`. Sem este `try`, o connect apanhava o `URIError` e
-        // respondia **500 com overlay de erro** — ou seja, "não consegui ler
-        // o nome" saía diferente de "não há ficheiro", e saía como avaria
-        // nossa. É a regra 10 do `CLAUDE.md`: as duas recusas têm de dar a
-        // mesma resposta, que é 404 pela mão do `seguinte()`.
-        let nome: string;
-        try {
-          nome = decodeURIComponent(url.slice("/media/".length).split("?")[0] ?? "");
-        } catch {
-          return seguinte();
-        }
-
-        if (nome === "" || nome.includes("/") || nome.includes("\\") || nome.includes("..")) {
-          return seguinte();
-        }
-
-        const tipo = TIPOS_DE_IMAGEM[extname(nome).toLowerCase()];
-        if (tipo === undefined) return seguinte();
-
-        const caminho = resolve(join(MEDIA_EM_DESENVOLVIMENTO, nome));
-        if (!caminho.startsWith(MEDIA_EM_DESENVOLVIMENTO + sep)) return seguinte();
-        if (!existsSync(caminho) || !statSync(caminho).isFile()) return seguinte();
-
-        // O `resolve()` **não** resolve ligações simbólicas: uma ligação
-        // dentro da pasta era servida com os bytes do alvo, medido. O
-        // `realpathSync` fecha isso por construção — e fecha de caminho um
-        // segundo problema, que é só de desenvolvimento e por isso o pior
-        // género: no macOS o sistema de ficheiros ignora maiúsculas, por
-        // isso `/media/CARTAZ.PNG` servia aqui e dava 404 no Apache.
-        //
-        // O `realpathSync` fecha a ligação simbólica mas **não** normaliza
-        // as maiúsculas — medido: com ele sozinho, o `CARTAZ.PNG` continuava
-        // a ser servido. Quem sabe o nome verdadeiro é a listagem da pasta,
-        // e é a ela que se pergunta. Custa uma leitura de diretório por
-        // pedido, o que num servidor de desenvolvimento com uma mão-cheia de
-        // ficheiros não é nada — e o preço de não o fazer é a máquina de
-        // quem desenvolve a comportar-se de maneira diferente do servidor,
-        // que é a classe de defeito que só aparece em produção.
-        let real: string;
-        try {
-          real = realpathSync(caminho);
-        } catch {
-          return seguinte();
-        }
-        if (!real.startsWith(MEDIA_EM_DESENVOLVIMENTO + sep)) return seguinte();
-        if (basename(real) !== nome) return seguinte();
-        try {
-          if (!readdirSync(MEDIA_EM_DESENVOLVIMENTO).includes(nome)) return seguinte();
-        } catch {
-          return seguinte();
-        }
-
-        resposta.setHeader("Content-Type", tipo);
-        // O mesmo cabeçalho que o `deploy/htaccess.exemplo` serve em
-        // produção. Sem ele, um ficheiro mal tipado comportava-se de uma
-        // maneira aqui e de outra no servidor.
-        resposta.setHeader("X-Content-Type-Options", "nosniff");
-        // O `pipe` instala tratador de erro no **destino**, nunca na origem:
-        // um ficheiro que o `statSync` diz existir mas que não abre (modo
-        // 000, ou apagado no instante entre as duas linhas) emitia um
-        // `error` sem tratador e **matava o processo do `vite dev`**.
-        createReadStream(caminho)
-          .on("error", () => seguinte())
-          .pipe(resposta);
-      });
+      servidor.middlewares.use(middlewareDoMedia);
+    },
+    // O `vite preview` é o que o Lighthouse mede no CI (F3-07): sem este
+    // gancho, cartazes e fotos davam 404 e o LCP media outra página. O
+    // `apply: "serve"` já o inclui (o preview resolve com `command: "serve"`).
+    //
+    // A compressão gzip **não** se faz aqui: o `vite preview` (8.4.1) já
+    // comprime texto com gzip por si (`@polka/compression`, a partir de 1024
+    // bytes). `src/qualidade/media-no-preview.test.ts` (d) guarda isso, e
+    // falha se uma versão futura do Vite o deixar de fazer.
+    configurePreviewServer(servidor) {
+      servidor.middlewares.use(middlewareDoMedia);
     },
   };
+}
+
+type Seguinte = (erro?: unknown) => void;
+
+function middlewareDoMedia(pedido: IncomingMessage, resposta: ServerResponse, seguinte: Seguinte) {
+  const url = pedido.url ?? "";
+  if (!url.startsWith("/media/")) return seguinte();
+
+  // O `decodeURIComponent` **lança** num pedido a `/media/%` ou
+  // `/media/%zz.png`. Sem este `try`, o connect apanhava o `URIError` e
+  // respondia **500 com overlay de erro** — ou seja, "não consegui ler
+  // o nome" saía diferente de "não há ficheiro", e saía como avaria
+  // nossa. É a regra 10 do `CLAUDE.md`: as duas recusas têm de dar a
+  // mesma resposta, que é 404 pela mão do `seguinte()`.
+  let nome: string;
+  try {
+    nome = decodeURIComponent(url.slice("/media/".length).split("?")[0] ?? "");
+  } catch {
+    return seguinte();
+  }
+
+  if (nome === "" || nome.includes("/") || nome.includes("\\") || nome.includes("..")) {
+    return seguinte();
+  }
+
+  const tipo = TIPOS_DE_IMAGEM[extname(nome).toLowerCase()];
+  if (tipo === undefined) return seguinte();
+
+  const caminho = resolve(join(MEDIA_EM_DESENVOLVIMENTO, nome));
+  if (!caminho.startsWith(MEDIA_EM_DESENVOLVIMENTO + sep)) return seguinte();
+  if (!existsSync(caminho) || !statSync(caminho).isFile()) return seguinte();
+
+  // O `resolve()` **não** resolve ligações simbólicas: uma ligação
+  // dentro da pasta era servida com os bytes do alvo, medido. O
+  // `realpathSync` fecha isso por construção — e fecha de caminho um
+  // segundo problema, que é só de desenvolvimento e por isso o pior
+  // género: no macOS o sistema de ficheiros ignora maiúsculas, por
+  // isso `/media/CARTAZ.PNG` servia aqui e dava 404 no Apache.
+  //
+  // O `realpathSync` fecha a ligação simbólica mas **não** normaliza
+  // as maiúsculas — medido: com ele sozinho, o `CARTAZ.PNG` continuava
+  // a ser servido. Quem sabe o nome verdadeiro é a listagem da pasta,
+  // e é a ela que se pergunta. Custa uma leitura de diretório por
+  // pedido, o que num servidor de desenvolvimento com uma mão-cheia de
+  // ficheiros não é nada — e o preço de não o fazer é a máquina de
+  // quem desenvolve a comportar-se de maneira diferente do servidor,
+  // que é a classe de defeito que só aparece em produção.
+  let real: string;
+  try {
+    real = realpathSync(caminho);
+  } catch {
+    return seguinte();
+  }
+  if (!real.startsWith(MEDIA_EM_DESENVOLVIMENTO + sep)) return seguinte();
+  if (basename(real) !== nome) return seguinte();
+  try {
+    if (!readdirSync(MEDIA_EM_DESENVOLVIMENTO).includes(nome)) return seguinte();
+  } catch {
+    return seguinte();
+  }
+
+  resposta.setHeader("Content-Type", tipo);
+  // O mesmo cabeçalho que o `deploy/htaccess.exemplo` serve em
+  // produção. Sem ele, um ficheiro mal tipado comportava-se de uma
+  // maneira aqui e de outra no servidor.
+  resposta.setHeader("X-Content-Type-Options", "nosniff");
+  // O `pipe` instala tratador de erro no **destino**, nunca na origem:
+  // um ficheiro que o `statSync` diz existir mas que não abre (modo
+  // 000, ou apagado no instante entre as duas linhas) emitia um
+  // `error` sem tratador e **matava o processo do `vite dev`**.
+  createReadStream(caminho)
+    .on("error", () => seguinte())
+    .pipe(resposta);
 }
 
 function urlPublicaNoIndex(command: "build" | "serve"): Plugin {
@@ -190,7 +213,9 @@ export default defineConfig(({ command }) => {
         // barra. Só em desenvolvimento e sem ganho de privilégio nenhum,
         // mas o emparelhamento tem de dizer o que parece dizer.
         "^/api/": {
-          target: "http://127.0.0.1:8070",
+          // `TOMAZIA_PORTA_DA_API` muda a porta só para medir contra um
+          // backend semeado à parte (F3-07, Task 8b; ver `alvos-locais.ts`).
+          target: resolverAlvoDaApi(),
           changeOrigin: false,
           rewrite: (caminho) => caminho.replace(/^\/api/, ""),
         },

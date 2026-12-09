@@ -84,6 +84,7 @@ sobre o tamanho que o `load()` vai mesmo descomprimir.
 from __future__ import annotations
 
 import io
+import warnings
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -162,7 +163,13 @@ def recodificar(origem: bytes, *, lado_maior: int = LADO_MAIOR_MAXIMO) -> bytes:
             f"lado_maior tem de estar entre 1 e {LADO_MAIOR_MAXIMO}: {lado_maior}"
         )
     try:
-        imagem = Image.open(io.BytesIO(origem))
+        # Quem decide o limite é a comparação explícita sobre `im.size`
+        # (docstring do módulo), não o aviso do Pillow entre o limite e o
+        # dobro. Sem isto, o resultado dependia do filtro de avisos de quem
+        # chama: engolido em produção, exceção nos testes com "error".
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+            imagem = Image.open(io.BytesIO(origem))
     except UnidentifiedImageError as erro:
         raise ImagemInvalida("o Pillow não reconhece isto como uma imagem") from erro
     except Image.DecompressionBombError as erro:

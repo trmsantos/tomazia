@@ -528,8 +528,8 @@ test.describe("o cartaz, no browser (6.2, 6.3)", () => {
     await fingirOCartaz(page, { tipo: "nao-existe" });
     await page.goto("/");
     await expect(cartoesDeEvento(page)).toHaveCount(1);
-    // A caixa só sai do cartão depois de o `error` disparar, e a imagem é
-    // `loading="lazy"`: o pedido sai uns instantes depois do cartão existir.
+    // A caixa só sai do cartão depois de o `error` da imagem disparar, e isso
+    // acontece de forma assíncrona, depois de o cartão já existir.
     // Sem esta espera o guarda corre antes do pedido e falha de forma
     // intermitente — passava na corrida completa e falhava isolado.
     await expect(caixasDoCartaz(page)).toHaveCount(0);
@@ -1081,11 +1081,14 @@ test.describe("o cartaz: o que se serve e o que se lê (6.2, 6.4)", () => {
       imagem,
       "o `alt` nomeia a coisa e não o objeto: é o título do evento (6.4)",
     ).toHaveAttribute("alt", SAMBA_A_TRES_DIAS.titulo);
-    await expect(
-      imagem,
-      "três imagens que não se pedem são três pedidos que não se fazem numa ligação " +
-        "de dados móveis (6.2)",
-    ).toHaveAttribute("loading", "lazy");
+    // Mudado na F3-07 (Q-01), decisão do Tomás de 2026-12-09: o cartaz do
+    // primeiro evento é o LCP da inicial, e carrega logo e à frente. Os dos
+    // outros eventos continuam `lazy` (`Eventos.test.tsx`).
+    await expect(imagem, "o cartaz do 1.º evento não espera pelo scroll").not.toHaveAttribute(
+      "loading",
+      "lazy",
+    );
+    await expect(imagem).toHaveAttribute("fetchpriority", "high");
 
     const caixa = await caixaDe(caixasDoCartaz(page).first(), "a caixa do cartaz");
     // R-02: 390 menos os dois `px-4` da lista e os dois `p-4` do cartão papel.

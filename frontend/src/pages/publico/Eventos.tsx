@@ -99,6 +99,14 @@ type CartaoDeEvento = {
 };
 
 /**
+ * `prioritario` só o primeiro cartão da lista o leva (F3-07, Q-01, decisão do
+ * Tomás de 2026-12-09): o cartaz dele é o elemento LCP da inicial, medido no
+ * Lighthouse a 494 px do topo. Se o primeiro não tiver cartaz, ninguém herda a
+ * prioridade: o do segundo cartão já está abaixo da dobra.
+ */
+type PropsDoCartaoDoEvento = CartaoDeEvento & { prioritario?: boolean };
+
+/**
  * O nome do erro, lido sem acreditar na forma dele.
  *
  * Devolve `null` quando não há nome nenhum para ler — que é "não sei" e não
@@ -142,7 +150,12 @@ function prepararCartoes(eventos: EventoPublico[], agora: Date): CartaoDeEvento[
  * Exportado só para o `PreVisualizacao.test.tsx` da gestão (R-03, 3.8), que o desenha ao lado
  * da pré-visualização e compara os dois: a gestão copia o markup e não o importa.
  */
-export function CartaoDoEvento({ evento, data, bloco }: CartaoDeEvento): ReactElement {
+export function CartaoDoEvento({
+  evento,
+  data,
+  bloco,
+  prioritario = false,
+}: PropsDoCartaoDoEvento): ReactElement {
   /*
    * O cartaz desaparece do cartão quando a imagem não chega (6.3). Um 404 em
    * `/media/` é um caso normal e não uma avaria: a F2-08 importou nomes de
@@ -229,7 +242,10 @@ export function CartaoDoEvento({ evento, data, bloco }: CartaoDeEvento): ReactEl
                ouve sem saber de quê. É a única descrição honesta que temos —
                o contrato não traz texto alternativo nenhum (6.4). */
             alt={evento.titulo}
-            loading="lazy"
+            /* Só o primeiro cartaz carrega logo e à frente (é o LCP); os
+               outros esperam pelo scroll, para não lhe disputarem a ligação. */
+            loading={prioritario ? undefined : "lazy"}
+            fetchPriority={prioritario ? "high" : undefined}
             decoding="async"
             className="h-full w-full object-cover"
             onError={() => {
@@ -466,12 +482,13 @@ export function Eventos(): ReactElement | null {
           {/* Uma `<ul>` só: um leitor de ecrã anuncia "lista com 3 itens",
               que é a informação que o olho recebe de graça (3). */}
           <ul className="mx-auto flex max-w-coluna flex-col gap-4 px-4">
-            {(cartoes ?? []).map((cartao) => (
+            {(cartoes ?? []).map((cartao, indice) => (
               <CartaoDoEvento
                 key={cartao.evento.id}
                 evento={cartao.evento}
                 data={cartao.data}
                 bloco={cartao.bloco}
+                prioritario={indice === 0}
               />
             ))}
           </ul>
