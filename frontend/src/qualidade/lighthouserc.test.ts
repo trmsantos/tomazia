@@ -5,10 +5,10 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * O `lighthouserc.json` é o Q-01 (LCP mediano <= 2500 ms em 3 corridas, a
- * bloquear o merge). Estes testes fixam os valores que o tornam honesto: se
- * alguém afrouxar o limite, afinar o throttling ou mandar o relatório para
- * fora, o teste diz-o.
+ * O `lighthouserc.json` é o Q-01 (LCP mediano <= 2500 ms em 3 corridas; a
+ * avisar até à F3-12, depois a bloquear o merge). Estes testes fixam os
+ * valores que o tornam honesto: se alguém afrouxar o limite, afinar o
+ * throttling ou mandar o relatório para fora, o teste diz-o.
  */
 const CAMINHO = resolve(import.meta.dirname, "..", "..", "lighthouserc.json");
 
@@ -40,9 +40,11 @@ describe("lighthouserc.json (Q-01)", () => {
     expect(config.ci.collect.numberOfRuns).toBe(3);
   });
 
-  it("falha o LCP acima de 2500 ms, pela mediana", () => {
+  it("avisa do LCP acima de 2500 ms, pela mediana", () => {
     const [nivel, opcoes] = config.ci.assert.assertions["largest-contentful-paint"] ?? [];
-    expect(nivel).toBe("error");
+    // ADR 0029, ponto 9 (Tomás, 2026-12-09): "warn" até à F3-12, que o volta a
+    // pôr em "error" no seu PR. O limite e a agregação não se tocam.
+    expect(nivel).toBe("warn");
     expect(opcoes).toEqual({ maxNumericValue: 2500, aggregationMethod: "median" });
   });
 

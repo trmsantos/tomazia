@@ -6,8 +6,8 @@
 # nos runners hospedados, ou quando sair uma imagem para o `ubuntu-26.04`
 # (a LTS seguinte, prevista para abril de 2026) — o que vier primeiro.
 #
-# Nomes dos cinco jobs (backend, frontend, contrato, seguranca, resumo) são
-# um contrato público: ficam exatamente assim. O `resumo` nunca se
+# Nomes dos sete jobs (backend, frontend, contrato, seguranca, e2e,
+# lighthouse, resumo) são um contrato público: ficam exatamente assim. O `resumo` nunca se
 # renomeia — vai ser o único check obrigatório de branch protection no dia
 # em que houver GitHub Pro, e assim acrescentar jobs nunca obriga a mexer
 # na lista de checks exigidos.
@@ -355,9 +355,237 @@ jobs:
           echo "A verificar ${#ficheiros[@]} ficheiro(s): ${ficheiros[*]}"
           shellcheck -x "${ficheiros[@]}"
 
+  # F3-07, Q-03: só os testes marcados `@ci` (axe em cada página + uma captura
+  # 390x844 de cada ecrã), contra o servidor de desenvolvimento do Vite com a
+  # API intercetada. Sem Python. O resto da bateria Playwright fica local
+  # (ADR 0029, pontos 1 e 3). O segundo `webServer` do playwright.config.ts
+  # (o build para o teste da CSP, porta 8076) arranca sempre: custa ~20 s e
+  # aceita-se para não mexer no config.
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Instalar o Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: npm ci
+        run: npm ci
+
+      # A chave leva a versão do `@playwright/test` lida do lockfile. `jq -e`
+      # falha se o campo não existir (null): sem versão, a chave seria
+      # "playwright-Linux-" e todas as versões partilhariam a mesma cache.
+      - name: Versão do Playwright (para a chave da cache)
+        id: playwright
+        run: |
+          set -euo pipefail
+          versao="$(jq -er '.packages["node_modules/@playwright/test"].version' package-lock.json)"
+          echo "versao=${versao}" >>"${GITHUB_OUTPUT}"
+
+      - name: Cache dos browsers do Playwright
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.versao }}
+
+      # Corre sempre: com a cache cheia só instala as dependências do sistema
+      # (`--with-deps`), que não vivem em `~/.cache`.
+      - name: Instalar o Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright (@ci)
+        run: npx playwright test --grep @ci --forbid-only
+
+      - name: Capturas 390x844 (artefacto)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: capturas-390x844
+          path: frontend/test-results/capturas/Q-390-*.png
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Traces e erros do Playwright (só se falhou)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-artefactos
+          path: frontend/test-results/artefactos
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # F3-07, Q-01: Lighthouse sobre o build de produção, com o backend real
+  # (uvicorn) a servir uma base de dados de dados falsos (ADR 0029, ponto 4).
+  # Até à F3-12 o LCP só AVISA (`warn` no lighthouserc.json, ponto 9): este
+  # job falha se não conseguir medir (backend que não responde, build que
+  # falha, menos de 3 corridas, sem relatórios), nunca pelo valor do LCP.
+  lighthouse:
+    name: lighthouse
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      AMBIENTE: desenvolvimento
+      # Como no job `contrato`: um caminho que nunca existe, para nenhum
+      # ficheiro de ambiente real ser lido.
+      TOMAZIA_ENV_FILE: ${{ github.workspace }}/tomazia-ci-sem-ambiente/ambiente
+      # Sem TOMAZIA_MEDIA_DIR nem BASE_DADOS_URL, de propósito: o backend
+      # escreve o media em `backend/var/media` (omissão do config.py) e o
+      # `vite preview` serve exatamente essa pasta (omissão do vite.config.ts),
+      # a API fica na 8070 (omissão do proxy). Os dois lados partilham a
+      # pasta sem se configurar nada.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Instalar o uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          cache-dependency-glob: backend/uv.lock
+
+      - name: uv sync --frozen
+        working-directory: backend
+        run: uv sync --frozen
+
+      - name: Migrar e semear a base de dados de dados falsos
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          mkdir -p var
+          uv run alembic upgrade head
+          uv run python -m tests.semear_dados_falsos
+
+      - name: Arrancar o backend (uvicorn em 127.0.0.1:8070) e esperar por /health
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          nohup uv run uvicorn app.main:app --host 127.0.0.1 --port 8070 >"${RUNNER_TEMP}/uvicorn.log" 2>&1 &
+          pid=$!
+
+          # Laço com limite (60 x 1 s). `pronto` só passa a 1 quando o curl
+          # (--fail: 4xx/5xx também contam como não respondeu) devolve 0;
+          # esgotar o laço sem isso é falha, nunca um "passou por omissão".
+          pronto=0
+          for _ in $(seq 1 60); do
+            if curl --silent --fail --max-time 2 --output /dev/null http://127.0.0.1:8070/health; then
+              pronto=1
+              break
+            fi
+            if ! kill -0 "${pid}" 2>/dev/null; then
+              echo "::error::O uvicorn terminou antes de responder em /health."
+              cat "${RUNNER_TEMP}/uvicorn.log"
+              exit 1
+            fi
+            sleep 1
+          done
+
+          if [ "${pronto}" -ne 1 ]; then
+            echo "::error::O backend não respondeu em /health em 60 s."
+            cat "${RUNNER_TEMP}/uvicorn.log"
+            exit 1
+          fi
+          echo "Backend a responder em /health."
+
+      - name: Instalar o Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: npm ci
+        working-directory: frontend
+        run: npm ci
+
+      - name: build
+        working-directory: frontend
+        env:
+          # Só neste passo, como no job `frontend`. F5-02 (corte): passa a
+          # https://bardatomazia.pt, aqui, no job `frontend` e no deploy.yml.
+          VITE_URL_PUBLICA: https://new.bardatomazia.pt
+        run: npm run build
+
+      - name: Versão do Chrome (para o log)
+        run: google-chrome --version
+
+      # `lhci autorun` falha se não conseguir recolher as corridas. O LCP em
+      # si é `warn` (ver o cabeçalho do job): não faz este passo falhar.
+      - name: Lighthouse CI (3 corridas)
+        working-directory: frontend
+        run: npm run lighthouse
+
+      # O LCP não falha o job, por isso é aqui que se vê o número. Se não
+      # houver exatamente 3 relatórios, ou algum não tiver LCP numérico, o
+      # passo FALHA: "não consegui ler a mediana" nunca pode parecer "está
+      # tudo bem". Sem `|| true`, e o `error(...)` dentro do filtro do `jq`
+      # cobre o valor nulo, que um `jq` simples deixaria passar.
+      - name: Mediana do LCP no resumo
+        working-directory: frontend
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          relatorios=(.lighthouseci/relatorios/*.report.json)
+          if [ "${#relatorios[@]}" -ne 3 ]; then
+            echo "::error::Esperava 3 relatórios do Lighthouse em .lighthouseci/relatorios, encontrei ${#relatorios[@]}."
+            exit 1
+          fi
+
+          limite="$(jq -er '.ci.assert.assertions["largest-contentful-paint"][1].maxNumericValue' lighthouserc.json)"
+          linha="$(jq -nr --argjson limite "${limite}" '
+            [inputs | .audits["largest-contentful-paint"].numericValue
+              | if type == "number" then . else error("um relatório sem LCP numérico") end]
+            | sort
+            | .[length / 2 | floor] as $mediana
+            | [($mediana | round), (if $mediana > $limite then "acima" else "abaixo" end)]
+            | @tsv' "${relatorios[@]}")"
+          IFS=$'\t' read -r mediana estado <<<"${linha}"
+          if [ -z "${mediana}" ] || [ -z "${estado}" ]; then
+            echo "::error::Não consegui ler a mediana do LCP."
+            exit 1
+          fi
+
+          {
+            echo "## Lighthouse (Q-01)"
+            echo
+            echo "Mediana do LCP em 3 corridas: **${mediana} ms**, ${estado} do limite de ${limite} ms."
+            if [ "${estado}" = "acima" ]; then
+              echo
+              echo "Só avisa até à F3-12 (ADR 0029, ponto 9); depois bloqueia o merge."
+            fi
+          } >>"${GITHUB_STEP_SUMMARY}"
+          if [ "${estado}" = "acima" ]; then
+            echo "::warning::LCP mediano de ${mediana} ms, acima dos ${limite} ms (só avisa até à F3-12)."
+          fi
+
+      - name: Relatórios do Lighthouse (artefacto)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse-relatorios
+          path: frontend/.lighthouseci/
+          if-no-files-found: error
+          retention-days: 14
+          # A pasta é oculta e o upload-artifact exclui ocultos por omissão.
+          include-hidden-files: true
+
   resumo:
     name: resumo
-    needs: [backend, frontend, contrato, seguranca]
+    needs: [backend, frontend, contrato, seguranca, e2e, lighthouse]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -368,6 +596,8 @@ jobs:
           RESULTADO_FRONTEND: ${{ needs.frontend.result }}
           RESULTADO_CONTRATO: ${{ needs.contrato.result }}
           RESULTADO_SEGURANCA: ${{ needs.seguranca.result }}
+          RESULTADO_E2E: ${{ needs.e2e.result }}
+          RESULTADO_LIGHTHOUSE: ${{ needs.lighthouse.result }}
         run: |
           set -euo pipefail
 
@@ -380,6 +610,8 @@ jobs:
             echo "| frontend | ${RESULTADO_FRONTEND} |"
             echo "| contrato | ${RESULTADO_CONTRATO} |"
             echo "| seguranca | ${RESULTADO_SEGURANCA} |"
+            echo "| e2e | ${RESULTADO_E2E} |"
+            echo "| lighthouse | ${RESULTADO_LIGHTHOUSE} |"
           } >>"${GITHUB_STEP_SUMMARY}"
 
           # Recusa por omissão, não aceita por omissão: o `resumo` é o
@@ -393,7 +625,7 @@ jobs:
           # `cancelled`, `skipped`, ou qualquer valor novo que o GitHub
           # venha a introduzir) falha o resumo.
           falhou=0
-          for resultado in "${RESULTADO_BACKEND}" "${RESULTADO_FRONTEND}" "${RESULTADO_CONTRATO}" "${RESULTADO_SEGURANCA}"; do
+          for resultado in "${RESULTADO_BACKEND}" "${RESULTADO_FRONTEND}" "${RESULTADO_CONTRATO}" "${RESULTADO_SEGURANCA}" "${RESULTADO_E2E}" "${RESULTADO_LIGHTHOUSE}"; do
             case "${resultado}" in
               success)
                 ;;
