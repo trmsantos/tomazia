@@ -185,6 +185,28 @@ class TestRecusas:
             "a segunda corrida escreveu ficheiros"
         )
 
+    def test_recusa_uma_bd_sem_tabelas(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        from tests.semear_dados_falsos import main
+
+        monkeypatch.setenv("AMBIENTE", "desenvolvimento")
+        monkeypatch.setenv("BASE_DADOS_URL", f"sqlite:///{tmp_path / 'sem-alembic.db'}")
+        monkeypatch.setenv("MEDIA_DIR", str(tmp_path / "media-falsa"))
+        _limpar_caches()
+        try:
+            estado = main([])
+        finally:
+            _limpar_caches()
+        saida = capsys.readouterr()
+
+        assert estado == RECUSA_BD
+        assert "não tem as tabelas" in saida.err
+        assert not (tmp_path / "media-falsa").exists()
+
     def test_a_recusa_da_bd_com_produtos_nao_toca_na_bd(
         self, destino: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:
