@@ -156,7 +156,7 @@ def test_lighthouse_corre_o_lhci_sem_engolir_o_estado() -> None:
 
 def test_lighthouse_faz_upload_dos_relatorios_e_falha_se_faltarem() -> None:
     passo = _passo_que_usa("lighthouse", "actions/upload-artifact")
-    assert passo["if"] == "always()"
+    assert passo["if"] == "${{ !cancelled() }}"
     assert passo["with"]["if-no-files-found"] == "error"
     assert passo["with"]["path"] == "frontend/.lighthouseci/"
     # A pasta é oculta: sem isto o upload exclui-a em silêncio.
@@ -210,3 +210,47 @@ def test_lighthouse_resume_a_mediana_do_lcp_e_o_passo_nao_a_esconde() -> None:
         if "npm run lighthouse" in str(p.get("run", ""))
     )
     assert nomes.index(passo["name"]) > lhci
+
+
+def _passo_da_mediana() -> str:
+    return str(
+        next(
+            p
+            for p in _passos("lighthouse")
+            if "GITHUB_STEP_SUMMARY" in str(p.get("run", ""))
+        )["run"]
+    )
+
+
+def test_lighthouse_exige_que_a_pagina_tenha_sido_medida_com_dados() -> None:
+    """Sem isto, um backend morto ou um proxy partido mede o ecrã de erro e fica verde."""
+    run = _passo_da_mediana()
+    assert "network-requests" in run
+    assert "/api/" in run
+    assert "statusCode == 200" in run
+    assert "statusCode >= 400" in run
+    assert run.count("error(") >= 3  # LCP, sem pedido 200 à API, pedido 4xx/5xx
+
+
+def test_lighthouse_guardas_de_presenca() -> None:
+    assert "-ne 3" in _passo_da_mediana()
+    espera = next(
+        str(p["run"])
+        for p in _passos("lighthouse")
+        if "kill -0" in str(p.get("run", ""))
+    )
+    assert "curl --silent --fail" in espera
+    assert "seq 1 60" in espera
+
+
+@pytest.mark.parametrize("nome", ["e2e", "lighthouse"])
+def test_run_de_varias_linhas_tem_set_euo_pipefail(nome: str) -> None:
+    for passo in _passos(nome):
+        run = str(passo.get("run", "")).strip()
+        if "\n" in run:
+            assert "set -euo pipefail" in run, passo.get("name")
+
+
+def test_upload_dos_relatorios_nao_tapa_a_causa() -> None:
+    passo = _passo_que_usa("lighthouse", "actions/upload-artifact")
+    assert passo["if"] == "${{ !cancelled() }}"

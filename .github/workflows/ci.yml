@@ -7,8 +7,8 @@
 # (a LTS seguinte, prevista para abril de 2026) — o que vier primeiro.
 #
 # Nomes dos sete jobs (backend, frontend, contrato, seguranca, e2e,
-# lighthouse, resumo) são um contrato público: ficam exatamente assim. O `resumo` nunca se
-# renomeia — vai ser o único check obrigatório de branch protection no dia
+# lighthouse, resumo) são um contrato público: ficam exatamente assim. O
+# `resumo` nunca se renomeia — vai ser o único check obrigatório de branch protection no dia
 # em que houver GitHub Pro, e assim acrescentar jobs nunca obriga a mexer
 # na lista de checks exigidos.
 #
@@ -520,6 +520,8 @@ jobs:
           VITE_URL_PUBLICA: https://new.bardatomazia.pt
         run: npm run build
 
+      # O `lhci` usa o Chrome do sistema, achado pelo chrome-launcher: o mesmo
+      # que esta linha escreve no log.
       - name: Versão do Chrome (para o log)
         run: google-chrome --version
 
@@ -544,6 +546,23 @@ jobs:
             echo "::error::Esperava 3 relatórios do Lighthouse em .lighthouseci/relatorios, encontrei ${#relatorios[@]}."
             exit 1
           fi
+
+          # A página tem de ter sido medida COM dados: sem isto, um backend
+          # que morreu depois do /health, ou um proxy do preview que não
+          # chega à API, faz o Lighthouse medir o ecrã de erro, o job fica
+          # verde e o LCP até parece melhor. Em cada relatório: pelo menos
+          # um pedido a /api/ com 200 e nenhum com 4xx/5xx.
+          for relatorio in "${relatorios[@]}"; do
+            jq -e --arg r "${relatorio}" '
+              [.audits["network-requests"].details.items[]
+                | select(.url | contains("/api/"))] as $api
+              | if ($api | map(select(.statusCode == 200)) | length) == 0
+                then error($r + ": nenhum pedido a /api/ com 200 (a página foi medida sem dados)")
+                else . end
+              | if ($api | map(select(.statusCode >= 400)) | length) > 0
+                then error($r + ": pedido a /api/ com estado 4xx/5xx (a página foi medida com a API a falhar)")
+                else true end' "${relatorio}" >/dev/null
+          done
 
           limite="$(jq -er '.ci.assert.assertions["largest-contentful-paint"][1].maxNumericValue' lighthouserc.json)"
           linha="$(jq -nr --argjson limite "${limite}" '
@@ -572,8 +591,11 @@ jobs:
             echo "::warning::LCP mediano de ${mediana} ms, acima dos ${limite} ms (só avisa até à F3-12)."
           fi
 
+      # `!cancelled()` e não `always()`: se o job falhou antes de haver
+      # relatórios, o erro "no files found" não tapa a causa verdadeira
+      # (o passo que falhou continua a ser o primeiro vermelho do job).
       - name: Relatórios do Lighthouse (artefacto)
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse-relatorios
