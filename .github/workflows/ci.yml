@@ -410,7 +410,7 @@ jobs:
         run: npx playwright test --grep @ci --forbid-only
 
       - name: Capturas 390x844 (artefacto)
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: capturas-390x844
@@ -550,22 +550,32 @@ jobs:
           # A página tem de ter sido medida COM dados: sem isto, um backend
           # que morreu depois do /health, ou um proxy do preview que não
           # chega à API, faz o Lighthouse medir o ecrã de erro, o job fica
-          # verde e o LCP até parece melhor. Em cada relatório: pelo menos
-          # um pedido a /api/ com 200 e TODOS os pedidos a /api/ com estado
-          # entre 200 e 399 (3xx aceite de propósito). Um pedido falhado,
+          # verde e o LCP até parece melhor. Idem para o /media/: um 404 ali
+          # tira as imagens e o LCP passa a ser texto. Em cada relatório:
+          # pelo menos um pedido a /api/ com 200 e TODOS os pedidos a /api/ com
+          # estado entre 200 e 399 (3xx aceite de propósito), e o mesmo para
+          # /media/ (pelo menos um 200-399, nenhum fora). Um pedido falhado,
           # bloqueado ou cancelado vem sem estado, 0 ou -1: `// 0` leva-o
           # para fora do intervalo, em vez de `null >= 400` dar falso.
           # Só o caminho conta (`^https?://host/api/`): `/media/api/x` e
-          # `?u=/api/` não são a API.
+          # `?u=/api/` não são a API (nem `/x/media/` é o media).
           for relatorio in "${relatorios[@]}"; do
             jq -e --arg r "${relatorio}" '
               [.audits["network-requests"].details.items[]
                 | select(.url | test("^https?://[^/]+/api/"))] as $api
+              | [.audits["network-requests"].details.items[]
+                | select(.url | test("^https?://[^/]+/media/"))] as $media
               | if ($api | map(select((.statusCode // 0) == 200)) | length) == 0
                 then error($r + ": nenhum pedido a /api/ com 200 (a página foi medida sem dados)")
                 else . end
               | if ($api | map(select(((.statusCode // 0) < 200) or ((.statusCode // 0) > 399))) | length) > 0
                 then error($r + ": pedido a /api/ falhado ou com estado fora de 200-399 (a página foi medida com a API a falhar)")
+                else . end
+              | if ($media | map(select(((.statusCode // 0) >= 200) and ((.statusCode // 0) <= 399))) | length) == 0
+                then error($r + ": nenhum pedido a /media/ com 200-399 (a página foi medida sem imagens)")
+                else . end
+              | if ($media | map(select(((.statusCode // 0) < 200) or ((.statusCode // 0) > 399))) | length) > 0
+                then error($r + ": pedido a /media/ falhado ou com estado fora de 200-399 (a página foi medida com imagens em falta)")
                 else true end' "${relatorio}" >/dev/null
           done
 

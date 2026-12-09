@@ -17,6 +17,7 @@ só o que a F3-07 acrescenta (ADR 0029). O YAML é lido como DADOS
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -127,7 +128,7 @@ def test_e2e_corre_so_os_testes_ci_e_guarda_as_capturas() -> None:
     assert "|| true" not in comandos[0]["run"]
 
     capturas = _passo_que_usa("e2e", "actions/upload-artifact", name="capturas-390x844")
-    assert capturas["if"] == "always()"
+    assert capturas["if"] == "${{ !cancelled() }}"
     assert capturas["with"]["if-no-files-found"] == "error"
     assert capturas["with"]["retention-days"] == 14
     assert capturas["with"]["path"] == "frontend/test-results/capturas/Q-390-*.png"
@@ -270,7 +271,11 @@ def _filtro_jq_dos_dados() -> str:
 
 def _correr_filtro(pedidos: list[dict[str, Any]]) -> int:
     if shutil.which("jq") is None:
-        pytest.skip("jq não está instalado aqui (o ubuntu-24.04 do GitHub traz jq)")
+        mensagem = "jq não está instalado aqui (o ubuntu-24.04 do GitHub traz jq)"
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            # No CI, "não consegui correr" nunca pode parecer "passou" (regra 10).
+            pytest.fail(mensagem)
+        pytest.skip(mensagem)
     relatorio = {"audits": {"network-requests": {"details": {"items": pedidos}}}}
     resultado = subprocess.run(
         ["jq", "-e", "--arg", "r", "relatorio.json", _filtro_jq_dos_dados()],
@@ -285,19 +290,79 @@ def _correr_filtro(pedidos: list[dict[str, Any]]) -> int:
 
 
 _API = "http://127.0.0.1:8077/api/"
+_MEDIA = "http://127.0.0.1:8077/media/"
+_M200 = {"url": _MEDIA + "a.webp", "statusCode": 200}
 
 
 @pytest.mark.parametrize(
     ("nome", "pedidos", "esperado"),
     [
-        ("so um 200", [{"url": _API + "info", "statusCode": 200}], 0),
+        ("so um 200", [{"url": _API + "info", "statusCode": 200}, _M200], 0),
         (
             "200 e 304",
             [
                 {"url": _API + "info", "statusCode": 304},
                 {"url": _API + "menu", "statusCode": 200},
+                _M200,
             ],
             0,
+        ),
+        (
+            "media 200 e 304",
+            [
+                {"url": _API + "info", "statusCode": 200},
+                {"url": _MEDIA + "b.webp", "statusCode": 304},
+                _M200,
+            ],
+            0,
+        ),
+        (
+            "200 e 400",
+            [
+                {"url": _API + "info", "statusCode": 200},
+                {"url": _API + "menu", "statusCode": 400},
+                _M200,
+            ],
+            5,
+        ),
+        (
+            "api 200 sem nenhum pedido a /media/",
+            [{"url": _API + "info", "statusCode": 200}],
+            5,
+        ),
+        (
+            "api 200 e /media/ com 404",
+            [
+                {"url": _API + "info", "statusCode": 200},
+                {"url": _MEDIA + "a.webp", "statusCode": 404},
+            ],
+            5,
+        ),
+        (
+            "api 200, media 200 e outro /media/ com 404",
+            [
+                {"url": _API + "info", "statusCode": 200},
+                _M200,
+                {"url": _MEDIA + "b.webp", "statusCode": 404},
+            ],
+            5,
+        ),
+        (
+            "api 200, media 200 e outro /media/ sem statusCode",
+            [
+                {"url": _API + "info", "statusCode": 200},
+                _M200,
+                {"url": _MEDIA + "b.webp"},
+            ],
+            5,
+        ),
+        (
+            "so /x/media/ conta como media",
+            [
+                {"url": _API + "info", "statusCode": 200},
+                {"url": "http://127.0.0.1:8077/x/media/a.webp", "statusCode": 200},
+            ],
+            5,
         ),
         (
             "200 e um sem statusCode",
