@@ -415,7 +415,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Depende de:** P-01 (encaminhamento) e do texto do Tomás.
 - **Bloqueada pela pergunta 2** (política de privacidade).
 - **Faz:** `/privacidade` carregada à parte por `import()`; o rodapé com "Política de privacidade" e o "Livro de Reclamações Eletrónico" (ligação externa normal). A política fala das novidades, do mapa do Google e das fotos enviadas.
-- **Feito quando:** o pacote de entrada não cresce com o texto da política (teste de build); Q-03, Q-04, Q-05.
+- **Feito quando:** o pacote de entrada não cresce com o texto da política (teste de build); Q-03, Q-04, Q-05. A página entra em `e2e/apoio/ecras-publicos.ts` e o `qualidade.spec.ts` @ci passa (F3-07).
 
 ### P-04 Cartão das novidades e página de cancelar (substitui a F3-06b)
 
@@ -423,7 +423,7 @@ Três decisões de forma acompanham a ordem: a abertura é logótipo e fotografi
 - **Depende de:** P-01, P-02, P-03.
 - **Bloqueada pela pergunta 2**, através da P-03: o formulário liga para a política de privacidade e não vai para o ar sem ela.
 - **Faz:** o cartão das novidades na inicial, entre o cartão de cima e os Eventos, com os três passos e os erros da secção 7.1 do desenho, o `sessionStorage` e o campo-isco; `/novidades/cancelar#token`, carregada à parte, com o `POST` só depois do toque e o fragmento apagado do endereço com `replaceState`.
-- **Feito quando:** enviar sem consentimento mostra o erro junto da caixa e o 422 do backend tem a mesma frase; e2e do fluxo inteiro com a API intercetada; abrir a página de cancelar não faz pedido nenhum; recarregar no passo 2 volta ao passo 2; Q-02, Q-03, Q-04, Q-05; capturas 390×844 dos três passos e de um erro.
+- **Feito quando:** enviar sem consentimento mostra o erro junto da caixa e o 422 do backend tem a mesma frase; e2e do fluxo inteiro com a API intercetada; abrir a página de cancelar não faz pedido nenhum; recarregar no passo 2 volta ao passo 2; Q-02, Q-03, Q-04, Q-05; capturas 390×844 dos três passos e de um erro. A página entra em `e2e/apoio/ecras-publicos.ts` e o `qualidade.spec.ts` @ci passa (F3-07).
 
 ### P-05 Mapa que carrega ao tocar
 

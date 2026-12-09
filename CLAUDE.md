@@ -54,6 +54,9 @@ npm run lint && npm run typecheck && npm test -- --run
 VITE_URL_PUBLICA=https://new.bardatomazia.pt npm run build
 npm run gerar-api      # tipos TypeScript a partir do OpenAPI do backend
 npx playwright test    # ponta a ponta
+npx playwright test --grep @ci   # o que o CI corre: axe e capturas 390×844 (Q-03)
+npm run lighthouse     # Q-01, depois do build; precisa do backend semeado em 8070
+                       # (cd backend && AMBIENTE=desenvolvimento uv run python -m tests.semear_dados_falsos)
 ```
 
 O build exige `VITE_URL_PUBLICA` (o `og:image` é absoluto, F3-08) e falha sem
