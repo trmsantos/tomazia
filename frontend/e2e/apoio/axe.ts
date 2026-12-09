@@ -9,7 +9,6 @@ import type { Result } from "axe-core";
  * coisa nenhuma não prova nada, e `[]` seria um falso verde (regra 10).
  */
 export async function violacoesSerias(page: Page, ecra: string): Promise<Result[]> {
-  void ecra;
   const resultado = await new AxeBuilder({ page }).analyze();
   if (resultado.passes.length === 0) {
     throw new Error(

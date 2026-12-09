@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { CAMINHO_DA_EMENTA, rotaDe } from "../src/lib/rota";
 import type { Pagina } from "../src/lib/rota";
@@ -19,7 +20,7 @@ test.use({ locale: "pt-PT", channel: "chromium", launchOptions: { args: ["--lang
 type Item = {
   grupo: string;
   nome: string;
-  abrir: (page: import("@playwright/test").Page) => Promise<void>;
+  abrir: (page: Page) => Promise<void>;
 };
 
 function slug(texto: string): string {

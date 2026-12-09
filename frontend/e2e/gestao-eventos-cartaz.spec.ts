@@ -166,7 +166,8 @@ async function exigirCartazNoSite(site: Page, titulo: string): Promise<string> {
   const src = (await img.getAttribute("src")) ?? "";
   expect(src, "o cartaz vem de /media/ com o nome que o servidor deu").toMatch(/^\/media\//);
   expect(src.replace(/^\/media\//, "")).toMatch(NOME_DE_CARTAZ_DA_APP);
-  // O cartão público tem `loading="lazy"`: só pede a imagem perto da janela.
+  // O cartaz do primeiro evento não tem `lazy` (é o elemento LCP); os outros sim, e
+  // `scrollIntoViewIfNeeded` serve para os dois.
   await img.scrollIntoViewIfNeeded();
   await expect
     .poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), {

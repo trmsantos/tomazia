@@ -69,9 +69,17 @@ let servidor: PreviewServer;
 let porta: number;
 let pasta: string;
 const ficheirosCriados: string[] = [];
+// Variáveis da shell que mudavam o alvo da API e a pasta do media: o teste
+// assume os valores por omissão (8070 e backend/var/media).
+const VARIAVEIS_DA_SHELL = ["TOMAZIA_MEDIA_DIR", "TOMAZIA_PORTA_DA_API"] as const;
+const guardadas: Partial<Record<(typeof VARIAVEIS_DA_SHELL)[number], string>> = {};
 const JS = `export const x = "${"abc".repeat(500)}";\n`;
 
 beforeAll(async () => {
+  for (const nome of VARIAVEIS_DA_SHELL) {
+    guardadas[nome] = process.env[nome];
+    delete process.env[nome];
+  }
   pasta = mkdtempSync(join(tmpdir(), "tomazia-preview-"));
   // Acima de 1024 bytes, o limiar da compressão nativa do `vite preview`.
   writeFileSync(
@@ -92,6 +100,11 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  for (const nome of VARIAVEIS_DA_SHELL) {
+    const valor = guardadas[nome];
+    if (valor === undefined) delete process.env[nome];
+    else process.env[nome] = valor;
+  }
   await servidor?.close();
   rmSync(pasta, { recursive: true, force: true });
   for (const f of ficheirosCriados) rmSync(f, { force: true });
