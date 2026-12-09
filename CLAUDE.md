@@ -55,8 +55,13 @@ VITE_URL_PUBLICA=https://new.bardatomazia.pt npm run build
 npm run gerar-api      # tipos TypeScript a partir do OpenAPI do backend
 npx playwright test    # ponta a ponta
 npx playwright test --grep @ci   # o que o CI corre: axe e capturas 390×844 (Q-03)
-npm run lighthouse     # Q-01, depois do build; precisa do backend semeado em 8070
-                       # (cd backend && AMBIENTE=desenvolvimento uv run python -m tests.semear_dados_falsos)
+npm run lighthouse     # Q-01, depois do build; precisa do backend semeado em 8070:
+                       # (cd backend && AMBIENTE=desenvolvimento uv run alembic upgrade head \
+                       #   && AMBIENTE=desenvolvimento uv run python -m tests.semear_dados_falsos)
+                       # o seeder recusa uma BD com dados (estado 4). Em alternativa, um backend
+                       # à parte com BD e media temporários: TOMAZIA_PORTA_DA_API e
+                       # TOMAZIA_MEDIA_DIR (ver frontend/alvos-locais.ts).
+                       # Não corre ao mesmo tempo que `npx playwright test` (lock do vite preview).
 ```
 
 O build exige `VITE_URL_PUBLICA` (o `og:image` é absoluto, F3-08) e falha sem
