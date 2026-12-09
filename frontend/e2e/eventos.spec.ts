@@ -528,9 +528,8 @@ test.describe("o cartaz, no browser (6.2, 6.3)", () => {
     await fingirOCartaz(page, { tipo: "nao-existe" });
     await page.goto("/");
     await expect(cartoesDeEvento(page)).toHaveCount(1);
-    // A caixa só sai do cartão depois de o `error` disparar, e o pedido sai
-    // uns instantes depois do cartão existir (era `lazy`; desde a F3-07 o
-    // primeiro cartaz já não é, mas o pedido continua a não ser imediato).
+    // A caixa só sai do cartão depois de o `error` da imagem disparar, e isso
+    // acontece de forma assíncrona, depois de o cartão já existir.
     // Sem esta espera o guarda corre antes do pedido e falha de forma
     // intermitente — passava na corrida completa e falhava isolado.
     await expect(caixasDoCartaz(page)).toHaveCount(0);
