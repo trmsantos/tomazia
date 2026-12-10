@@ -171,15 +171,21 @@ const MARCA_DO_REACT_DE_PRODUCAO = "Minified React error";
 
 beforeAll(() => {
   try {
-    execFileSync("npm", ["run", "build", "--", "--outDir", PASTA_DO_BUILD, "--emptyOutDir"], {
-      cwd: RAIZ_FRONTEND,
-      encoding: "utf-8",
-      stdio: "pipe",
-      timeout: TEMPO_DO_BUILD,
-      // Ver o cabeçalho: sem isto, o Vitest empresta o seu `NODE_ENV=test`
-      // ao Vite e o que se mede é o React de desenvolvimento.
-      env: { ...process.env, NODE_ENV: "production", VITE_URL_PUBLICA: URL_PUBLICA_DE_TESTE },
-    });
+    // `--bypass-lock`: ver `build-de-producao.test.ts`; os dois builds usam
+    // `outDir` diferentes, por isso não pisam os ficheiros um do outro.
+    execFileSync(
+      "npm",
+      ["run", "build", "--", "--outDir", PASTA_DO_BUILD, "--emptyOutDir", "--bypass-lock"],
+      {
+        cwd: RAIZ_FRONTEND,
+        encoding: "utf-8",
+        stdio: "pipe",
+        timeout: TEMPO_DO_BUILD,
+        // Ver o cabeçalho: sem isto, o Vitest empresta o seu `NODE_ENV=test`
+        // ao Vite e o que se mede é o React de desenvolvimento.
+        env: { ...process.env, NODE_ENV: "production", VITE_URL_PUBLICA: URL_PUBLICA_DE_TESTE },
+      },
+    );
   } catch (erro) {
     const detalhe = erro as { stdout?: string; stderr?: string; message?: string };
     throw new Error(

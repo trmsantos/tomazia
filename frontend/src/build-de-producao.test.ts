@@ -75,7 +75,10 @@ const TEMPO_DO_BUILD = 240_000;
 
 beforeAll(() => {
   try {
-    execFileSync("npm", ["run", "build"], {
+    // `--bypass-lock`: o lock do Vite 8 não conta com o `outDir`, e este
+    // build colidia com o do `orcamento-q02.test.ts` quando os dois ficheiros
+    // correm em workers paralelos («Found another Vite build process»).
+    execFileSync("npm", ["run", "build", "--", "--bypass-lock"], {
       cwd: RAIZ_FRONTEND,
       encoding: "utf-8",
       stdio: "pipe",
