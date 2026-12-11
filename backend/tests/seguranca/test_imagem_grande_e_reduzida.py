@@ -47,7 +47,7 @@ def test_o_ficheiro_guardado_tem_o_lado_maior_reduzido(
 
     from app.config import obter_definicoes
 
-    pendentes = list(obter_definicoes().pendentes_dir.iterdir())
+    pendentes = apoio_fotos.originais_em(obter_definicoes().pendentes_dir)
     assert len(pendentes) == 1
 
     with Image.open(pendentes[0]) as guardada:

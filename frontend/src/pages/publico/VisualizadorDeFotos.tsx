@@ -162,7 +162,14 @@ export function VisualizadorDeFotos({
 
       <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-hidden px-4 lg:px-12">
         <div className="flex min-h-0 w-full flex-1 items-center justify-center">
-          {foto !== undefined && (
+          {/*
+           * Só aberto (F3-12, ADR 0030). O `<dialog>` fechado continua montado
+           * e uma `<img>` lá dentro pedia o original da primeira foto ao abrir
+           * a página. Antes da F3-12 era o mesmo URL da miniatura e o pedido era
+           * um só; com a miniatura na versão `-960`, eram 183 KB a mais a
+           * dividir a rede com o cartaz, que é o elemento LCP.
+           */}
+          {indiceAberto !== null && foto !== undefined && (
             <img
               src={`/media/${foto.ficheiro}`}
               alt={foto.descricao ?? TEXTOS.altSemLegenda}

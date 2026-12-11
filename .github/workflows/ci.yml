@@ -429,9 +429,11 @@ jobs:
 
   # F3-07, Q-01: Lighthouse sobre o build de produção, com o backend real
   # (uvicorn) a servir uma base de dados de dados falsos (ADR 0029, ponto 4).
-  # Até à F3-12 o LCP só AVISA (`warn` no lighthouserc.json, ponto 9): este
-  # job falha se não conseguir medir (backend que não responde, build que
-  # falha, menos de 3 corridas, sem relatórios), nunca pelo valor do LCP.
+  # O LCP só AVISA (`warn` no lighthouserc.json): a F3-12 não o cumpriu e
+  # passar a `error` fica para decisão do Tomás (ADR 0030, «Resultado do
+  # Q-01»; ADR 0029, ponto 9). Este job falha se não conseguir medir
+  # (backend que não responde, build que falha, menos de 3 corridas, sem
+  # relatórios), nunca pelo valor do LCP.
   lighthouse:
     name: lighthouse
     runs-on: ubuntu-24.04
@@ -599,11 +601,11 @@ jobs:
             echo "Mediana do LCP em 3 corridas: **${mediana} ms**, ${estado} do limite de ${limite} ms."
             if [ "${estado}" = "acima" ]; then
               echo
-              echo "Só avisa até à F3-12 (ADR 0029, ponto 9); depois bloqueia o merge."
+              echo "Só avisa, não bloqueia o merge (ADR 0030, «Resultado do Q-01»)."
             fi
           } >>"${GITHUB_STEP_SUMMARY}"
           if [ "${estado}" = "acima" ]; then
-            echo "::warning::LCP mediano de ${mediana} ms, acima dos ${limite} ms (só avisa até à F3-12)."
+            echo "::warning::LCP mediano de ${mediana} ms, acima dos ${limite} ms (só avisa, ADR 0030)."
           fi
 
       # `!cancelled()` e não `always()`: se o job falhou antes de haver

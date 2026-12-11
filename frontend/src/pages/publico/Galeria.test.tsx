@@ -55,6 +55,7 @@ import {
   posicao,
 } from "../../testes/galeria";
 import type { FotoPublica } from "../../testes/galeria";
+import { srcsetDe } from "../../lib/imagens/versoes";
 import { Galeria, altDaFoto } from "./Galeria";
 
 vi.mock("../../lib/api/publico", () => ({ obterGaleria: vi.fn() }));
@@ -596,6 +597,14 @@ describe("a ordem de tabulação e o carregamento das imagens", () => {
     ]);
     for (const imagem of imagens.slice(1)) expect(imagem).toHaveAttribute("loading", "lazy");
   });
+
+  it("todas as fotos têm fetchpriority=low: cedem a rede ao cartaz (F3-12, ADR 0030)", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    const imagens = within(faixa()).getAllByRole("img");
+    expect(imagens).toHaveLength(10);
+    for (const imagem of imagens) expect(imagem).toHaveAttribute("fetchpriority", "low");
+  });
 });
 
 describe("abrir a Folha 'Enviar uma foto'", () => {
@@ -683,6 +692,72 @@ describe("abrir o Visualizador numa foto do slide (F3-10, 6)", () => {
       within(item).getByRole("button", { name: altDaFoto(FOTO_COM_LEGENDA) }),
       "sem a <img> o botão só tem nome por causa do aria-label",
     ).toBeInTheDocument();
+  });
+});
+
+/*
+ * F3-12 (ADR 0030): a foto do slide pede a versão do tamanho do ecrã. Os nomes
+ * de `src/testes/galeria.ts` têm 40 hexadecimais e não batem com o padrão da app
+ * (32), por isso estes testes escrevem os seus. Um `error` com `srcset` volta ao
+ * original; só o segundo (ou o primeiro, sem `srcset`) dá a caixa neutra.
+ */
+describe("as versões da foto (F3-12)", () => {
+  const FICHEIRO_DA_APP = `${"cd".repeat(16)}.webp`;
+  const FOTO_DA_APP: FotoPublica = { id: 1, ficheiro: FICHEIRO_DA_APP, descricao: null };
+
+  function primeiroItem(): HTMLElement {
+    return within(faixa()).getAllByRole("listitem")[0] as HTMLElement;
+  }
+
+  it("a foto da app tem o `srcset` das versões e um `sizes`", async () => {
+    await comResposta({ fotos: [FOTO_DA_APP] });
+
+    const imagem = within(primeiroItem()).getByRole("img");
+    expect(srcsetDe(FICHEIRO_DA_APP), "guarda: o nome tem de ser do padrão da app").toBeDefined();
+    expect(imagem.getAttribute("srcset")).toBe(srcsetDe(FICHEIRO_DA_APP));
+    expect(imagem.getAttribute("sizes") ?? "").not.toBe("");
+    expect(imagem).toHaveAttribute("src", `/media/${FICHEIRO_DA_APP}`);
+  });
+
+  it("o primeiro `error` tira o `srcset` e deixa o original, sem caixa neutra", async () => {
+    await comResposta({ fotos: [FOTO_DA_APP] });
+
+    fireEvent.error(within(primeiroItem()).getByRole("img"));
+
+    const imagem = within(primeiroItem()).getByRole("img");
+    expect(imagem).toHaveAttribute("src", `/media/${FICHEIRO_DA_APP}`);
+    expect(imagem).not.toHaveAttribute("srcset");
+    expect(within(primeiroItem()).getByRole("button")).not.toHaveAttribute("aria-label");
+  });
+
+  it("o segundo `error` dá a caixa neutra e o `aria-label` de sempre", async () => {
+    await comResposta({ fotos: [FOTO_DA_APP] });
+
+    fireEvent.error(within(primeiroItem()).getByRole("img"));
+    fireEvent.error(within(primeiroItem()).getByRole("img"));
+
+    expect(within(primeiroItem()).queryByRole("img")).toBeNull();
+    expect(
+      within(primeiroItem()).getByRole("button", { name: altDaFoto(FOTO_DA_APP) }),
+    ).toHaveAttribute("aria-label", altDaFoto(FOTO_DA_APP));
+    expect(primeiroItem().querySelector(".aspect-foto")).not.toBeNull();
+  });
+
+  it("um nome do site antigo não tem `srcset`, e o primeiro `error` já é a falha", async () => {
+    const antiga: FotoPublica = { id: 1, ficheiro: "fados.jpg", descricao: null };
+    await comResposta({ fotos: [antiga] });
+
+    const imagem = within(primeiroItem()).getByRole("img");
+    expect(imagem).not.toHaveAttribute("srcset");
+    expect(imagem).not.toHaveAttribute("sizes");
+
+    fireEvent.error(imagem);
+
+    expect(within(primeiroItem()).queryByRole("img")).toBeNull();
+    expect(within(primeiroItem()).getByRole("button")).toHaveAttribute(
+      "aria-label",
+      altDaFoto(antiga),
+    );
   });
 });
 

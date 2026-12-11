@@ -133,7 +133,7 @@ class TestCampoIsco:
 
         from app.config import obter_definicoes
 
-        pendentes = list(obter_definicoes().pendentes_dir.iterdir())
+        pendentes = apoio_fotos.originais_em(obter_definicoes().pendentes_dir)
         assert len(pendentes) == 1, (
             f"só o envio genuíno pode ter escrito um ficheiro; havia {pendentes}"
         )

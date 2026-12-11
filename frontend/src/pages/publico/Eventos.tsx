@@ -10,6 +10,7 @@ import { obterEventos } from "../../lib/api/publico";
 import type { Eventos as RespostaDosEventos } from "../../lib/api/publico";
 import { diaEMesDoEvento, formatarDataDoEvento } from "../../lib/formato/data-do-evento";
 import type { DataDoEvento } from "../../lib/formato/data-do-evento";
+import { srcsetDe } from "../../lib/imagens/versoes";
 
 /**
  * Próximos eventos — a terceira secção da página pública (`docs/ecras/F3-04.md`).
@@ -72,6 +73,20 @@ const QUANTOS_CABEM = 3;
 
 /** O mesmo prazo da ementa: mais e a pessoa já saiu, menos e uma rede fraca falha. */
 const PRAZO_MS = 10_000;
+
+/**
+ * A largura em que o cartaz se mostra, para o browser escolher a versão (F3-12).
+ *
+ * Medida no Playwright (`getBoundingClientRect().width` do `<img>`, DPR 1):
+ * 254 px a 320, 294 a 360, 324 a 390, 346 a 412, e 574 a 768, 1024 e 1920. É
+ * 100vw − 66 px (a margem da coluna, o papel do cartão e a moldura do cartaz)
+ * até a coluna chegar aos seus 640 px (`--coluna-publica`), e daí em diante fica
+ * nos 574. O `lg:` não mexe neste cartão, por isso a única quebra é a da coluna.
+ *
+ * Com isto, a 390 px e DPR 1 o browser escolhe a de 480 (≤ 2 × 324, a TAREFAS),
+ * e no telemóvel do Lighthouse (412 px, DPR 1,75 → 606 px físicos) a de 640.
+ */
+const SIZES_DO_CARTAZ = "(min-width: 640px) 574px, calc(100vw - 66px)";
 
 /** Um evento da resposta pública, sem repetir o caminho do tipo gerado. */
 type EventoPublico = RespostaDosEventos["eventos"][number];
@@ -163,7 +178,16 @@ export function CartaoDoEvento({
    * chegado ao servidor. Deixar lá a caixa vazia era um buraco permanente.
    */
   const [cartazFalhou, setCartazFalhou] = useState(false);
+  /*
+   * F3-12 (ADR 0030): primeiro pede-se a versão do tamanho do ecrã. Se ela
+   * falhar (o `gerar_versoes.py` ainda não correu, por exemplo), o primeiro
+   * `error` tira o `srcset` e a imagem tenta outra vez só com o original; o
+   * cartaz só sai do cartão quando o original também falha. Um nome do site
+   * antigo não tem `srcset`, e o primeiro `error` já é essa falha.
+   */
+  const [versaoFalhou, setVersaoFalhou] = useState(false);
   const comCartaz = evento.imagem !== null && evento.imagem !== "" && !cartazFalhou;
+  const srcset = versaoFalhou || evento.imagem === null ? undefined : srcsetDe(evento.imagem);
 
   return (
     <Cartao como="li">
@@ -238,6 +262,8 @@ export function CartaoDoEvento({
         <div className="mt-4 aspect-cartaz overflow-hidden rounded-pequeno border border-fio-interno bg-esqueleto">
           <img
             src={`/media/${evento.imagem ?? ""}`}
+            srcSet={srcset}
+            sizes={srcset === undefined ? undefined : SIZES_DO_CARTAZ}
             /* O título, e não "cartaz": "cartaz" nomeia o objeto e deixa quem
                ouve sem saber de quê. É a única descrição honesta que temos —
                o contrato não traz texto alternativo nenhum (6.4). */
@@ -249,7 +275,8 @@ export function CartaoDoEvento({
             decoding="async"
             className="h-full w-full object-cover"
             onError={() => {
-              setCartazFalhou(true);
+              if (srcset !== undefined) setVersaoFalhou(true);
+              else setCartazFalhou(true);
             }}
           />
         </div>

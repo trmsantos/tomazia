@@ -65,6 +65,7 @@ import {
   resposta,
 } from "../../testes/eventos";
 import type { EventoPublico } from "../../testes/eventos";
+import { srcsetDe } from "../../lib/imagens/versoes";
 import { Eventos } from "./Eventos";
 
 vi.mock("../../lib/api/publico", () => ({ obterEventos: vi.fn() }));
@@ -878,6 +879,78 @@ describe("o cartaz (6.1, 6.3, 6.4)", () => {
       cartao.querySelectorAll(".aspect-cartaz"),
       "e a caixa sai com ele: um cartão sem cartaz, não um cartão com um buraco",
     ).toHaveLength(0);
+  });
+});
+
+/*
+ * F3-12 (ADR 0030): o cartaz pede a versão do tamanho do ecrã. Um nome do padrão
+ * da app ganha `srcset` e `sizes`; se a versão falhar (o script ainda não correu,
+ * por exemplo), a imagem tenta outra vez só com o original, e a caixa só sai se
+ * o original também falhar. O `error` dispara-se à mão, como acima: o jsdom não
+ * vai buscar byte nenhum, e quem prova a escolha do browser é
+ * `e2e/imagens-no-tamanho.spec.ts`.
+ */
+describe("as versões do cartaz (F3-12)", () => {
+  const CARTAZ_DA_APP = `cartaz-${"ab".repeat(16)}.webp`;
+  const COM_CARTAZ_DA_APP = resposta([{ ...SAMBA_A_TRES_DIAS, imagem: CARTAZ_DA_APP }]);
+
+  it("um cartaz da app tem o `srcset` das versões e um `sizes`", async () => {
+    await comResposta(COM_CARTAZ_DA_APP);
+
+    const imagem = screen.getByRole("img");
+    expect(srcsetDe(CARTAZ_DA_APP), "guarda: o nome tem de ser do padrão da app").toBeDefined();
+    expect(imagem.getAttribute("srcset")).toBe(srcsetDe(CARTAZ_DA_APP));
+    expect(imagem.getAttribute("sizes") ?? "").not.toBe("");
+    expect(imagem).toHaveAttribute("src", `/media/${CARTAZ_DA_APP}`);
+    expect(imagem, "o cartaz prioritário continua prioritário").toHaveAttribute(
+      "fetchpriority",
+      "high",
+    );
+  });
+
+  it("o primeiro `error` tira o `srcset` e deixa o original; o cartão continua com imagem", async () => {
+    await comResposta(COM_CARTAZ_DA_APP);
+
+    await act(async () => {
+      fireEvent.error(screen.getByRole("img"));
+    });
+
+    const cartao = screen.getByRole("listitem");
+    const imagem = within(cartao).getByRole("img");
+    expect(imagem).toHaveAttribute("src", `/media/${CARTAZ_DA_APP}`);
+    expect(imagem).not.toHaveAttribute("srcset");
+    expect(cartao.querySelectorAll(".aspect-cartaz")).toHaveLength(1);
+  });
+
+  it("o segundo `error` é a falha de sempre: a caixa sai do cartão", async () => {
+    await comResposta(COM_CARTAZ_DA_APP);
+
+    await act(async () => {
+      fireEvent.error(screen.getByRole("img"));
+    });
+    await act(async () => {
+      fireEvent.error(screen.getByRole("img"));
+    });
+
+    const cartao = screen.getByRole("listitem");
+    expect(within(cartao).queryByRole("img")).toBeNull();
+    expect(cartao.querySelectorAll(".aspect-cartaz")).toHaveLength(0);
+  });
+
+  it("um nome do site antigo não tem `srcset`, e o primeiro `error` já é a falha", async () => {
+    await comResposta(resposta([{ ...SAMBA_A_TRES_DIAS, imagem: "fados.jpg" }]));
+
+    const imagem = screen.getByRole("img");
+    expect(imagem).not.toHaveAttribute("srcset");
+    expect(imagem).not.toHaveAttribute("sizes");
+
+    await act(async () => {
+      fireEvent.error(imagem);
+    });
+
+    const cartao = screen.getByRole("listitem");
+    expect(within(cartao).queryByRole("img")).toBeNull();
+    expect(cartao.querySelectorAll(".aspect-cartaz")).toHaveLength(0);
   });
 });
 

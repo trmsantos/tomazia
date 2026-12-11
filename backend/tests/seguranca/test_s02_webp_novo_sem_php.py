@@ -52,7 +52,7 @@ def test_aceite_e_o_ficheiro_guardado_e_webp_novo_sem_php(
 
     from app.config import obter_definicoes
 
-    pendentes = list(obter_definicoes().pendentes_dir.iterdir())
+    pendentes = apoio_fotos.originais_em(obter_definicoes().pendentes_dir)
     assert len(pendentes) == 1, (
         f"esperava um ficheiro em pendentes/, encontrei {pendentes}"
     )
@@ -68,6 +68,10 @@ def test_aceite_e_o_ficheiro_guardado_e_webp_novo_sem_php(
     assert b"<?php" not in bytes_guardados, (
         "os bytes originais não podiam ter sobrevivido"
     )
+    # F3-12: as versões pequenas também vão para o disco; nenhuma pode
+    # levar o PHP.
+    for versao in obter_definicoes().pendentes_dir.iterdir():
+        assert b"<?php" not in versao.read_bytes(), versao.name
 
     with Image.open(guardado) as imagem:
         assert imagem.format == "WEBP"

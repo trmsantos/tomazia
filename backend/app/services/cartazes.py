@@ -24,6 +24,12 @@ ficheiro novo e responde-se `409 cartaz_mudou` ou `404`, conforme o evento
 ainda exista. Se o `UPDATE` ou o `commit` falharem, apaga-se o ficheiro novo
 e o erro sobe tal como veio.
 
+As versões pequenas (F3-12, ADR 0030; `app.services.versoes`) escrevem-se
+em `MEDIA_DIR` logo a seguir ao ficheiro novo, antes do `UPDATE`, e
+apagam-se com ele em qualquer das falhas acima. Uma falha a gerá-las ou a
+gravá-las fica no registo e o cartaz é guardado na mesma: o frontend usa o
+original.
+
 **Só depois do `commit`** se apaga o ficheiro antigo (`apagar_se_orfao`), e
 nunca o contrário: se falhar, o site já mostra o novo, e o antigo fica órfão
 com um nome que ninguém conhece — regista-se e a resposta não muda. Ao
@@ -46,6 +52,14 @@ final), que nenhum evento usa (o «Duplicar» partilha o nome), dentro de
 nomes importados do site antigo (`fados.jpg`) e as fotos da galeria
 (`<32 hex>.webp`) nunca batem com o padrão, nem que alguém os ponha na
 coluna por SQL.
+
+Decidido que o nome é órfão, apagam-se também as suas versões
+(`cartaz-<hex>-480.webp`, …), cada uma com a mesma guarda do original
+(`_apagar_se_regular`: `lstat`, ficheiro regular, nunca uma ligação
+simbólica) e o mesmo registo. Apagam-se mesmo que o original já não esteja
+lá ou não se possa apagar: a decisão é sobre o nome, e uma versão sem
+original ficava pública sem nada que a lembrasse. Não se usa
+`versoes.apagar_versoes`, que faz `unlink` sem olhar para o tipo.
 
 Regra 10 em todo o lado: «já não estava lá» (`FileNotFoundError`) e «não
 consegui» (outro `OSError`) nunca dão o mesmo resultado — o primeiro é
@@ -70,7 +84,7 @@ from app.config import obter_definicoes
 from app.erros import ErroDaApi
 from app.models.eventos import Evento
 from app.schemas.gestao import EventoGestao
-from app.services import imagens
+from app.services import imagens, versoes
 from app.services.eventos import MENSAGEM_EVENTO_INEXISTENTE
 from app.services.sql import linhas_afetadas
 
@@ -228,9 +242,17 @@ def guardar_cartaz(sessao: Session, id_evento: int, conteudo: bytes) -> EventoGe
     antigo = _ler_ou_404(sessao, id_evento).imagem
     novo = _escrever_em_media(recodificada)
     try:
+        versoes.escrever_versoes(novo.parent, novo.name, recodificada)
         _mudar_imagem(sessao, id_evento, antigo, novo.name)
     except BaseException:
         _apagar_o_que_escrevi(novo)
+        for erro_ao_apagar in versoes.apagar_versoes(novo.parent, novo.name):
+            registo.error(
+                "Não consegui apagar uma versão de %s, escrita por um envio de "
+                "cartaz que falhou: %r",
+                novo.name,
+                erro_ao_apagar,
+            )
         raise
 
     apagar_se_orfao(sessao, antigo)
@@ -272,7 +294,22 @@ def apagar_se_orfao(sessao: Session, nome: str | None) -> None:
     if em_uso > 0:
         return
 
-    caminho = obter_definicoes().media_dir / nome
+    pasta = obter_definicoes().media_dir
+    _apagar_se_regular(pasta / nome)
+    # Depois do original e mesmo que ele já lá não estivesse: uma versão sem
+    # original ficava pública sem nada que a lembrasse (F3-12, ADR 0030).
+    for nome_da_versao in imagens.nomes_das_versoes(nome).values():
+        _apagar_se_regular(pasta / nome_da_versao)
+
+
+def _apagar_se_regular(caminho: Path) -> None:
+    """`unlink` de `caminho` se for um ficheiro regular. Nunca levanta.
+
+    Nunca uma ligação simbólica (`lstat`, não `stat`), nem outra coisa que
+    não um ficheiro regular. Já não estar lá é silêncio; não conseguir ver
+    ou apagar fica no registo (regra 10).
+    """
+    nome = caminho.name
     try:
         estado = os.lstat(caminho)
     except FileNotFoundError:

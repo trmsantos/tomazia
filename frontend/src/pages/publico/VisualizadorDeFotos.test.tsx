@@ -82,6 +82,50 @@ describe("fechado e aberto", () => {
     expect(dialogoNoDocumento().hasAttribute("open")).toBe(false);
   });
 
+  it("fechado, não há <img> nenhuma: o original não se descarrega sem o Visualizador abrir (ADR 0030)", () => {
+    // F3-12: a miniatura da grelha passou a pedir uma versão (`-960.webp`) e
+    // deixou de partilhar o URL com o original. Uma `<img>` montada no
+    // `<dialog>` fechado descarregava os 183 KB do original da primeira foto
+    // ao abrir a página, a dividir a rede com o cartaz (o elemento LCP).
+    // `querySelector` e não `getByRole`: o `<dialog>` fechado está escondido
+    // da árvore acessível, e o que interessa é o pedido, não o papel.
+    const { rerender } = render(
+      <VisualizadorDeFotos
+        fotos={TRES_FOTOS}
+        indiceAberto={null}
+        aoFechar={vi.fn()}
+        aoNavegar={vi.fn()}
+      />,
+    );
+
+    expect(dialogoNoDocumento().querySelector("img")).toBeNull();
+
+    rerender(
+      <VisualizadorDeFotos
+        fotos={TRES_FOTOS}
+        indiceAberto={0}
+        aoFechar={vi.fn()}
+        aoNavegar={vi.fn()}
+      />,
+    );
+
+    expect(dialogoNoDocumento().querySelector("img")).toHaveAttribute(
+      "src",
+      `/media/${TRES_FOTOS[0]?.ficheiro ?? ""}`,
+    );
+
+    rerender(
+      <VisualizadorDeFotos
+        fotos={TRES_FOTOS}
+        indiceAberto={null}
+        aoFechar={vi.fn()}
+        aoNavegar={vi.fn()}
+      />,
+    );
+
+    expect(dialogoNoDocumento().querySelector("img")).toBeNull();
+  });
+
   it("abre, como modal, na foto cujo índice foi passado", () => {
     const abrirModal = vi.spyOn(HTMLDialogElement.prototype, "showModal");
 
