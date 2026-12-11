@@ -17,6 +17,7 @@ import {
   posicaoAoSair,
   esquecerPosicoesParaTestes,
   guardarPosicaoAqui,
+  irAoTopo,
   rotaDe,
   useRota,
 } from "./rota";
@@ -290,4 +291,52 @@ describe("useRota", () => {
     unmount();
     expect(retirar).toHaveBeenCalledWith("popstate", expect.any(Function));
   });
+});
+
+/**
+ * R-04 (ADR 0031): o logótipo na inicial leva ao topo. O movimento reduzido lê-se
+ * no momento do clique, como na ementa (F3-02, 3.5), e sem `matchMedia` (um
+ * browser antigo) desliza: é o que acontecia antes de haver a preferência.
+ */
+describe("irAoTopo", () => {
+  function comMatchMedia(reduzido: boolean | null): () => void {
+    const original = Object.getOwnPropertyDescriptor(window, "matchMedia");
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value:
+        reduzido === null
+          ? undefined
+          : (consulta: string) => ({
+              matches: consulta === "(prefers-reduced-motion: reduce)" && reduzido,
+              media: consulta,
+            }),
+    });
+    return () => {
+      if (original === undefined) delete (window as { matchMedia?: unknown }).matchMedia;
+      else Object.defineProperty(window, "matchMedia", original);
+    };
+  }
+
+  it.each([
+    ["sem preferência", false, "smooth"],
+    ["com movimento reduzido", true, "instant"],
+    ["sem matchMedia", null, "smooth"],
+  ] as const)(
+    "%s: desliza para o topo, com o comportamento certo",
+    (_nome, reduzido, comportamento) => {
+      const restaurar = comMatchMedia(reduzido);
+      const deslizar = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+      const empurrar = vi.spyOn(history, "pushState");
+      const substituir = vi.spyOn(history, "replaceState");
+
+      irAoTopo();
+
+      restaurar();
+      expect(deslizar).toHaveBeenCalledTimes(1);
+      expect(deslizar).toHaveBeenCalledWith({ top: 0, behavior: comportamento });
+      expect(empurrar).not.toHaveBeenCalled();
+      expect(substituir).not.toHaveBeenCalled();
+    },
+  );
 });

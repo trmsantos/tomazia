@@ -17,6 +17,10 @@
  * a ordem de tabulação (salto, cinco destinos, conteúdo) e `<nav>` antes de
  * `<main>`; tocar na ativa não faz nada; tocar noutra navega sem recarregar.
  * **Deixa passar:** tudo o que é CSS (barra vs coluna, 44 px, cores) — é o e2e.
+ *
+ * R-04 (ADR 0031): o logótipo passa a ligação «Início da gestão», na coluna (a
+ * partir de 1024, no lugar do texto «Bar da Tomazia») e no cabeçalho do
+ * telemóvel. As cinco ligações dos destinos são as da lista (`<ul>`) da `<nav>`.
  */
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,10 +42,15 @@ function moldura(caminho: string) {
   );
 }
 
+/** As ligações dos cinco destinos: as da lista. O logótipo da coluna está na `<nav>`, fora dela. */
 function ligacoes(): HTMLElement[] {
-  return within(screen.getByRole("navigation", { name: TEXTOS_DA_GESTAO.navegacao })).getAllByRole(
-    "link",
-  );
+  const nav = screen.getByRole("navigation", { name: TEXTOS_DA_GESTAO.navegacao });
+  return within(within(nav).getByRole("list")).getAllByRole("link");
+}
+
+/** As duas ligações do logótipo: a da coluna (1024+) e a do cabeçalho do telemóvel. */
+function logotipos(): HTMLElement[] {
+  return screen.getAllByRole("link", { name: TEXTOS_DA_GESTAO.inicioDaGestao });
 }
 
 beforeEach(() => {
@@ -139,16 +148,21 @@ describe("o salto, a ordem e o <main>", () => {
     );
   });
 
-  it("a ordem de tabulação: salto, os cinco destinos, o conteúdo", () => {
+  // R-04: o logótipo da coluna vem antes dos destinos (só se vê a partir de 1024) e o do
+  // telemóvel antes do conteúdo (só se vê abaixo). Em cada largura há um, e o outro é
+  // `display: none`, fora da ordem de tabulação: isso prova-se no e2e.
+  it("a ordem de tabulação: salto, logótipo, os cinco destinos, logótipo, o conteúdo", () => {
     const { container } = moldura("/gestao");
 
     const focaveis = [...container.querySelectorAll<HTMLElement>("a[href], button")].map(
-      (elemento) => elemento.textContent,
+      (elemento) => elemento.getAttribute("aria-label") ?? elemento.textContent,
     );
 
     expect(focaveis).toEqual([
       TEXTOS_DA_GESTAO.saltar,
+      TEXTOS_DA_GESTAO.inicioDaGestao,
       ...DESTINOS_ESPERADOS.map((destino) => destino.rotulo),
+      TEXTOS_DA_GESTAO.inicioDaGestao,
       "Botão do conteúdo",
     ]);
   });
@@ -328,18 +342,20 @@ describe("a barra flutuante (R-03, 3.1)", () => {
     expect(html).not.toContain("ativo-na-coluna-da-gestao");
   });
 
-  it("o cabeçalho do telemóvel: o logótipo decorativo 44×44, escondido a partir de 1024, antes do <main>", () => {
+  // R-04 (ADR 0031): o logótipo do telemóvel deixa de ser `aria-hidden` e passa a ligação.
+  it("o cabeçalho do telemóvel: o logótipo 44×44 numa ligação, escondido a partir de 1024, antes do <main>", () => {
     const { container } = moldura("/gestao");
 
-    const imagem = container.querySelector("img");
-    expect(imagem).not.toBeNull();
+    const nav = screen.getByRole("navigation", { name: TEXTOS_DA_GESTAO.navegacao });
+    const imagem = [...container.querySelectorAll("img")].find((img) => !nav.contains(img));
+    expect(imagem, "falta o logótipo fora da <nav>").toBeDefined();
     expect(imagem).toHaveAttribute("alt", "");
     expect(imagem).toHaveAttribute("width", "44");
     expect(imagem).toHaveAttribute("height", "44");
-    const cabecalho = imagem?.closest('[aria-hidden="true"]');
-    expect(cabecalho, "o cabeçalho é aria-hidden").not.toBeNull();
-    expect(cabecalho?.classList.contains("lg:hidden")).toBe(true);
-    // Nem <header> nem banner: só um logótipo decorativo.
+    expect(imagem?.closest('[aria-hidden="true"]'), "já não é aria-hidden").toBeNull();
+    const cabecalho = imagem?.closest(".lg\\:hidden");
+    expect(cabecalho, "escondido a partir de 1024").not.toBeNull();
+    // Nem <header> nem banner: um cabeçalho só com o logótipo não é um marco.
     expect(screen.queryByRole("banner")).toBeNull();
     const posicao = cabecalho?.compareDocumentPosition(screen.getByRole("main")) ?? 0;
     expect(posicao & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -359,5 +375,127 @@ describe("a ligação de salto (R-03, 3.1)", () => {
       expect(salto.classList.contains(classe), `o salto devia ter «${classe}»`).toBe(true);
     }
     expect(salto.classList.contains("superficie-painel")).toBe(false);
+  });
+});
+
+/**
+ * R-04 (ADR 0031): o logótipo volta ao Início da gestão, nas duas larguras.
+ *
+ * Na coluna (1024+) o logótipo toma o lugar do texto «Bar da Tomazia»; no
+ * telemóvel é o do cabeçalho, que deixa de ser decorativo. Os dois são um
+ * `<a href="/gestao">` com `aria-label` «Início da gestão» e o `<img alt="">`
+ * lá dentro, e o clique segue o dos destinos: passa pela guarda de saída e, no
+ * Início exato, não faz nada.
+ *
+ * **Deixa passar:** qual dos dois se vê em cada largura, os 44 px e o anel de
+ * foco (`e2e/logotipo-inicio.spec.ts`).
+ */
+describe("o logótipo volta ao Início (R-04)", () => {
+  it('há dois, um na <nav> fora da lista e um fora da <nav>, os dois <a href="/gestao">', () => {
+    moldura("/gestao/eventos");
+    const nav = screen.getByRole("navigation", { name: TEXTOS_DA_GESTAO.navegacao });
+    const lista = within(nav).getByRole("list");
+
+    const [daColuna, doTelemovel] = logotipos();
+    expect(logotipos()).toHaveLength(2);
+    for (const ligacao of logotipos()) {
+      expect(ligacao.tagName).toBe("A");
+      expect(ligacao).toHaveAttribute("href", "/gestao");
+      expect(ligacao).toHaveAttribute("aria-label", TEXTOS_DA_GESTAO.inicioDaGestao);
+      expect(ligacao).not.toHaveAttribute("aria-current");
+      expect(ligacao.getAttribute("style"), "sem style inline (CSP)").toBeNull();
+      expect(ligacao.classList.contains("rounded-cheio"), "anel redondo, como o logótipo").toBe(
+        true,
+      );
+      const imagem = ligacao.querySelector("img");
+      expect(imagem).not.toBeNull();
+      expect(imagem).toHaveAttribute("alt", "");
+      expect(imagem).toHaveAttribute("src", "/marca/logo-88.webp");
+    }
+    expect(nav.contains(daColuna ?? null)).toBe(true);
+    expect(lista.contains(daColuna ?? null)).toBe(false);
+    expect(nav.contains(doTelemovel ?? null)).toBe(false);
+  });
+
+  it("a coluna já não tem o texto «Bar da Tomazia»: é o logótipo que lá está", () => {
+    moldura("/gestao");
+    expect(screen.queryByText(TEXTOS_DA_GESTAO.nomeDoBar)).toBeNull();
+    const [daColuna] = logotipos();
+    for (const classe of ["hidden", "lg:block"]) {
+      expect(daColuna?.classList.contains(classe), `o da coluna devia ter «${classe}»`).toBe(true);
+    }
+  });
+
+  it.each([0, 1])("o logótipo %i, fora do Início: um clique simples empurra /gestao", (indice) => {
+    const empurrar = vi.spyOn(window.history, "pushState");
+    moldura("/gestao/eventos");
+
+    const seguiuOPadrao = fireEvent.click(logotipos()[indice] as HTMLElement, { button: 0 });
+
+    expect(seguiuOPadrao, "o clique tem de levar preventDefault").toBe(false);
+    expect(empurrar).toHaveBeenCalledTimes(1);
+    expect(empurrar.mock.calls[0]?.[2]).toBe("/gestao");
+    expect(window.location.pathname).toBe("/gestao");
+  });
+
+  it("numa subrota de «Mais» também volta ao Início", () => {
+    moldura("/gestao/mais/definicoes");
+    fireEvent.click(logotipos()[0] as HTMLElement, { button: 0 });
+    expect(window.location.pathname).toBe("/gestao");
+  });
+
+  it.each([0, 1])("o logótipo %i, no Início exato: não faz nada", (indice) => {
+    const empurrar = vi.spyOn(window.history, "pushState");
+    const substituir = vi.spyOn(window.history, "replaceState");
+    moldura("/gestao");
+    substituir.mockClear();
+
+    const seguiuOPadrao = fireEvent.click(logotipos()[indice] as HTMLElement, { button: 0 });
+
+    expect(seguiuOPadrao, "nem o browser recarrega").toBe(false);
+    expect(empurrar).not.toHaveBeenCalled();
+    expect(substituir).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/gestao");
+  });
+
+  it.each([
+    ["Ctrl", { ctrlKey: true }],
+    ["Cmd", { metaKey: true }],
+    ["Shift", { shiftKey: true }],
+    ["o botão do meio", { button: 1 }],
+  ])("com %s o clique é do browser", (_nome, opcoes) => {
+    const empurrar = vi.spyOn(window.history, "pushState");
+    moldura("/gestao/eventos");
+
+    const seguiuOPadrao = fireEvent.click(logotipos()[0] as HTMLElement, { button: 0, ...opcoes });
+
+    expect(seguiuOPadrao).toBe(true);
+    expect(empurrar).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/gestao/eventos");
+  });
+
+  it.each([0, 1])("o logótipo %i, com alterações por guardar: pergunta e não navega", (indice) => {
+    const guarda = vi.fn<(seguir: () => void) => boolean>(() => true);
+    moldura("/gestao/mais/definicoes");
+    definirGuardaDeSaida(guarda);
+
+    const seguiuOPadrao = fireEvent.click(logotipos()[indice] as HTMLElement, { button: 0 });
+
+    expect(seguiuOPadrao).toBe(false);
+    expect(guarda).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname).toBe("/gestao/mais/definicoes");
+  });
+
+  it("e o `seguir` da guarda leva ao Início", () => {
+    let seguir: () => void = () => undefined;
+    moldura("/gestao/mais/definicoes");
+    definirGuardaDeSaida((s) => {
+      seguir = s;
+      return true;
+    });
+    fireEvent.click(logotipos()[1] as HTMLElement, { button: 0 });
+    definirGuardaDeSaida(null);
+    seguir();
+    expect(window.location.pathname).toBe("/gestao");
   });
 });
