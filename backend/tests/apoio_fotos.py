@@ -54,6 +54,7 @@ from tests.apoio_publico import RelogioFixo
 
 if TYPE_CHECKING:  # pragma: no cover - só para anotações
     from datetime import datetime
+    from pathlib import Path
 
     import httpx
     import pytest
@@ -392,6 +393,31 @@ def fixar_relogio_fotos(
 # --------------------------------------------------------------------------
 # Verificações partilhadas.
 # --------------------------------------------------------------------------
+
+
+def originais_em(pasta: Path) -> list[Path]:
+    """Os originais (`<32 hex>.webp`) em `pasta`, ordenados por nome.
+
+    Desde a F3-12 cada envio deixa também as três versões pequenas
+    (`<nome>-480.webp`, `-640`, `-960`) ao lado do original. Os testes que
+    contavam "um ficheiro em `pendentes/`" contam agora os originais — e
+    isto rebenta se houver lá mais alguma coisa que não seja um original
+    ou uma versão de um original que lá está, para a contagem não ficar
+    mais branda do que era.
+    """
+    from app.services import imagens
+    from app.services.fotos import PADRAO_NOME_DE_FICHEIRO
+
+    todos = sorted(pasta.iterdir())
+    originais = [c for c in todos if PADRAO_NOME_DE_FICHEIRO.match(c.name)]
+    esperados = {c.name for c in originais}
+    for original in originais:
+        esperados.update(imagens.nomes_das_versoes(original.name).values())
+    estranhos = [c.name for c in todos if c.name not in esperados]
+    assert estranhos == [], (
+        f"{pasta} tem ficheiros que não deviam lá estar: {estranhos}"
+    )
+    return originais
 
 
 def contar_fotos(sessao: Session) -> int:

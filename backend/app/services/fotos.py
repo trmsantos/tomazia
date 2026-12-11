@@ -9,7 +9,11 @@ trabalho a este módulo.
 
 **Ao criar:** o ficheiro primeiro, a linha depois. Se o `INSERT` rebentar,
 apaga-se o ficheiro — ao contrário, ficava uma linha a apontar para nada e
-a fila de moderação mostrava uma imagem partida.
+a fila de moderação mostrava uma imagem partida. As versões pequenas
+(F3-12, ADR 0030; `app.services.versoes`) escrevem-se em `pendentes/` logo
+a seguir ao original e apagam-se com ele se o `INSERT` rebentar. Uma falha
+a gerá-las ou a gravá-las fica no registo e o envio é aceite na mesma: o
+frontend usa o original.
 
 **Ao aprovar:** move-se o ficheiro de `pendentes/` para `MEDIA_DIR`
 primeiro, só depois o `UPDATE`. O `UPDATE` é condicional
@@ -20,20 +24,30 @@ clique no botão de aprovar é exatamente esse caso. Se o `UPDATE` não
 apanhar a linha (perdeu a corrida contra outra moderação da mesma foto), o
 ficheiro volta para trás.
 
+As versões pequenas só se movem para `MEDIA_DIR` **depois** do `commit`
+com sucesso, nunca antes (S-03): não há nada a desfazer se o `UPDATE` ou o
+`commit` rebentarem, porque nunca saíram de `pendentes/`. Uma falha a
+movê-las fica no registo e não estraga a aprovação — ficam privadas em
+`pendentes/`, e o frontend usa o original.
+
 **Ao rejeitar:** o `UPDATE` primeiro, os bytes depois — decisão do Tomás,
 5 de novembro de 2026: **rejeitar apaga os bytes do disco**, porque é a
 foto de um terceiro que o dono decidiu não publicar. A linha de `fotos`
 continua a não se apagar, mas já não é por sustentar o limite de envios
 por IP — isso passou para `tentativas_de_envio` (ADR 0018) — é só por não
 haver razão nenhuma para a apagar. Se o `UPDATE` não apanhar a linha, não
-se toca em ficheiro nenhum.
+se toca em ficheiro nenhum. As versões pequenas apagam-se no mesmo sítio,
+nas duas pastas; uma que não se apague fica no registo.
 
 **Ao eliminar uma aprovada** (ADR 0022): o `DELETE` condicional da linha
 primeiro, com a transação aberta; depois o `unlink` em `MEDIA_DIR`; só então
 o `commit`. Se o `unlink` falhar (a não ser por já não existir), faz-se
 `rollback` e a linha fica. Se o `commit` falhar, o ficheiro já não existe e
 a linha continua: repetir o pedido resolve. Por isso "a linha de `fotos`
-nunca se apaga" só vale para as rejeitadas.
+nunca se apaga" só vale para as rejeitadas. As versões pequenas apagam-se
+**antes** do original, com a transação ainda aberta, e com a mesma regra:
+se uma não se apagar (a não ser por já não existir), `rollback` e a linha
+fica — senão ficava em `MEDIA_DIR`, pública, sem nada que a lembrasse.
 """
 
 from __future__ import annotations
@@ -60,7 +74,7 @@ from app.schemas.fotos import (
     RespostaFilaDeModeracao,
     RespostaFotosAprovadas,
 )
-from app.services import imagens
+from app.services import imagens, versoes
 
 #: `docs/ESPECIFICACAO.md`: "8 MB". A verificação autoritária sobre os
 #: bytes do ficheiro — não confundir com o teto de `Content-Length`, que é
@@ -166,7 +180,12 @@ def registar_envio(
         raise ErroDaApi(400, "imagem_invalida", MENSAGEM_IMAGEM_INVALIDA) from erro
 
     nome_ficheiro = _escrever_em_pendentes(recodificada)
+    pendentes_dir = obter_definicoes().pendentes_dir
     try:
+        # Dentro do `try`: `escrever_versoes` não levanta por nada que
+        # espere, mas se alguma coisa inesperada (um `MemoryError` no
+        # Pillow) subir, o original não fica órfão em `pendentes/`.
+        versoes.escrever_versoes(pendentes_dir, nome_ficheiro, recodificada)
         sessao.add(
             Foto(
                 ficheiro=nome_ficheiro,
@@ -186,7 +205,10 @@ def registar_envio(
         sessao.commit()
     except Exception:
         sessao.rollback()
-        (obter_definicoes().pendentes_dir / nome_ficheiro).unlink(missing_ok=True)
+        # Registadas, não levantadas: o erro que sai é sempre o do `INSERT`.
+        for erro_da_versao in versoes.apagar_versoes(pendentes_dir, nome_ficheiro):
+            registo.error("ficou uma versão de %s: %s", nome_ficheiro, erro_da_versao)
+        (pendentes_dir / nome_ficheiro).unlink(missing_ok=True)
         raise
 
 
@@ -407,6 +429,8 @@ def aprovar(sessao: Session, id_foto: int) -> Foto:
     except Exception:
         _desfazer_o_movimento()
         raise
+    # Só agora, com a aprovação confirmada (S-03). Nunca levanta.
+    versoes.mover_versoes(definicoes.pendentes_dir, definicoes.media_dir, foto.ficheiro)
     sessao.refresh(foto)
     return foto
 
@@ -429,6 +453,11 @@ def rejeitar(sessao: Session, id_foto: int) -> Foto:
     sessao.commit()
 
     definicoes = obter_definicoes()
+    for pasta in (definicoes.pendentes_dir, definicoes.media_dir):
+        for erro in versoes.apagar_versoes(pasta, foto.ficheiro):
+            registo.error(
+                "não consegui apagar uma versão da foto %s: %s", id_foto, erro
+            )
     (definicoes.pendentes_dir / foto.ficheiro).unlink(missing_ok=True)
     (definicoes.media_dir / foto.ficheiro).unlink(missing_ok=True)
     sessao.refresh(foto)
@@ -438,7 +467,8 @@ def rejeitar(sessao: Session, id_foto: int) -> Foto:
 def eliminar_aprovada(sessao: Session, id_foto: int) -> None:
     """Elimina uma foto aprovada: a linha e o ficheiro de `MEDIA_DIR` (ADR 0022).
 
-    Ordem: `DELETE` condicional, `unlink` com a transação aberta, `commit`.
+    Ordem: `DELETE` condicional, `unlink` das versões e depois do original
+    com a transação aberta, `commit`.
     `_caminho_seguro` não decide nada aqui — devolve `None` para coisas
     diferentes (regra 10).
     """
@@ -464,8 +494,18 @@ def eliminar_aprovada(sessao: Session, id_foto: int) -> None:
         sessao.rollback()
         registo.error("foto %s com nome de ficheiro fora do padrão", id_foto)
         raise ErroDaApi(500, "foto_nao_eliminada", MENSAGEM_FOTO_NAO_ELIMINADA)
+    media_dir = obter_definicoes().media_dir
+    erros_das_versoes = versoes.apagar_versoes(media_dir, nome)
+    if erros_das_versoes:
+        sessao.rollback()
+        registo.error(
+            "não consegui apagar as versões da foto %s: %s", id_foto, erros_das_versoes
+        )
+        raise ErroDaApi(
+            500, "foto_nao_eliminada", MENSAGEM_FOTO_NAO_ELIMINADA
+        ) from erros_das_versoes[0]
     try:
-        (obter_definicoes().media_dir / nome).unlink()
+        (media_dir / nome).unlink()
     except FileNotFoundError:
         pass  # Já não estava lá: a linha vai na mesma.
     except OSError as erro:

@@ -56,13 +56,21 @@ def test_o_ficheiro_chega_ao_disco_por_os_replace_de_um_temporario(
     resposta = apoio_fotos.enviar_foto(cliente, apoio_fotos.jpeg_valido())
     assert resposta.status_code == 202, resposta.text
 
-    assert len(chamadas) == 1, f"esperava um só `os.replace`, houve {chamadas}"
-    nome_origem, nome_destino = chamadas[0]
-    assert PADRAO_TEMPORARIO.match(nome_origem), (
-        f"{nome_origem!r} não tem a forma de um nome temporário "
-        f"(`{PADRAO_TEMPORARIO.pattern}`) — a escrita pode estar a ir "
-        "direta para o nome definitivo"
-    )
+    # F3-12: o original primeiro, depois as três versões pequenas
+    # (`app.services.versoes.escrever_versoes`), todas pela mesma troca.
+    assert len(chamadas) == 4, f"esperava quatro `os.replace`, houve {chamadas}"
+    for nome_origem, _ in chamadas:
+        assert PADRAO_TEMPORARIO.match(nome_origem), (
+            f"{nome_origem!r} não tem a forma de um nome temporário "
+            f"(`{PADRAO_TEMPORARIO.pattern}`) — a escrita pode estar a ir "
+            "direta para o nome definitivo"
+        )
+    nome_destino = chamadas[0][1]
     assert PADRAO_DEFINITIVO.match(nome_destino), (
         f"{nome_destino!r} não tem a forma <uuid4().hex>.webp"
+    )
+    from app.services import imagens
+
+    assert sorted(destino for _, destino in chamadas[1:]) == sorted(
+        imagens.nomes_das_versoes(nome_destino).values()
     )

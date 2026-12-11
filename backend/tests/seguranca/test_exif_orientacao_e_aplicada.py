@@ -69,7 +69,7 @@ def test_o_ficheiro_guardado_sai_com_a_rotacao_aplicada(
 
     from app.config import obter_definicoes
 
-    pendentes = list(obter_definicoes().pendentes_dir.iterdir())
+    pendentes = apoio_fotos.originais_em(obter_definicoes().pendentes_dir)
     assert len(pendentes) == 1, (
         f"esperava um ficheiro em pendentes/, encontrei {pendentes}"
     )
