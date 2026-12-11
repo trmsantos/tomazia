@@ -101,6 +101,21 @@ export function eCliqueSimples(evento: MouseEvent<HTMLAnchorElement>): boolean {
   );
 }
 
+/**
+ * Leva a janela ao topo da página em que está, sem tocar no histórico (R-04,
+ * ADR 0031: o logótipo na inicial). Nem `pushState` (o recuar ficava preso na
+ * mesma página) nem `replaceState` (apagava o `de` e o `scrollY` da entrada).
+ *
+ * O movimento reduzido lê-se no momento da chamada, como na ementa (F3-02,
+ * 3.5): a preferência muda a meio de uma sessão. Sem `matchMedia`, desliza.
+ */
+export function irAoTopo(): void {
+  const reduzido =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: reduzido ? "instant" : "smooth" });
+}
+
 export function posicaoAoSair(pagina: Pagina): number | undefined {
   return posicoes.get(pagina);
 }
