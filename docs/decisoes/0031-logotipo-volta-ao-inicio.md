@@ -2,10 +2,9 @@
 
 - Data: 2026-12-11
 - Estado: aceite (Tomás, 2026-12-11)
+- Quem decidiu o quê: são do Tomás o logótipo como ligação nos dois sítios (desenho), o destino do logótipo no `/menu` (decisão A, 2026-12-11) e os nomes acessíveis (decisão B, 2026-12-11). É do frontend, aprovado na revisão de ui-ux, pôr o nome no `aria-label` da ligação e deixar o `<img>` com `alt=""`.
 - Substitui: a parte «o logótipo não é uma ligação» da D4 do R-02 (`docs/ecras/R-02.md`, «D4. Onde fica o `<h1>`»). O resto da D4 continua a valer.
 - Desenho: `docs/superpowers/specs/2026-12-11-R-04-logotipo-volta-ao-inicio-design.md`
-
-> O número 0030 está reservado para a F3-12, ainda por fazer merge.
 
 ## Contexto
 
@@ -25,8 +24,8 @@ quer o logótipo nos dois tamanhos, e a voltar ao Início da gestão.
 
 ### Público (`pages/publico/Cabecalho.tsx`)
 
-- O logótipo fica dentro de um `<a href="/">` com o nome acessível «Página
-  inicial».
+- O logótipo fica dentro de um `<a href="/">` com o nome acessível «Bar da
+  Tomazia, página inicial» (decisão B do Tomás).
 - Só o clique simples é do site, como no «Voltar» (`eCliqueSimples`). Ctrl,
   Cmd, Shift, Alt e o botão do meio ficam com o browser e abrem a inicial onde
   a pessoa pediu.
@@ -35,11 +34,13 @@ quer o logótipo nos dois tamanhos, e a voltar ao Início da gestão.
     `pushState` nem `replaceState` e sem mexer no foco. Com
     `prefers-reduced-motion: reduce` salta sem deslizar; a preferência lê-se no
     momento do clique, como na ementa;
-  - **na ementa**, faz o mesmo que o «Voltar»: se a pessoa veio da inicial,
-    recua com `history.back()` para onde estava, com o foco no «Ver o menu»; se
-    entrou direto em `/menu`, chega à inicial pelo `navegar("/")`, no topo. Um
-    logótipo que empurrasse sempre `/` deixava o recuar do browser a alternar
-    entre as duas páginas.
+  - **na ementa**, leva sempre ao topo da inicial (decisão A do Tomás,
+    2026-12-11). Empurra `/` com `scrollY: 0` pelo `navegar`, sem
+    `history.back()` e sem aproveitar a posição guardada. O foco vai para o «Ver
+    o menu», como em qualquer mudança de página pelo `navegar` (P-01): é o
+    mesmo sítio para onde o «Voltar» o leva, e fica à vista no topo. O «Voltar»
+    continua a devolver a pessoa à posição onde estava: os dois controlos fazem
+    coisas diferentes de propósito.
 
 ### Gestão (`pages/gestao/MolduraDaGestao.tsx`)
 
@@ -48,8 +49,8 @@ quer o logótipo nos dois tamanhos, e a voltar ao Início da gestão.
   os ícones deles.
 - No telemóvel, o logótipo do cabeçalho deixa de ser `aria-hidden`. O
   cabeçalho continua a não ser um `<header>`.
-- Os dois ficam dentro de um `<a href="/gestao">` com o nome acessível «Início
-  da gestão». O clique é o dos destinos da barra: só o clique simples é do
+- Os dois ficam dentro de um `<a href="/gestao">` com o nome acessível «Bar da
+  Tomazia, início da gestão» (decisão B do Tomás). O clique é o dos destinos da barra: só o clique simples é do
   site, passa por `navegarComGuarda` (com alterações por guardar, pergunta
   antes de sair) e, em `/gestao` exato, não faz nada. Numa subrota volta ao
   Início. Nunca leva `aria-current`: o «onde estou» é da barra.
@@ -58,12 +59,14 @@ quer o logótipo nos dois tamanhos, e a voltar ao Início da gestão.
 
 ### Comum
 
+- **Os nomes começam por «Bar da Tomazia»** (decisão B do Tomás): é o texto
+  que se lê no logótipo, e quem usa comando de voz diz o que vê (WCAG 2.5.3,
+  rótulo no nome).
 - **O nome fica no `aria-label` da ligação, e o `<img>` continua com
-  `alt=""`.** É o padrão que o projeto já usa para controlos só com imagem (o
-  «Abrir pesquisa» da ementa, o `rotulo` do `Botao`). Assim a imagem continua
-  decorativa em todo o lado (o Entrar também a tem com `alt=""`), e o leitor de
-  ecrã ouve «Página inicial, ligação» ou «Início da gestão, ligação», nunca o
-  nome do bar outra vez.
+  `alt=""`** (escolha do frontend, aprovada na revisão de ui-ux). É o padrão
+  que o projeto já usa para controlos só com imagem (o «Abrir pesquisa» da
+  ementa, o `rotulo` do `Botao`). Assim a imagem continua decorativa em todo o
+  lado (o Entrar também a tem com `alt=""`).
 - O logótipo continua a 44 × 44 (o `--alvo-toque`). A ligação mede o mesmo.
 - O anel de foco é o `:focus-visible` global dos outros controlos.
   `rounded-cheio` dá-lhe a forma do círculo. Desenha-se 4 px para fora e não
@@ -84,10 +87,17 @@ fica fora de qualquer `<h1>`, e a imagem é decorativa.
 - A ordem de tabulação do público passa a ser: salto, logótipo, «WiFi», e
   depois o conteúdo. Na gestão: salto, logótipo (só a 1024+), os cinco
   destinos, logótipo (só abaixo de 1024), e o conteúdo.
-- O pacote público cresce 110 bytes comprimidos (89 990 → 90 100), acima do
-  tecto de vigilância de 90 000. O tecto sobe para 91 000 em
-  `src/orcamento-q02.test.ts`, pela regra do Tomás de 2026-11-30 («o tecto sobe
-  quando um PR o ultrapassa»). O critério Q-02 continua a ser 100 kB.
+- Na gestão, tocar no logótipo no Início exato não faz nada, e no público, na
+  inicial, leva ao topo. A diferença é de propósito: o logótipo da gestão segue
+  os destinos da barra, que no destino exato não fazem nada; o do público
+  segue o cabeçalho de um site, onde o logótipo na página inicial sobe ao topo.
+- O anel de foco é dourado na coluna escura da gestão e bordô no creme do
+  público e do cabeçalho do telemóvel da gestão, como pediu a ui-ux. É o
+  `--cor-foco` de cada superfície, sem nada próprio do logótipo.
+- O pacote público fica em **90 340 bytes** comprimidos com a conta do
+  `orcamento-q02.test.ts` (90 230 antes da R-04, mais 110; o `size-limit` dá
+  90,13 kB). Fica abaixo do tecto de vigilância de 91 000 que a F3-12 pôs, e a
+  R-04 não mexe no tecto. O critério Q-02 continua a ser 100 kB.
 - Mudam os testes que fixavam a D4 antiga: `CabecalhoLogotipo.test.tsx`,
   `Cabecalho.test.tsx`, `MolduraDaGestao.test.tsx` e `e2e/logotipo.spec.ts`.
 
@@ -97,10 +107,12 @@ fica fora de qualquer `<h1>`, e a imagem é decorativa.
    não acrescenta nada ao cabeçalho de 61 px.
 2. **Um botão «Início» à parte.** Mais texto num cabeçalho apertado, e sem
    ganho. Posto de parte.
-3. **Na ementa, empurrar sempre `/`.** Mais simples, mas cada ida e volta
-   acrescentava duas entradas ao histórico, e o recuar do browser passava a
-   alternar entre as duas páginas. Posto de parte a favor do mecanismo do
-   «Voltar».
-4. **`alt="Página inicial"` no `<img>` em vez de `aria-label` no `<a>`.** Dá
+3. **Na ementa, fazer o mesmo que o «Voltar»** (`history.back()` para a
+   posição guardada). Era a primeira versão desta tarefa: não acrescentava
+   entradas ao histórico. O Tomás preferiu que o logótipo leve sempre ao topo
+   da inicial (decisão A, 2026-12-11), e que o «Voltar» seja o controlo que
+   devolve a posição. O custo é que cada ida e volta pelo logótipo acrescenta
+   uma entrada ao histórico.
+4. **O nome no `alt` do `<img>` em vez de `aria-label` no `<a>`.** Dá
    o mesmo nome acessível, mas tornava a imagem informativa num sítio e
    decorativa nos outros. Posto de parte por coerência com o projeto.
