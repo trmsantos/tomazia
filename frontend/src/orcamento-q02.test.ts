@@ -150,8 +150,17 @@ const TEMPO_DO_BUILD = 240_000;
  * alteração só mexe no tecto (o `size-limit` dá 89,05 kB). Com o tecto nos 89 000
  * o teste falhava por 254 bytes. Decisão do Tomás de 2026-12-03: o tecto sobe
  * para 90 000; o critério Q-02 continua a ser 100 kB.
+ *
+ * **91 000 bytes (F3-12, ADR 0030).** O cartaz e a foto do slide passam a pedir
+ * a versão do tamanho do ecrã: entram `lib/imagens/versoes.ts` (o padrão do nome
+ * e o `srcset`), os dois `sizes` e o segundo estado do `onError` em cada
+ * componente. Medido com a mesma conta deste ficheiro: **89 990 bytes** no
+ * branch antes da alteração (10 bytes de folga) e **90 212 bytes** depois. Segue
+ * a regra do Tomás de 2026-11-30 (o tecto sobe quando um PR o ultrapassa), que
+ * ele pode corrigir; 91 000 deixa cerca de 790 bytes de folga. O critério Q-02
+ * continua a ser 100 kB.
  */
-const TECTO_DO_PACOTE_PUBLICO = 90_000;
+const TECTO_DO_PACOTE_PUBLICO = 91_000;
 
 /**
  * Uma frase que só existe no ecrã da ementa.
