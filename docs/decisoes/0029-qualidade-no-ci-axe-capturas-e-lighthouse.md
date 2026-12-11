@@ -31,7 +31,7 @@ A bateria Playwright inteira tem cerca de 50 ficheiros e 20 000 linhas. Corrê-l
 
 - O CI fica com sete jobs. Os dois novos correm em paralelo com o `backend` (cerca de 10 minutos), por isso o tempo de parede quase não sobe. O custo em minutos é de 3 a 4 por job.
 - `@lhci/cli` traz dependências transitivas. Se a `auditar-npm.sh` acusar algo novo, para-se e pergunta-se ao Tomás. Não se acrescenta à allowlist em silêncio.
-- O LCP no runner tem ruído: o CPU do runner entra na simulação. A mediana de 3 corridas tira a maior parte. Se o job falhar sem mudança no frontend, o caminho é olhar para o `benchmarkIndex` no relatório e trazer o caso ao Tomás. Não se sobe o limite nem se muda o perfil.
+- O LCP no runner tem ruído: o CPU do runner entra na simulação. A mediana de 3 corridas tira a maior parte, mas não toda: a F3-12 mediu corridas em dois grupos, rápidas e lentas, e com poucas corridas a mediana pode cair em qualquer um deles (ADR 0030, «Resultado do Q-01»). Se o job falhar sem mudança no frontend, o caminho é olhar para o `benchmarkIndex` no relatório e trazer o caso ao Tomás. Não se sobe o limite nem se muda o perfil.
 - Uma página nova (P-03 `/privacidade`, P-04 `/novidades/cancelar`) entra no catálogo `@ci` na própria tarefa. O teste "o catálogo cobre todas as páginas" fica vermelho até ela entrar.
 
 ## Alternativas recusadas

@@ -25,7 +25,8 @@ O browser descarregava sempre o original, porque não tinha outra opção. A `do
    - Passam para `MEDIA_DIR` só **depois** do `commit` da aprovação. Se a mudança falhar, a aprovação mantém-se: as versões ficam privadas em `pendentes/` e o frontend usa o original. Uma versão de uma foto que não está aprovada nunca fica em `MEDIA_DIR`.
    - Rejeitar ou eliminar uma foto apaga as versões em `MEDIA_DIR` e em `pendentes/`. Se uma aprovada não conseguiu mudar de pasta, as versões dela ficaram em `pendentes/`, por isso a limpeza olha para as duas.
 5. **Cartaz (ADR 0028).** Guardar o cartaz grava as versões a seguir ao original. O `apagar_se_orfao` apaga também as versões, com as mesmas guardas do original: o padrão do nome inteiro e um `lstat` que só aceita um ficheiro regular, nunca uma ligação simbólica.
-6. **Script para as imagens que já existem.** `backend/scripts/gerar_versoes.py` percorre o `MEDIA_DIR`, só pelos nomes do padrão, e cria as versões que faltam. Não reescreve as que já existem e escreve de forma atómica (`.tmp-<uuid>` e `os.replace`), por isso pode correr-se várias vezes. No fim diz quantas criou, quantas já existiam e quantas falharam. Estados de saída: 0 tudo em dia, 1 algumas falharam, 2 não conseguiu ler a pasta, 3 recusou correr (falta o `AMBIENTE` ou a configuração não carrega). «Não encontrei» e «não consegui procurar» nunca dão o mesmo estado (regra 10).
+6. **Script para as imagens que já existem.** `backend/scripts/gerar_versoes.py` percorre o `MEDIA_DIR` e o `pendentes_dir`, só pelos nomes do padrão, e cria as versões que faltam, na mesma pasta do original. As pendentes têm de entrar: o `aprovar` só move as versões que encontra, nunca as gera, e uma foto por moderar no deploy ficava sem versões para sempre. As versões dela ficam em `pendentes/`, privadas (S-03). Um `pendentes_dir` que não existe é «nada para fazer», porque a pasta só é criada no primeiro envio; qualquer outro erro a lê-lo dá o estado 2. Não reescreve as que já existem e escreve de forma atómica (`.tmp-<uuid>` e `os.replace`), por isso pode correr-se várias vezes. Não segue ligações simbólicas (`lstat` e `O_NOFOLLOW`). No fim diz quantas versões criou, quantas já existiam e quantas falharam (versões, não imagens), e quantos originais desapareceram a meio. Estados de saída: 0 tudo em dia, 1 houve falhas, 2 não conseguiu ler uma das pastas, 3 recusou correr (falta o `AMBIENTE` ou a configuração não carrega). «Não encontrei» e «não consegui procurar» nunca dão o mesmo estado (regra 10).
+   - **Corrida com a app.** Se o original desaparecer enquanto o script trata dele (um `eliminar_aprovada`, ou um `aprovar` que falha e devolve o original a `pendentes/`), o script volta a fazer `lstat` ao original depois de escrever as versões e, se ele já lá não está, apaga as que acabou de escrever. Um original que desapareceu não conta como falha. Fica uma janela pequena entre essa verificação e o fim: uma eliminação exatamente aí deixa versões órfãs, e uma aprovação aí deixa-as em `pendentes/` em vez de `media/`. Por isso o script corre-se fora das horas em que o dono modera.
 7. **Frontend.** `srcsetDe(ficheiro)` devolve o `srcset` das três versões, ou `undefined` para um nome fora do padrão. O cartaz e a galeria do público usam `srcset` e `sizes`, com a largura medida no layout real:
    - cartaz: `(min-width: 640px) 574px, calc(100vw - 66px)`;
    - galeria: `(min-width: 1024px) 472px, (min-width: 640px) 608px, calc(100vw - 32px)`.
@@ -109,7 +110,7 @@ A prioridade baixa não piora o caso em que a galeria é o elemento LCP.
 - nas 4 corridas em que as fotos foram pedidas antes do cartaz, todas foram lentas;
 - das 5 em que o cartaz foi pedido primeiro, 4 foram rápidas e 1 lenta.
 
-O que decide a ordem é qual das respostas chega primeiro, a de `/api/galeria` ou a de `/api/eventos`. A hipótese é o Lantern: o grafo pessimístico conta todos os pedidos começados antes do LCP observado, e as fotos da galeria começam todas antes dele. Não está provado.
+A ordem parece seguir qual das respostas chega primeiro, a de `/api/galeria` ou a de `/api/eventos`. A hipótese é o Lantern: o grafo pessimístico conta todos os pedidos começados antes do LCP observado, e as fotos da galeria começam todas antes dele. Não está provado.
 
 A causa que sobra, com os números do build final:
 
@@ -129,11 +130,17 @@ Passos possíveis, por decidir pelo Tomás. Nenhum está nesta tarefa:
 
   ```bash
   cd ~/tomazia_api
-  source ~/virtualenv/tomazia_api/*/bin/activate
+  ls -d "$HOME"/virtualenv/tomazia_api/*/bin/activate
+  ```
+
+  O `ls` tem de imprimir **uma** linha. Com mais do que uma, há mais do que uma versão de Python configurada: para, e vê no Setup Python App qual é a que serve a app (como em `docs/legado/importacao.md`). Com uma linha só, e fora das horas em que o dono modera (ponto 6):
+
+  ```bash
+  source "$(ls -d "$HOME"/virtualenv/tomazia_api/*/bin/activate)"
   AMBIENTE=producao python scripts/gerar_versoes.py
   ```
 
-  O estado de saída tem de ser 0. Com 1, os nomes que falharam vão para o `stderr`: essas imagens continuam a mostrar-se pelo original. Com 2 ou 3, não fez nada. Até o script correr, as imagens antigas mostram-se pelo original: o pedido à versão dá 404 e o frontend volta ao original (ponto 8). O script não precisa de outro deploy e pode repetir-se.
+  O estado de saída tem de ser 0. Com 1, os nomes que falharam vão para o `stderr`: essas imagens continuam a mostrar-se pelo original. As fotos que estavam por moderar também ganham versões, em `pendentes/`, e o `aprovar` move-as. Com 2 ou 3, não fez nada. Até o script correr, as imagens antigas mostram-se pelo original: o pedido à versão dá 404 e o frontend volta ao original (ponto 8). O script não precisa de outro deploy e pode repetir-se.
 - O disco cresce. Com as imagens de ruído do seeder, as três versões somam ~1,7× o original de uma foto (305 KB contra 182 KB) e ~2,2× o de um cartaz (452 KB contra 207 KB). Uma fotografia real comprime melhor e ocupa menos.
 - Um nome novo de imagem que deva ter versões obriga a mudar o padrão nos dois lados, em `PADRAO_NOME_COM_VERSOES` e em `NOME_DA_APP`.
 - O Q-01 continua a avisar e não bloqueia: o «o PR da F3-12 passa-o a `error`» do ADR 0029, ponto 9, não se cumpriu. O ponto 9 aponta para aqui.
