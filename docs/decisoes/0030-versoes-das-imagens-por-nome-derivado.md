@@ -2,7 +2,7 @@
 
 - Data: 2026-12-11
 - Estado: proposto (desenho aprovado pelo Tomás a 2026-12-10, em conversa; as larguras e o resultado do Q-01 ficam para ele confirmar no PR da F3-12)
-- **O «Feito quando» da F3-12 não se cumpre todo.** O critério dos 2× cumpre-se (ponto 7). O do LCP não: a mediana medida é 5058 ms, acima dos 2500, e o assert continua em `warn` (secção «Resultado do Q-01»).
+- **O «Feito quando» da F3-12 não se cumpre todo.** O critério dos 2× cumpre-se (ponto 7). O do LCP não: a mediana medida é 4912 ms, acima dos 2500, e o assert continua em `warn` (secção «Resultado do Q-01»).
 - Desenho: `docs/superpowers/specs/2026-12-10-F3-12-imagens-tamanho-design.md`
 
 ## Contexto
@@ -33,6 +33,7 @@ O browser descarregava sempre o original, porque não tinha outra opção. A `do
    A 390 px e DPR 1, o browser escolhe a de 480 nos dois: o cartaz mostra-se a 324 px e a foto a 358 px, abaixo do dobro em ambos os casos. O Visualizador e a gestão continuam com o original. O Visualizador só monta a `<img>` quando está aberto. Até à correção desta tarefa, o `<dialog>` fechado pedia o original da primeira foto (1200 px, mostrado a 0 px) ao abrir a página, e isso violava o critério dos 2×. Desde que a miniatura passou a ser a versão de 960, era também um pedido a mais, de 183 KB.
 8. **Voltar ao original quando uma versão falha**, por exemplo antes de o script correr. Há dois estados: o primeiro `error` com `srcset` tira o `srcset` e a imagem volta a tentar só com o original. A caixa vazia, em que o cartaz sai do cartão e a foto fica cinzenta, só aparece se o original também falhar.
 9. **O seeder do CI** (`tests/semear_dados_falsos.py`) grava as versões com a mesma função e falha se não as conseguir gravar. Um seeder que semeasse sem versões, em silêncio, punha o Lighthouse a medir o caso errado.
+10. **As fotos da galeria levam `fetchpriority="low"`** (`PRIORIDADE_DA_FOTO`, em `Galeria.tsx`). A primeira continua `eager` e as outras `lazy`; o cartaz não mudou. Sem isto, o Chrome subia a primeira foto a `High` em parte das corridas, e ela dividia a rede com o cartaz. Medido, a mediana com eventos passou de 5058 para 4912 ms, e sem eventos de 3404 para 3394 ms (secção seguinte). A TAREFAS já deixava esta prioridade em aberto.
 
 ## Resultado do Q-01 (medido a 2026-12-11)
 
@@ -42,11 +43,12 @@ Medido como no job `lighthouse`:
 - backend uvicorn à parte, com uma BD e um `MEDIA_DIR` temporários semeados pelo seeder (`TOMAZIA_PORTA_DA_API`, `TOMAZIA_MEDIA_DIR`);
 - máquina do Tomás (macOS, Chrome 159, Lighthouse 13.6.0), não o runner.
 
-Os relatórios tinham pedidos a `/api/` e a `/media/`, todos com 200. As corridas saem bimodais, por isso cada build correu três rondas de 3 corridas. São três builds:
+Os relatórios tinham pedidos a `/api/` e a `/media/`, todos com 200. As corridas saem bimodais, por isso cada build correu três rondas de 3 corridas. São quatro builds:
 
 - **base:** `d8b1440`, antes da F3-12;
 - **F3-12 sem a correção:** com o Visualizador fechado ainda a pedir o original;
-- **F3-12:** o build final, com a correção do Visualizador.
+- **F3-12 com o Visualizador:** com a correção do Visualizador, sem prioridade na galeria;
+- **F3-12:** o build final, em que as fotos da galeria levam também `fetchpriority="low"` (ponto 10).
 
 Nove corridas por build, ordenadas, em ms:
 
@@ -54,19 +56,22 @@ Nove corridas por build, ordenadas, em ms:
 |---|---|---|---|
 | base | 3906, 3981, 3984, 3986, 3986, 3993, 5932, 5935, 5947 | 3986 | 3 de 9 |
 | F3-12 sem a correção | 3832, 3832, 3838, 3840, 4836, 5158, 5263, 5274, 5284 | 4836 | 5 de 9 |
-| **F3-12** | 3055, 3536, 3554, 5045, 5058, 5368, 5526, 5530, 5550 | **5058** | 6 de 9 |
+| F3-12 com o Visualizador | 3055, 3536, 3554, 5045, 5058, 5368, 5526, 5530, 5550 | 5058 | 6 de 9 |
+| **F3-12** | 3539, 3540, 3544, 3835, 4912, 5036, 5043, 5049, 5056 | **4912** | 5 de 9 |
 
 A mediana por ronda de 3 corridas, a que o CI publica, foi:
 
 - base: 3986, 3984 e 5932;
 - F3-12 sem a correção: 5274, 3840 e 3832;
-- F3-12: 5526, 5045 e 5058.
+- F3-12 com o Visualizador: 5526, 5045 e 5058;
+- F3-12: 3540, 5043 e 5036.
 
-- **Mediana medida: 5058 ms** nas nove corridas do build final. Nenhuma das rondas ficou abaixo dos 5045 ms.
+- **Mediana medida: 4912 ms** nas nove corridas do build final. Uma das três rondas ficou em 3540 ms; as outras duas, acima dos 5000.
 - **Elemento LCP:** o `<img>` do cartaz do primeiro evento, mostrado a 346×230, com `fetchpriority="high"`. O `currentSrc` é `/media/cartaz-<hex>-640.webp`, com 141 767 bytes transferidos. Antes era o original, com 207 142 bytes.
 - **Galeria:** a 412 px e DPR 1,75 pede a versão de 960. A foto mostra-se a 378 px CSS, o que dá ~662 px físicos e passa os 640. São ~145 KB por foto, contra ~182 KB do original.
-- **O original da primeira foto já não é pedido** no build final, em nenhuma das nove corridas.
-- **`/media/` transferido na carga da página:** 1 114 795 bytes na base, 1 053 399 na F3-12 sem a correção e 870 592 na F3-12.
+- **O original da primeira foto já não é pedido** desde a correção do Visualizador, em nenhuma das 18 corridas.
+- **A primeira foto da galeria nunca sobe a `High`** no build final. Em 4 das 9 corridas, foi pedida antes do cartaz.
+- **`/media/` transferido na carga da página:** 1 114 795 bytes na base, 1 053 399 na F3-12 sem a correção e 870 592 desde a correção do Visualizador.
 
 **O assert do LCP fica em `warn`.** Não se mexeu no perfil de medição (ADR 0029, ponto 5).
 
@@ -76,21 +81,45 @@ A mediana por ronda de 3 corridas, a que o CI publica, foi:
 |---|---|
 | base | ~3,9–4,0 s |
 | F3-12 sem a correção | ~3,83 s |
-| F3-12 | 3,06–3,55 s |
+| F3-12 com o Visualizador | 3,06–3,55 s |
+| F3-12 | 3,54–3,84 s |
 
-Mas as corridas lentas, de ~5,0–5,9 s, passaram de 3 em 9 na base para 5 e depois 6 em 9. A mediana de nove corridas **piorou**: 3986 → 4836 → 5058 ms. Com nove corridas por build, não dá para afirmar que a diferença na frequência das lentas seja real e não ruído. Mas também não dá para afirmar que a F3-12 melhorou o Q-01: na mediana, não melhorou.
+Mas as corridas lentas, de ~4,9–5,9 s, ficaram mais frequentes:
 
-**O que distingue as corridas lentas, até onde os relatórios mostram.** No build final, em 4 das 6 lentas, a primeira foto da galeria foi pedida *antes* do cartaz e com prioridade `High`: o Chrome sobe a prioridade às primeiras imagens grandes da janela. Nas 3 rápidas, o cartaz foi pedido primeiro e a foto ficou com `Low`. Nas outras 2 lentas, a ordem e as prioridades são iguais às das rápidas, e os relatórios não mostram a diferença. Nos dois builds anteriores, a primeira foto teve sempre `Low`, por isso esta explicação não cobre as lentas deles. A hipótese que sobra é o Lantern: o grafo pessimístico conta todos os pedidos começados antes do LCP observado, e as fotos da galeria começam todas antes dele. Não está provado.
+| Build | Lentas | Mediana de nove corridas |
+|---|---|---|
+| base | 3 de 9 | 3986 ms |
+| F3-12 sem a correção | 5 de 9 | 4836 ms |
+| F3-12 com o Visualizador | 6 de 9 | 5058 ms |
+| F3-12 | 5 de 9 | 4912 ms |
+
+A prioridade baixa na galeria tirou 146 ms à mediana (~3 %), mas isso cabe no ruído de nove corridas. Na mediana, a F3-12 continua pior do que a base. Com nove corridas por build, não dá para afirmar que a diferença na frequência das lentas seja real e não ruído. Também não dá para afirmar que a F3-12 melhorou o Q-01: na mediana, não melhorou.
+
+**Sem eventos** (BD temporária semeada e com a tabela `eventos` esvaziada; 3 corridas cada). Aqui o elemento LCP é a primeira foto da galeria, na versão de 960:
+
+| Build | Corridas | Mediana |
+|---|---|---|
+| F3-12 com o Visualizador | 3401, 3404, 4751 | 3404 |
+| F3-12 | 2387, 3394, 3418 | 3394 |
+
+A prioridade baixa não piora o caso em que a galeria é o elemento LCP.
+
+**O que distingue as corridas lentas, até onde os relatórios mostram.** No build com o Visualizador corrigido e sem prioridade na galeria, em 4 das 6 lentas, a primeira foto da galeria foi pedida *antes* do cartaz e com prioridade `High`: o Chrome sobe a prioridade às primeiras imagens grandes da janela. Nas 3 rápidas, o cartaz foi pedido primeiro e a foto ficou com `Low`. Nas outras 2 lentas, a ordem e as prioridades são iguais às das rápidas, e os relatórios não mostram a diferença. Nos dois builds anteriores, a primeira foto teve sempre `Low`, por isso esta explicação não cobre as lentas deles. No build final, com `fetchpriority="low"`, a foto nunca sobe a `High`. Mesmo assim:
+
+- nas 4 corridas em que as fotos foram pedidas antes do cartaz, todas foram lentas;
+- das 5 em que o cartaz foi pedido primeiro, 4 foram rápidas e 1 lenta.
+
+O que decide a ordem é qual das respostas chega primeiro, a de `/api/galeria` ou a de `/api/eventos`. A hipótese é o Lantern: o grafo pessimístico conta todos os pedidos começados antes do LCP observado, e as fotos da galeria começam todas antes dele. Não está provado.
 
 A causa que sobra, com os números do build final:
 
 1. **A cadeia antes da imagem.** O cartaz só se descobre depois de três passos: o HTML, o JS (91 KB comprimidos, mais 94 KB de fontes ao mesmo tempo) e a resposta de `/api/eventos`. O Lighthouse diz «Request is discoverable in initial document: false». No perfil simulado (150 ms de RTT, 562 ms de latência por pedido, ~1,47 Mb/s, CPU 4×), cada passo custa centenas de milissegundos antes de a imagem começar.
-2. **A rede partilhada.** O cartaz (142 KB) descarrega ao mesmo tempo que cinco versões de 960 da galeria, com ~145 KB cada. A ~184 KB/s, o `/media/` (~870 KB) são ~4,7 s de rede; o cartaz sozinho seriam ~0,8 s. Quando a primeira foto ganha `High`, divide a banda com o cartaz em pé de igualdade.
+2. **A rede partilhada.** O cartaz (142 KB) descarrega ao mesmo tempo que cinco versões de 960 da galeria, com ~145 KB cada. A ~184 KB/s, o `/media/` (~870 KB) são ~4,7 s de rede; o cartaz sozinho seriam ~0,8 s. Com `fetchpriority="low"`, as fotos já não ganham `High`, mas, quando são pedidas antes do cartaz, a simulação continua a pô-las à frente dele.
 3. **As imagens do seeder são ruído suavizado**, e o ruído quase não comprime: a versão de 640 do cartaz ainda pesa 68 % do original. Uma fotografia real, à mesma largura, pesa muito menos. Isto torna a medição do CI pessimista, mas o seeder é o que o CI mede.
 
 Passos possíveis, por decidir pelo Tomás. Nenhum está nesta tarefa:
 
-- a galeria cede a prioridade ao cartaz quando há eventos, por exemplo com `fetchpriority="low"` na primeira foto ou `lazy` em todas. A TAREFAS já deixava isto em aberto, e é o que atacaria as corridas em que a foto sobe a `High`;
+- a galeria só pede as fotos depois de os eventos responderem, ou fica toda `lazy` quando há eventos. Ataca a ordem dos pedidos, mas atrasa a galeria quando ela está acima da dobra;
 - a galeria a DPR 1,75 escolhe a de 640 em vez da de 960, com um `sizes` mais justo ou uma largura intermédia;
 - os dados do primeiro evento passam a vir no HTML. Na F3-07 isto só tirou ~230 ms e partia outros testes.
 
