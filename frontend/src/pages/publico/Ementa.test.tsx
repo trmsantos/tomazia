@@ -134,7 +134,8 @@ function clienteFalso(): PedidoEmCurso[] {
 }
 
 /**
- * Espera que os efeitos do último commit tenham corrido (F3-07c).
+ * Desenha `elemento`, espera pela `navigation` e que os efeitos do commit
+ * tenham corrido (F3-07c).
  *
  * Ver a `navigation` no DOM prova o **commit**, não os efeitos. A ementa
  * chega numa promessa, fora do `act`, por isso o React agenda os efeitos
@@ -145,23 +146,30 @@ function clienteFalso(): PedidoEmCurso[] {
  * asserção síncrona corre com os efeitos por correr.
  *
  * O React garante que os efeitos de um render correm antes de começar o
- * render seguinte. Voltar a desenhar o mesmo elemento, com as mesmas props,
- * é esse render seguinte: não muda estado nem dependências, por isso não
+ * render seguinte. É garantia pública: a documentação do `useEffect` diz que
+ * um efeito adiado «it's guaranteed to fire before any new renders»
+ * (https://legacy.reactjs.org/docs/hooks-reference.html#timing-of-effects).
+ * Voltar a desenhar o mesmo elemento, com as mesmas props, é esse render
+ * seguinte: não muda estado nem dependências, por isso não
  * volta a correr efeito nenhum — só despeja os que estavam pendentes. Serve
  * também as asserções negativas («não salta», «não liga»), que sem isto
  * passavam sem provar nada.
+ *
+ * Recebe o elemento uma só vez e usa-o nos dois renders: com props
+ * diferentes no segundo, os efeitos voltavam a correr sem ninguém dar por
+ * isso.
  */
-function esperarPelosEfeitos(resultado: ReturnType<typeof render>, elemento: ReactElement): void {
+async function desenharEEsperar(elemento: ReactElement): Promise<ReturnType<typeof render>> {
+  const resultado = render(elemento);
+  await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
   resultado.rerender(elemento);
+  return resultado;
 }
 
 /** Desenha, espera que a ementa esteja pronta e que os efeitos tenham corrido. */
 async function desenharComEmenta(resposta: RespostaDaEmenta = EMENTA_DE_TESTE) {
   pedir.mockResolvedValue(resposta);
-  const resultado = render(<Ementa />);
-  await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
-  esperarPelosEfeitos(resultado, <Ementa />);
-  return resultado;
+  return desenharEEsperar(<Ementa />);
 }
 
 /** Desenha e espera pelo ecrã de erro. */
@@ -1224,16 +1232,12 @@ describe("visivel", () => {
   it("com `visivel={false}` não liga o ouvinte de scroll; por omissão liga", async () => {
     pedir.mockResolvedValue(EMENTA_DE_TESTE);
     const ouvir = vi.spyOn(window, "addEventListener");
-    const escondida = render(<Ementa visivel={false} />);
-    await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
-    esperarPelosEfeitos(escondida, <Ementa visivel={false} />);
+    const escondida = await desenharEEsperar(<Ementa visivel={false} />);
     expect(ouvir.mock.calls.filter(([tipo]) => tipo === "scroll")).toEqual([]);
     escondida.unmount();
     ouvir.mockClear();
 
-    const visivel = render(<Ementa />);
-    await screen.findByRole("navigation", { name: TEXTOS_DA_EMENTA.nomeDaBarra });
-    esperarPelosEfeitos(visivel, <Ementa />);
+    await desenharEEsperar(<Ementa />);
     // Controlo positivo: o mesmo espião vê o `scroll` quando a ementa está visível.
     expect(ouvir.mock.calls.filter(([tipo]) => tipo === "scroll").length).toBeGreaterThan(0);
   });
