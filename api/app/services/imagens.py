@@ -79,11 +79,20 @@ que a das fotos. Sem o argumento, a saída é a de antes, byte a byte
 aumenta o custo: o `draft()` do JPEG só pode encolher mais (a escala é a
 que cabe nos **dois** lados), e o orçamento continua a ser verificado
 sobre o tamanho que o `load()` vai mesmo descomprimir.
+
+**F3-12 (ADR 0030).** Cada foto e cada cartaz ganham versões em memória a
+480, 640 e 960 px de largura (`gerar_versoes`), para o `srcset` do
+frontend. Partem sempre do WebP já recodificado por `recodificar`, nunca
+do que o cliente enviou: a entrada é validada de novo (formato WEBP, lados
+até `LADO_MAIOR_MAXIMO`, antes do `load()`) e os píxeis são reconstruídos
+com `frombytes`, por isso as versões nascem sem EXIF, XMP nem perfil ICC
+(S-02). Nunca ampliam: a largura é `min(largura, original)`.
 """
 
 from __future__ import annotations
 
 import io
+import re
 import warnings
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -109,6 +118,13 @@ FORMATOS_ACEITES = frozenset({"JPEG", "PNG", "WEBP"})
 LADO_MAIOR_MAXIMO = 2000
 
 QUALIDADE_WEBP = 82
+
+#: Larguras das versões de cada imagem (F3-12, ADR 0030).
+LARGURAS_DAS_VERSOES: tuple[int, ...] = (480, 640, 960)
+
+#: Nomes que têm versões: foto (`<hex>.webp`) ou cartaz (`cartaz-<hex>.webp`).
+#: Usar sempre com `fullmatch`: o `$` aceita um `\n` final.
+PADRAO_NOME_COM_VERSOES = re.compile(r"(?:cartaz-)?[0-9a-f]{32}\.webp")
 
 #: Decisão do Tomás, 6 de novembro de 2026. Só entra em jogo quando o
 #: `draft()` não encolheu nada (PNG, WebP sempre; um JPEG pequeno demais
@@ -271,3 +287,54 @@ def recodificar(origem: bytes, *, lado_maior: int = LADO_MAIOR_MAXIMO) -> bytes:
     buffer = io.BytesIO()
     sem_metadados.save(buffer, format="WEBP", quality=QUALIDADE_WEBP)
     return buffer.getvalue()
+
+
+def nomes_das_versoes(nome: str) -> dict[int, str]:
+    """Largura -> nome do ficheiro da versão; `{}` se o nome não tiver versões.
+
+    `fullmatch`, nunca `match` com `$`: o `$` deixava passar um `\n` final.
+    """
+    if PADRAO_NOME_COM_VERSOES.fullmatch(nome) is None:
+        return {}
+    base = nome.removesuffix(".webp")
+    return {largura: f"{base}-{largura}.webp" for largura in LARGURAS_DAS_VERSOES}
+
+
+def gerar_versoes(webp: bytes) -> dict[int, bytes]:
+    """Largura -> WebP reduzido, a partir de um WebP já recodificado.
+
+    Levanta `ImagemInvalida` se a entrada não for WEBP, se algum lado
+    passar de `LADO_MAIOR_MAXIMO` (verificado antes do `load()`) ou se
+    estiver truncada. Nunca amplia nem escreve em disco; os píxeis nus
+    (`frombytes`) deixam as versões sem metadados.
+    """
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+            imagem = Image.open(io.BytesIO(webp))
+        if imagem.format != "WEBP":
+            raise ImagemInvalida(f"formato não aceite: {imagem.format!r}")
+        largura, altura = imagem.size
+        if max(largura, altura) > LADO_MAIOR_MAXIMO:
+            raise ImagemInvalida(
+                f"{largura}x{altura} acima do lado máximo de {LADO_MAIOR_MAXIMO}"
+            )
+        imagem.load()
+        rgb = imagem.convert("RGB")
+    except (UnidentifiedImageError, Image.DecompressionBombError) as erro:
+        raise ImagemInvalida("o Pillow não reconhece isto como WebP") from erro
+    except OSError as erro:
+        raise ImagemInvalida("a imagem está truncada ou corrompida") from erro
+
+    versoes: dict[int, bytes] = {}
+    for alvo in LARGURAS_DAS_VERSOES:
+        nova_largura = min(alvo, largura)
+        nova_altura = max(1, round(altura * nova_largura / largura))
+        reduzida = rgb.resize((nova_largura, nova_altura), Image.Resampling.LANCZOS)
+        sem_metadados = Image.frombytes(
+            reduzida.mode, reduzida.size, reduzida.tobytes()
+        )
+        buffer = io.BytesIO()
+        sem_metadados.save(buffer, format="WEBP", quality=QUALIDADE_WEBP)
+        versoes[alvo] = buffer.getvalue()
+    return versoes
