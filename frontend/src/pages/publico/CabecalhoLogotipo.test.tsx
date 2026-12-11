@@ -10,7 +10,7 @@
  * `<h1>`.
  *
  * R-04 (ADR 0031, substitui a parte «não é uma ligação» da D4): o logótipo
- * fica dentro de um `<a href="/">` chamado «Página inicial». O nome está no
+ * fica dentro de um `<a href="/">` chamado «Bar da Tomazia, página inicial». O nome está no
  * `aria-label` da ligação e a imagem continua com `alt=""`, como os outros
  * controlos só com imagem do projeto (o «Abrir pesquisa» da ementa, o
  * `rotulo` do `Botao`). Só o clique simples é do site; Ctrl, Cmd, Shift, Alt e
@@ -80,7 +80,7 @@ describe("o logótipo do cabeçalho (R-02, D4)", () => {
 });
 
 describe("o logótipo volta ao início (R-04, ADR 0031)", () => {
-  it('é um <a href="/"> chamado «Página inicial», com o logótipo lá dentro', () => {
+  it('é um <a href="/"> chamado «Bar da Tomazia, página inicial», com o logótipo lá dentro', () => {
     const { container } = desenhar();
     const a = ligacao();
 

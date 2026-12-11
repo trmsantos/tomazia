@@ -34,7 +34,7 @@ import { chips, esperarQueAPaginaPare } from "./apoio/ementa";
  * decorativa (`alt=""`), fora de qualquer `<h1>`.
  *
  * R-04 (ADR 0031): substitui a parte «não é uma ligação» da D4. O logótipo
- * fica dentro de um `<a href="/">` chamado «Página inicial», e é a segunda
+ * fica dentro de um `<a href="/">` chamado «Bar da Tomazia, página inicial», e é a segunda
  * paragem de `Tab`. O resto do comportamento está em
  * `e2e/logotipo-inicio.spec.ts`.
  */
@@ -132,7 +132,7 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
   });
 
   // R-04 (ADR 0031): era «não é uma ligação nem um botão, e não é focável» (R-02, D4).
-  test("está dentro de uma ligação para `/`, «Página inicial», do mesmo tamanho", async ({
+  test("está dentro de uma ligação para `/`, «Bar da Tomazia, página inicial», do mesmo tamanho", async ({
     page,
   }) => {
     await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");

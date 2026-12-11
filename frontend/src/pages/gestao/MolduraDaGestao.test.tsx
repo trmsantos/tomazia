@@ -18,7 +18,7 @@
  * `<main>`; tocar na ativa não faz nada; tocar noutra navega sem recarregar.
  * **Deixa passar:** tudo o que é CSS (barra vs coluna, 44 px, cores) — é o e2e.
  *
- * R-04 (ADR 0031): o logótipo passa a ligação «Início da gestão», na coluna (a
+ * R-04 (ADR 0031): o logótipo passa a ligação «Bar da Tomazia, início da gestão», na coluna (a
  * partir de 1024, no lugar do texto «Bar da Tomazia») e no cabeçalho do
  * telemóvel. As cinco ligações dos destinos são as da lista (`<ul>`) da `<nav>`.
  */
@@ -383,7 +383,7 @@ describe("a ligação de salto (R-03, 3.1)", () => {
  *
  * Na coluna (1024+) o logótipo toma o lugar do texto «Bar da Tomazia»; no
  * telemóvel é o do cabeçalho, que deixa de ser decorativo. Os dois são um
- * `<a href="/gestao">` com `aria-label` «Início da gestão» e o `<img alt="">`
+ * `<a href="/gestao">` com `aria-label` «Bar da Tomazia, início da gestão» e o `<img alt="">`
  * lá dentro, e o clique segue o dos destinos: passa pela guarda de saída e, no
  * Início exato, não faz nada.
  *

@@ -33,7 +33,7 @@ const TEXTOS = {
   saltar: "Saltar para o conteúdo",
   navegacao: "Gestão",
   // R-04 (ADR 0031): o nome acessível da ligação do logótipo.
-  inicioDaGestao: "Início da gestão",
+  inicioDaGestao: "Bar da Tomazia, início da gestão",
 } as const;
 
 /** O caminho do Início, o primeiro destino da barra (`navegacao.tsx`). */
@@ -49,7 +49,9 @@ const CAMINHO_DO_INICIO = "/gestao";
  * estou» é da barra, e dois «página atual» para o mesmo sítio seriam ruído.
  *
  * O nome está no `aria-label` e o `<img>` continua `alt=""`, o padrão do projeto
- * para controlos só com imagem (o `rotulo` do `Botao`). O anel é o
+ * para controlos só com imagem (o `rotulo` do `Botao`). O nome começa pelo texto
+ * que se lê no logótipo, «Bar da Tomazia» (decisão do Tomás, 2026-12-11; WCAG
+ * 2.5.3): quem usa comando de voz diz o que vê. O anel é o
  * `:focus-visible` global; `rounded-cheio` dá-lhe a forma do círculo. Fica a
  * 44 × 44 (o `--alvo-toque`), sem `style` (CSP).
  */

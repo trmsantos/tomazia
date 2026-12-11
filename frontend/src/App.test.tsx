@@ -590,8 +590,10 @@ describe("a página pública", () => {
  *
  * - na inicial, vai ao topo: sem entrada nova nem `replaceState` (que apagava
  *   o `de` e o `scrollY` da entrada), e sem mexer no foco;
- * - na ementa, faz o mesmo que o «Voltar» (P-01): recua com `history.back()`
- *   se veio da inicial, e senão empurra `/`.
+ * - na ementa, leva **sempre ao topo da inicial** (decisão do Tomás,
+ *   2026-12-11): empurra `/` com `scrollY: 0`, sem `history.back()` e sem a
+ *   posição guardada. O foco vai para o «Ver o menu», como em qualquer mudança
+ *   de página pelo `navegar`. O «Voltar» continua a devolver a posição.
  *
  * O movimento reduzido prova-se no `rota.test.ts` (`irAoTopo`) e no browser
  * (`e2e/logotipo-inicio.spec.ts`).
@@ -604,6 +606,10 @@ describe("o logótipo volta ao início (R-04)", () => {
   it("na inicial: vai ao topo, sem entrada nova no histórico e sem mudar de página", async () => {
     const { deslocamento, limpar } = await desenhar();
     deslocamento.posicionarJanela(900);
+    // O foco está no logótipo, como fica depois de um toque ou de um Enter, e não sai de lá.
+    logotipo().focus();
+    const focadoAntes = document.activeElement;
+    expect(focadoAntes, "guarda: o foco tem de estar no logótipo").toBe(logotipo());
     const empurrar = vi.spyOn(history, "pushState");
     const substituir = vi.spyOn(history, "replaceState");
     const recuar = vi.spyOn(history, "back");
@@ -621,32 +627,36 @@ describe("o logótipo volta ao início (R-04)", () => {
     expect(pedidos[0]?.opcoes.top).toBe(0);
     // `instalarMatchMedia` responde «sem preferência»: o deslize é suave.
     expect(pedidos[0]?.opcoes.behavior).toBe("smooth");
-    expect(document.activeElement, "o foco não salta").not.toBe(
-      document.getElementById("ver-a-ementa"),
-    );
+    expect(document.activeElement, "o foco não sai de onde estava").toBe(focadoAntes);
 
     limpar();
   });
 
-  it("na ementa, vindo da inicial: recua como o «Voltar», com um só `history.back()`", async () => {
-    const { container, limpar } = await desenhar();
+  it("na ementa, vindo da inicial a meio: abre a inicial no topo, sem recuar nem a posição guardada", async () => {
+    const { container, deslocamento, limpar } = await desenhar();
+    // A pessoa desceu na inicial antes de abrir o menu: o «Voltar» devolvia-a aos 900.
+    deslocamento.posicionarJanela(900);
     fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
     await screen.findByRole("heading", { level: 1, name: "Menu" });
     const recuar = vi.spyOn(history, "back");
     const empurrar = vi.spyOn(history, "pushState");
+    const antes = deslocamento.daJanela().length;
 
     fireEvent.click(logotipo(), { button: 0 });
-    fireEvent.click(logotipo(), { button: 0 });
 
-    expect(recuar).toHaveBeenCalledTimes(1);
-    expect(empurrar).not.toHaveBeenCalled();
-    await waitFor(() => {
-      expect(location.pathname).toBe("/");
-    });
+    expect(recuar, "não recua no histórico, ao contrário do «Voltar»").not.toHaveBeenCalled();
+    expect(empurrar).toHaveBeenCalledTimes(1);
+    expect(empurrar.mock.calls[0]?.[2]).toBe("/");
+    expect(empurrar.mock.calls[0]?.[0]).toMatchObject({ scrollY: 0 });
     await waitFor(() => {
       expect(document.title).toBe(TEXTOS_DA_ROTA.tituloDaInicial);
     });
+    expect(location.pathname).toBe("/");
     expect(container.querySelector("main#conteudo")).not.toHaveAttribute("hidden");
+    const pedidos = deslocamento.daJanela().slice(antes);
+    expect(pedidos.at(-1)?.opcoes.top, "o topo, e não os 900 guardados").toBe(0);
+    expect(pedidos.map((pedido) => pedido.opcoes.top)).not.toContain(900);
+    // O mesmo foco de qualquer mudança de página pelo `navegar` (P-01).
     expect(document.activeElement).toBe(document.getElementById("ver-a-ementa"));
 
     limpar();

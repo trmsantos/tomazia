@@ -393,7 +393,7 @@ describe("a ligação «Saltar para o conteúdo»", () => {
    * que o logótipo o leve à inicial. O comportamento do clique está em
    * `CabecalhoLogotipo.test.tsx` e no `App.test.tsx`.
    */
-  it("a única ligação do cabeçalho é a do logótipo, «Página inicial»", () => {
+  it("a única ligação do cabeçalho é a do logótipo, «Bar da Tomazia, página inicial»", () => {
     const { container } = desenhar(A_CARREGAR);
 
     const ligacoes = within(cabecalho(container)).queryAllByRole("link");

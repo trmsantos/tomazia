@@ -22,7 +22,9 @@ import { instalarPintura } from "./apoio/pintura";
  * browser a sério.
  *
  * **Prova:**
- * - no público, `/menu` → logótipo → `/` (entrando direto e vindo da inicial);
+ * - no público, `/menu` → logótipo → `/` no topo, entrando direto e vindo da
+ *   inicial a meio (decisão do Tomás, 2026-12-11: ao contrário do «Voltar»,
+ *   não devolve a posição);
  *   na inicial, o logótipo leva ao topo sem entrada nova no histórico, e com
  *   movimento reduzido chega lá sem deslizar;
  * - na gestão, `/gestao/eventos` → logótipo → `/gestao`, a 390 (o logótipo do
@@ -197,18 +199,31 @@ test.describe("o público (390 × 844)", () => {
     await expect(h1(page, "Menu")).toBeHidden();
   });
 
-  test("vindo da inicial, o logótipo na ementa recua para a inicial", async ({ page }) => {
+  test("vindo da inicial a meio, o logótipo na ementa abre a inicial no topo", async ({ page }) => {
     await abrirAInicial(page);
+    await page.evaluate(() => {
+      window.scrollTo({ top: 1200, behavior: "instant" });
+    });
+    await esperarQueAPaginaPare(page);
+    expect(
+      await page.evaluate(() => window.scrollY),
+      "guarda: a página não desceu",
+    ).toBeGreaterThan(600);
     const entradas = await page.evaluate(() => history.length);
-    await page.locator("#ver-a-ementa").tap();
+    // `click()` no nó e não um toque: o toque deslizava até ao «Ver o menu» e perdia a posição.
+    await page.locator("#ver-a-ementa").evaluate((ligacao) => {
+      (ligacao as HTMLAnchorElement).click();
+    });
     await expect(h1(page, "Menu")).toBeVisible();
 
     await logotipo(page).tap();
 
     await expect(page).toHaveURL(/\/$/);
     await expect(h1(page, "Bar da Tomazia")).toBeVisible();
-    // Recuou: a entrada do menu ficou à frente, e não se empurrou uma terceira.
-    expect(await page.evaluate(() => history.length)).toBe(entradas + 1);
+    expect(await page.evaluate(() => window.scrollY), "o topo, não a posição guardada").toBe(0);
+    // Empurrou uma entrada nova em vez de recuar: inicial, menu e inicial.
+    expect(await page.evaluate(() => history.length)).toBe(entradas + 2);
+    // O foco de qualquer mudança de página pelo `navegar` (P-01).
     await expect(page.locator("#ver-a-ementa")).toBeFocused();
   });
 

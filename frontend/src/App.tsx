@@ -305,16 +305,20 @@ function App(): ReactElement {
 
   /*
    * O logótipo do cabeçalho (R-04, ADR 0031). Na inicial leva ao topo, sem
-   * entrada nova no histórico e sem mexer no foco. Na ementa faz o mesmo que
-   * o «Voltar»: quem veio da inicial recua para onde estava (o «Ver o menu»,
-   * com o foco lá), e quem entrou direto em `/menu` chega à inicial pelo
-   * `navegar`. Um logótipo que empurrasse sempre `/` deixava o recuar do
-   * browser a alternar entre as duas páginas.
+   * entrada nova no histórico e sem mexer no foco.
+   *
+   * Na ementa leva **sempre ao topo da inicial** (decisão do Tomás,
+   * 2026-12-11), e é aí que se separa do «Voltar», que devolve a pessoa à
+   * posição onde estava. Empurra `/` com `scrollY: 0`, sem aproveitar a
+   * posição guardada nem recuar no histórico. O resto é o de qualquer
+   * mudança de página pelo `navegar`: título, topo e o foco no «Ver o menu»
+   * (o efeito de layout mais acima), como no «Voltar» de quem entrou direto
+   * em `/menu`.
    */
   const irParaOInicio = useCallback(() => {
     if (rotaDe(location.pathname).pagina === "inicial") irAoTopo();
-    else voltar();
-  }, [voltar]);
+    else navegar("/", { estado: { scrollY: 0 } });
+  }, []);
 
   return (
     /*

@@ -41,7 +41,7 @@ export const TEXTOS_DA_GESTAO = {
   saltar: "Saltar para o conteúdo",
   navegacao: "Gestão",
   // R-04 (ADR 0031): o nome acessível da ligação do logótipo.
-  inicioDaGestao: "Início da gestão",
+  inicioDaGestao: "Bar da Tomazia, início da gestão",
 
   vazioTitulo: "Ainda não há nada aqui.",
   vazioInicio: "Esta página não tem conteúdo nesta versão.",

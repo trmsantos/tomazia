@@ -32,7 +32,7 @@ export const TEXTOS_DO_WIFI = {
   saltar: "Saltar para o conteúdo",
   wifi: "WiFi",
   // R-04 (ADR 0031): o nome acessível da ligação do logótipo.
-  paginaInicial: "Página inicial",
+  paginaInicial: "Bar da Tomazia, página inicial",
   fechar: "Fechar",
   rede: "Rede",
   password: "Password",

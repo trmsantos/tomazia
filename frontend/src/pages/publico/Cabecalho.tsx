@@ -35,7 +35,7 @@ const TEXTOS = {
   saltar: "Saltar para o conteúdo",
   wifi: "WiFi",
   // R-04 (ADR 0031): o nome acessível da ligação do logótipo.
-  paginaInicial: "Página inicial",
+  paginaInicial: "Bar da Tomazia, página inicial",
 } as const;
 
 /**
@@ -172,15 +172,17 @@ export function Cabecalho({
            * separador e copia-se. Só o clique simples é do site; Ctrl, Cmd, o
            * botão do meio e afins ficam com o browser. O que o clique faz
            * decide o `App` (`aoIrParaOInicio`): na inicial vai ao topo, sem
-           * entrada nova no histórico; na ementa faz o mesmo que o «Voltar».
+           * entrada nova no histórico; na ementa abre a inicial no topo
+           * (decisão do Tomás, 2026-12-11), ao contrário do «Voltar».
            *
            * O nome está no `aria-label` da ligação e a imagem continua com
            * `alt=""`, que é o padrão do projeto para controlos só com imagem
-           * (o «Abrir pesquisa» da ementa, o `rotulo` do `Botao`). Continua
-           * a valer o resto da D4: o logótipo fica fora de qualquer `<h1>`, e
-           * o `<h1>` é o texto «Bar da Tomazia» do cartão de cima
-           * (`CartaoDeCima.tsx`). O leitor de ecrã ouve «Página inicial,
-           * ligação» aqui e o nome do bar uma vez, no título.
+           * (o «Abrir pesquisa» da ementa, o `rotulo` do `Botao`). O nome,
+           * «Bar da Tomazia, página inicial» (decisão do Tomás, 2026-12-11),
+           * começa pelo texto que se lê no logótipo: quem usa comando de voz
+           * diz o que vê (WCAG 2.5.3). Continua a valer o resto da D4: o
+           * logótipo fica fora de qualquer `<h1>`, e o `<h1>` é o texto «Bar
+           * da Tomazia» do cartão de cima (`CartaoDeCima.tsx`).
            *
            * 44 x 44 é o `--alvo-toque`, a altura da linha: o cabeçalho continua
            * com 61 px e as âncoras da ementa não se mexem. O tamanho vem dos
