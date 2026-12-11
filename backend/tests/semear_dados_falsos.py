@@ -28,7 +28,9 @@ contacto vêm de `tests/apoio_publico.py` (`912345678`, `exemplo.test`).
 As imagens nascem de ruído suavizado, gerado com Pillow e passado pelo
 `recodificar` (ADR 0028), por isso são WebP sem EXIF e pesam como fotos a
 sério (~180 KB). As fotos têm o nome `<uuid4 hex>.webp`, e o cartaz do evento
-`cartaz-<uuid4 hex>.webp`, o padrão que `app.services.cartazes` aceita.
+`cartaz-<uuid4 hex>.webp`, o padrão que `app.services.cartazes` aceita. Cada
+imagem leva ao lado as três versões pequenas da F3-12 (`<nome>-480.webp`,
+`-640`, `-960`), como as que a app grava.
 Os eventos são sempre relativos a "agora", porque o job corre em qualquer dia.
 """
 
@@ -166,14 +168,32 @@ def _semear_definicoes(sessao: Session) -> None:
 
 
 def _escrever_imagem(
-    media: Path, prefixo: str, tamanho: tuple[int, int], semente: int, **opcoes: int
+    media: Path,
+    escritos: list[Path],
+    prefixo: str,
+    tamanho: tuple[int, int],
+    semente: int,
+    **opcoes: int,
 ) -> str:
+    """Escreve o original e as três versões (F3-12) e junta-os a `escritos`.
+
+    Não usa `app.services.versoes.escrever_versoes`, que regista e engole as
+    falhas: um seeder que semeasse sem versões em silêncio punha o
+    Lighthouse a medir o caso errado. Aqui uma falha sobe e o estado de
+    saída é `FALHA`.
+    """
     # Pelo módulo e não por `from ... import`: assim há um só `recodificar`.
     from app.services import imagens
 
     bruto = _imagem_de_ruido(*tamanho, semente)
     nome = f"{prefixo}{uuid.uuid4().hex}.webp"
-    (media / nome).write_bytes(imagens.recodificar(bruto, **opcoes))
+    webp = imagens.recodificar(bruto, **opcoes)
+    escritos.append(media / nome)
+    (media / nome).write_bytes(webp)
+    versoes = imagens.gerar_versoes(webp)
+    for largura, nome_da_versao in imagens.nomes_das_versoes(nome).items():
+        escritos.append(media / nome_da_versao)
+        (media / nome_da_versao).write_bytes(versoes[largura])
     return nome
 
 
@@ -190,9 +210,13 @@ def semear(sessao: Session, media: Path, agora: datetime) -> list[Path]:
         _semear_definicoes(sessao)
 
         cartaz = _escrever_imagem(
-            media, "cartaz-", LADO_DO_CARTAZ, 100, lado_maior=LADO_MAIOR_DO_CARTAZ
+            media,
+            escritos,
+            "cartaz-",
+            LADO_DO_CARTAZ,
+            100,
+            lado_maior=LADO_MAIOR_DO_CARTAZ,
         )
-        escritos.append(media / cartaz)
         for posicao, (dias, titulo, descricao) in enumerate(EVENTOS_FALSOS):
             sessao.add(
                 Evento(
@@ -207,8 +231,7 @@ def semear(sessao: Session, media: Path, agora: datetime) -> list[Path]:
             )
 
         for numero in range(NUMERO_DE_FOTOS):
-            nome = _escrever_imagem(media, "", LADO_DAS_FOTOS, numero)
-            escritos.append(media / nome)
+            nome = _escrever_imagem(media, escritos, "", LADO_DAS_FOTOS, numero)
             sessao.add(
                 Foto(
                     ficheiro=nome,

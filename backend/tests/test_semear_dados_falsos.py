@@ -59,6 +59,15 @@ def _semear(capsys: pytest.CaptureFixture[str]) -> int:
     return estado
 
 
+def _originais(media: Path) -> list[Path]:
+    """As fotos e o cartaz semeados, sem as versões pequenas (F3-12)."""
+    return sorted(
+        p
+        for p in media.iterdir()
+        if FICHEIRO_DE_FOTO.match(p.name) or FICHEIRO_DE_CARTAZ.match(p.name)
+    )
+
+
 class TestRecusas:
     @pytest.mark.parametrize("valor", ["", "Desenvolvimento", "producao"])
     def test_recusa_se_o_ambiente_nao_e_desenvolvimento(
@@ -281,6 +290,39 @@ class TestFalha:
         assert estado not in (RECUSA_AMBIENTE, RECUSA_BD)
         assert "falha forçada" in saida.err
 
+    def test_versoes_que_falham_sao_falha_e_nada_fica(
+        self,
+        destino: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        """F3-12: o seeder não engole a falha das versões, ao contrário da app.
+
+        Semear sem versões punha o Lighthouse a medir o caso errado. A falha
+        sobe, o estado é `FALHA` e o que já estava escrito (originais e
+        versões) apaga-se.
+        """
+        import tests.semear_dados_falsos as modulo
+        from app.services import imagens
+
+        chamadas: list[int] = []
+        original = imagens.gerar_versoes
+
+        def falha_na_segunda(webp: bytes) -> dict[int, bytes]:
+            chamadas.append(1)
+            if len(chamadas) == 2:
+                raise imagens.ImagemInvalida("falha forçada nas versões")
+            return original(webp)
+
+        monkeypatch.setattr(imagens, "gerar_versoes", falha_na_segunda)
+        estado = modulo.main([])
+        saida = capsys.readouterr()
+
+        assert len(chamadas) == 2
+        assert estado == FALHA
+        assert "falha forçada nas versões" in saida.err
+        assert list(destino.iterdir()) == []
+
     def test_os_codigos_sao_todos_diferentes(self) -> None:
         assert len({0, FALHA, 2, RECUSA_AMBIENTE, RECUSA_BD}) == 5
 
@@ -365,11 +407,12 @@ class TestOsFicheiros:
         assert _semear(capsys) == 0
 
         ficheiros = sorted(destino.iterdir())
-        assert len(ficheiros) == 8  # 7 fotos + 1 cartaz
         fotos = [f for f in ficheiros if FICHEIRO_DE_FOTO.match(f.name)]
         cartazes = [f for f in ficheiros if FICHEIRO_DE_CARTAZ.match(f.name)]
         assert len(fotos) == 7
         assert len(cartazes) == 1
+        # 7 fotos + 1 cartaz, cada um com as três versões da F3-12.
+        assert len(ficheiros) == 8 * 4, [f.name for f in ficheiros]
         for ficheiro in ficheiros:
             conteudo = ficheiro.read_bytes()
             with Image.open(io.BytesIO(conteudo)) as imagem:
@@ -383,7 +426,7 @@ class TestOsFicheiros:
         monkeypatch: pytest.MonkeyPatch,
         capsys: pytest.CaptureFixture[str],
     ) -> None:
-        """Nada é escrito à mão: cada ficheiro é o resultado exato do `recodificar`."""
+        """Nada é escrito à mão: cada original é o resultado exato do `recodificar`."""
         from app.services import imagens
 
         saidas: list[bytes] = []
@@ -397,8 +440,33 @@ class TestOsFicheiros:
         monkeypatch.setattr(imagens, "recodificar", espiao)
         assert _semear(capsys) == 0
 
-        escritos = sorted(p.read_bytes() for p in destino.iterdir())
+        escritos = sorted(p.read_bytes() for p in _originais(destino))
         assert escritos == sorted(saidas)
+
+    def test_cada_imagem_tem_as_tres_versoes(
+        self, destino: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """F3-12: o Lighthouse mede o `srcset`, por isso as versões têm de existir.
+
+        E têm de ser as do `gerar_versoes` sobre o original, não outra coisa.
+        """
+        from app.services import imagens
+
+        assert _semear(capsys) == 0
+
+        originais = _originais(destino)
+        assert len(originais) == 8
+        esperados = {p.name for p in originais}
+        for caminho in originais:
+            nomes = imagens.nomes_das_versoes(caminho.name)
+            assert len(nomes) == 3, caminho.name
+            gerados = imagens.gerar_versoes(caminho.read_bytes())
+            for largura, nome in nomes.items():
+                versao = destino / nome
+                assert versao.is_file(), f"falta {nome}"
+                assert versao.read_bytes() == gerados[largura], nome
+                esperados.add(nome)
+        assert {p.name for p in destino.iterdir()} == esperados
 
     def test_o_peso_e_realista(
         self, destino: Path, capsys: pytest.CaptureFixture[str]
