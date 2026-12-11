@@ -79,6 +79,20 @@ const PRAZO_MS = 10_000;
  */
 const SIZES_DA_FOTO = "(min-width: 1024px) 472px, (min-width: 640px) 608px, calc(100vw - 32px)";
 
+/**
+ * As fotos do slide cedem a rede ao cartaz do primeiro evento, que é o
+ * elemento LCP da inicial quando há eventos (F3-12, ADR 0030).
+ *
+ * Sem isto, o Chrome subia a primeira foto (a `eager`) a `High` em parte das
+ * corridas do Lighthouse, e ela dividia a banda com o cartaz em pé de
+ * igualdade. Medido a 2026-12-11, nove corridas: mediana do LCP 5058 → 4912 ms
+ * com eventos; sem eventos, com a foto como elemento LCP, 3404 → 3394 ms
+ * (3 corridas). O ganho é pequeno e as corridas lentas continuam, quando a
+ * resposta da galeria chega antes da dos eventos e as fotos são pedidas
+ * primeiro (ADR 0030, «Resultado do Q-01»).
+ */
+const PRIORIDADE_DA_FOTO = "low";
+
 /** Uma foto da resposta pública, sem repetir o caminho do tipo gerado. */
 export type FotoPublica = RespostaDaGaleria["fotos"][number];
 
@@ -182,6 +196,7 @@ function ItemDoSlide({
             sizes={srcset === undefined ? undefined : SIZES_DA_FOTO}
             alt={altDaFoto(foto)}
             loading={primeira ? "eager" : "lazy"}
+            fetchPriority={PRIORIDADE_DA_FOTO}
             decoding="async"
             draggable={false}
             onError={() => {

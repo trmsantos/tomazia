@@ -597,6 +597,14 @@ describe("a ordem de tabulação e o carregamento das imagens", () => {
     ]);
     for (const imagem of imagens.slice(1)) expect(imagem).toHaveAttribute("loading", "lazy");
   });
+
+  it("todas as fotos têm fetchpriority=low: cedem a rede ao cartaz (F3-12, ADR 0030)", async () => {
+    await comResposta(DEZ_FOTOS);
+
+    const imagens = within(faixa()).getAllByRole("img");
+    expect(imagens).toHaveLength(10);
+    for (const imagem of imagens) expect(imagem).toHaveAttribute("fetchpriority", "low");
+  });
 });
 
 describe("abrir a Folha 'Enviar uma foto'", () => {
