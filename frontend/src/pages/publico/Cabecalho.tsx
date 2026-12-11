@@ -1,15 +1,17 @@
 import { useState } from "react";
-import type { ReactElement } from "react";
+import type { MouseEvent, ReactElement } from "react";
 
 import { Botao } from "../../components/ui/Botao";
 import type { Info } from "../../lib/api/publico";
+import { eCliqueSimples } from "../../lib/rota";
 import { FolhaWifi } from "./FolhaWifi";
 
 /**
  * O cabeçalho fixo da página pública (`docs/ecras/F3-03.md`, secções 2 a 6).
  *
  * Duas coisas lá dentro e não cinco, porque ele custa 61 px de ecrã em todas
- * as páginas e a cada momento: o logótipo, decorativo desde o R-02 (D4), e o botão "WiFi".
+ * as páginas e a cada momento: o logótipo, que leva à página inicial desde a
+ * R-04 (ADR 0031), e o botão "WiFi".
  *
  * **O cabeçalho não tem estados.** É o mesmo desenho nas cinco leituras do
  * `/info`: nada aparece, nada desaparece, nada se mexe para o lado depois da
@@ -32,6 +34,8 @@ import { FolhaWifi } from "./FolhaWifi";
 const TEXTOS = {
   saltar: "Saltar para o conteúdo",
   wifi: "WiFi",
+  // R-04 (ADR 0031): o nome acessível da ligação do logótipo.
+  paginaInicial: "Bar da Tomazia, página inicial",
 } as const;
 
 /**
@@ -57,15 +61,27 @@ export type EstadoDoInfo =
  * `destinoDoSalto` é o id do que a ligação "Saltar para o conteúdo" salta
  * (P-01, ADR 0025): na inicial, o `<main>`; na ementa, a lista, para passar por
  * cima do "Voltar" e dos chips.
+ *
+ * `aoIrParaOInicio` é o que o clique simples no logótipo faz (R-04, ADR 0031).
+ * Decide o `App`, como no «Voltar» da `PaginaDaEmenta`, porque é ele quem sabe
+ * em que página se está e o que há no histórico.
  */
 export function Cabecalho({
   info,
   destinoDoSalto,
+  aoIrParaOInicio,
 }: {
   info: EstadoDoInfo;
   destinoDoSalto: string;
+  aoIrParaOInicio: () => void;
 }): ReactElement {
   const [folhaAberta, setFolhaAberta] = useState(false);
+
+  function aoClicarNoLogotipo(evento: MouseEvent<HTMLAnchorElement>): void {
+    if (!eCliqueSimples(evento)) return;
+    evento.preventDefault();
+    aoIrParaOInicio();
+  }
 
   return (
     <>
@@ -145,31 +161,60 @@ export function Cabecalho({
          */}
         <div className="mx-auto flex h-full max-w-coluna items-center justify-between gap-4 px-4">
           {/*
-           * O logótipo (F3-08) é **decorativo** desde o R-02 (D4): `alt=""` e
-           * fora de qualquer `<h1>`. O `<h1>` é o texto «Bar da Tomazia» do
-           * cartão de cima (`CartaoDeCima.tsx`), e o leitor de ecrã ouve o
-           * nome uma vez. Isto substitui a decisão da F3-08 «o logótipo
-           * substitui o texto», tomada quando não havia nome em texto na
-           * página. Não é uma ligação nem é focável: uma ligação para o topo
-           * de uma página que é uma só seria uma paragem de `Tab` a não fazer
-           * nada.
+           * O logótipo (F3-08) leva à página inicial desde a R-04 (ADR 0031),
+           * que substitui a parte «não é uma ligação» da D4 do R-02. A D4
+           * tinha razão quando a página era uma só: uma ligação para o topo
+           * dela era uma paragem de `Tab` a não fazer nada. Desde a P-01 o
+           * menu tem página própria (`/menu`), e quem lá está espera que o
+           * logótipo o leve à inicial.
+           *
+           * É um `<a href="/">` de verdade, como o «Voltar»: abre noutro
+           * separador e copia-se. Só o clique simples é do site; Ctrl, Cmd, o
+           * botão do meio e afins ficam com o browser. O que o clique faz
+           * decide o `App` (`aoIrParaOInicio`): na inicial vai ao topo, sem
+           * entrada nova no histórico; na ementa abre a inicial no topo
+           * (decisão do Tomás, 2026-12-11), ao contrário do «Voltar».
+           *
+           * O nome está no `aria-label` da ligação e a imagem continua com
+           * `alt=""`, que é o padrão do projeto para controlos só com imagem
+           * (o «Abrir pesquisa» da ementa, o `rotulo` do `Botao`). O nome,
+           * «Bar da Tomazia, página inicial» (decisão do Tomás, 2026-12-11),
+           * começa pelo texto que se lê no logótipo: quem usa comando de voz
+           * diz o que vê (WCAG 2.5.3). Continua a valer o resto da D4: o
+           * logótipo fica fora de qualquer `<h1>`, e o `<h1>` é o texto «Bar
+           * da Tomazia» do cartão de cima (`CartaoDeCima.tsx`).
            *
            * 44 x 44 é o `--alvo-toque`, a altura da linha: o cabeçalho continua
            * com 61 px e as âncoras da ementa não se mexem. O tamanho vem dos
            * atributos `width` e `height` e do `block shrink-0` (sem `style`, CSP e ADR 0008), e
-           * reserva o lugar antes de a imagem chegar. Sem `lazy`: está acima
-           * da dobra. Os ficheiros são de `public/`, referidos por caminho e
-           * **não importados**, para não entrarem no JS (Q-02).
+           * reserva o lugar antes de a imagem chegar. A ligação é `block` à
+           * volta dele e mede o mesmo. Sem `lazy`: está acima da dobra. Os
+           * ficheiros são de `public/`, referidos por caminho e **não
+           * importados**, para não entrarem no JS (Q-02).
+           *
+           * O anel é o `:focus-visible` global, como nos outros controlos, e
+           * `rounded-cheio` dá-lhe a forma do círculo do logótipo. Desenha-se
+           * 4 px para fora (2 de afastamento e 2 de espessura), e cabe: o
+           * logótipo está a 8,5 px do topo e do fundo da caixa de 61 px, a 16
+           * da aresta esquerda, e o `<header>` não corta nada (não tem
+           * `overflow`). Medido em `e2e/logotipo-inicio.spec.ts`.
            */}
-          <img
-            src="/marca/logo-88.webp"
-            srcSet="/marca/logo-44.webp 1x, /marca/logo-88.webp 2x, /marca/logo-132.webp 3x"
-            alt=""
-            width={44}
-            height={44}
-            decoding="async"
-            className="block shrink-0"
-          />
+          <a
+            href="/"
+            aria-label={TEXTOS.paginaInicial}
+            onClick={aoClicarNoLogotipo}
+            className="block shrink-0 rounded-cheio"
+          >
+            <img
+              src="/marca/logo-88.webp"
+              srcSet="/marca/logo-44.webp 1x, /marca/logo-88.webp 2x, /marca/logo-132.webp 3x"
+              alt=""
+              width={44}
+              height={44}
+              decoding="async"
+              className="block shrink-0"
+            />
+          </a>
 
           {/*
            * O "WiFi" é o principal do cabeçalho: no creme, o `--cor-acao` é

@@ -7,6 +7,7 @@ import { ID_DA_LISTA_DA_EMENTA } from "./lib/ementa/ancoras";
 import {
   TITULO_DA_PAGINA,
   guardarPosicaoAqui,
+  irAoTopo,
   lerEstado,
   navegar,
   posicaoAoSair,
@@ -302,6 +303,23 @@ function App(): ReactElement {
     }
   }, []);
 
+  /*
+   * O logótipo do cabeçalho (R-04, ADR 0031). Na inicial leva ao topo, sem
+   * entrada nova no histórico e sem mexer no foco.
+   *
+   * Na ementa leva **sempre ao topo da inicial** (decisão do Tomás,
+   * 2026-12-11), e é aí que se separa do «Voltar», que devolve a pessoa à
+   * posição onde estava. Empurra `/` com `scrollY: 0`, sem aproveitar a
+   * posição guardada nem recuar no histórico. O resto é o de qualquer
+   * mudança de página pelo `navegar`: título, topo e o foco no «Ver o menu»
+   * (o efeito de layout mais acima), como no «Voltar» de quem entrou direto
+   * em `/menu`.
+   */
+  const irParaOInicio = useCallback(() => {
+    if (rotaDe(location.pathname).pagina === "inicial") irAoTopo();
+    else navegar("/", { estado: { scrollY: 0 } });
+  }, []);
+
   return (
     /*
      * O invólucro creme (R-02, secção 2 e 3.1). É ele que pinta a página
@@ -327,6 +345,7 @@ function App(): ReactElement {
         destinoDoSalto={
           rota.pagina === "ementa" ? ID_DA_LISTA_DA_EMENTA : ID_DO_CONTEUDO_DA_INICIAL
         }
+        aoIrParaOInicio={irParaOInicio}
       />
       {/*
        * Cada página é o seu `<main>`, que já desconta o cabeçalho

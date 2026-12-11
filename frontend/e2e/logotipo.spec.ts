@@ -30,8 +30,13 @@ import { chips, esperarQueAPaginaPare } from "./apoio/ementa";
  * `playwright.config.ts`) serve `public/` na raiz.
  *
  * R-02, D4: substitui a F3-08 «o logótipo substitui o texto». O `<h1>` é o
- * texto «Bar da Tomazia» do cartão de cima e o logótipo é decorativo
- * (`alt=""`), fora de qualquer `<h1>`.
+ * texto «Bar da Tomazia» do cartão de cima e a imagem do logótipo é
+ * decorativa (`alt=""`), fora de qualquer `<h1>`.
+ *
+ * R-04 (ADR 0031): substitui a parte «não é uma ligação» da D4. O logótipo
+ * fica dentro de um `<a href="/">` chamado «Bar da Tomazia, página inicial», e é a segunda
+ * paragem de `Tab`. O resto do comportamento está em
+ * `e2e/logotipo-inicio.spec.ts`.
  */
 
 const PIXEL = 1.1;
@@ -126,27 +131,39 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
     ]);
   });
 
-  test("não é uma ligação nem um botão, e não é focável", async ({ page }) => {
+  // R-04 (ADR 0031): era «não é uma ligação nem um botão, e não é focável» (R-02, D4).
+  test("está dentro de uma ligação para `/`, «Bar da Tomazia, página inicial», do mesmo tamanho", async ({
+    page,
+  }) => {
     await abrirAPaginaPublica(page, INFO_COM_WIFI, "/");
     const img = logotipo(page);
-    await caixa(img, "o <img> do logótipo");
+    const daImagem = await caixa(img, "o <img> do logótipo");
 
-    const estado = await img.evaluate((el) => ({
-      dentroDeLigacao: el.closest("a, button, [role=button], [role=link]") !== null,
-      tabindex: el.getAttribute("tabindex"),
-      cursor: getComputedStyle(el).cursor,
-    }));
-    expect(estado.dentroDeLigacao).toBe(false);
-    expect(estado.tabindex).toBeNull();
-    expect(estado.cursor, "sem hover nem ar de clicável").not.toBe("pointer");
+    const estado = await img.evaluate((el) => {
+      const ligacao = el.closest("a");
+      return {
+        href: ligacao?.getAttribute("href") ?? null,
+        nome: ligacao?.getAttribute("aria-label") ?? null,
+        tabindexDaImagem: el.getAttribute("tabindex"),
+      };
+    });
+    expect(estado.href).toBe("/");
+    expect(estado.nome).toBe(TEXTOS_DO_WIFI.paginaInicial);
+    expect(estado.tabindexDaImagem, "a paragem é a ligação, não a imagem").toBeNull();
+    const daLigacao = await caixa(
+      cabecalho(page).getByRole("link", { name: TEXTOS_DO_WIFI.paginaInicial, exact: true }),
+      "a ligação do logótipo",
+    );
+    expect(daLigacao.width).toBeCloseTo(daImagem.width, 0);
+    expect(daLigacao.height).toBeCloseTo(daImagem.height, 0);
   });
 
-  test("a ordem de tabulação continua: Saltar para o conteúdo, WiFi, Voltar, chips (Q-04)", async ({
+  test("a ordem de tabulação: Saltar para o conteúdo, logótipo, WiFi, Voltar, chips (Q-04)", async ({
     page,
   }) => {
     // P-01 (ADR 0025): em `/menu` são 4 paragens: o salto, o «WiFi», o
     // «Voltar» (novo, no topo do `<main>`, não no cabeçalho) e o primeiro chip; o texto do salto passou
-    // a «Saltar para o conteúdo». O logótipo continua a não ser uma paragem.
+    // a «Saltar para o conteúdo». R-04 (ADR 0031): o logótipo passa a ser a segunda paragem.
     await abrirAPaginaPublica(page);
     await caixa(
       logotipo(page),
@@ -155,22 +172,24 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
 
     const nomes: string[] = [];
     await page.locator("body").press("Tab");
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       nomes.push(
         await page.evaluate(() => {
           const ativo = document.activeElement;
           if (ativo === null || ativo === document.body) return "(corpo)";
           const dentroDaBarra = ativo.closest("[id*=barra], nav") !== null;
-          return `${ativo.tagName.toLowerCase()}|${(ativo.textContent ?? "").trim()}|${String(dentroDaBarra)}`;
+          const nome = ativo.getAttribute("aria-label") ?? (ativo.textContent ?? "").trim();
+          return `${ativo.tagName.toLowerCase()}|${nome}|${String(dentroDaBarra)}`;
         }),
       );
-      // Só avança entre leituras: o `Tab` depois da última deixava o foco na 5.ª paragem.
-      if (i < 3) await page.keyboard.press("Tab");
+      // Só avança entre leituras: o `Tab` depois da última deixava o foco na 6.ª paragem.
+      if (i < 4) await page.keyboard.press("Tab");
     }
     expect(nomes[0]).toBe(`a|${TEXTOS_DO_WIFI.saltar}|false`);
-    expect(nomes[1]).toBe(`button|${TEXTOS_DO_WIFI.wifi}|false`);
-    expect(nomes[2]).toBe("a|Voltar|false");
-    expect(nomes[3], "a quarta paragem é um chip, não o logótipo").not.toMatch(/^img\|/);
+    expect(nomes[1]).toBe(`a|${TEXTOS_DO_WIFI.paginaInicial}|false`);
+    expect(nomes[2]).toBe(`button|${TEXTOS_DO_WIFI.wifi}|false`);
+    expect(nomes[3]).toBe("a|Voltar|false");
+    expect(nomes[4], "a quinta paragem é um chip, não a imagem").not.toMatch(/^img\|/);
     await expect(chips(page).first()).toBeFocused();
   });
 

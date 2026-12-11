@@ -22,8 +22,8 @@
  * **O que este ficheiro prova:** que o cabeçalho é o **mesmo** nas cinco
  * leituras da tabela de 6.2 — e não só que o `<h1>` e o botão lá estão, mas
  * que o desenho é píxel a píxel o mesmo nó a nó; que a ligação de salto é a
- * primeira paragem e aponta para `#lista-da-ementa`; que o logótipo não é uma
- * ligação; que o botão abre uma folha nas cinco leituras, por isso a pergunta
+ * primeira paragem e aponta para `#lista-da-ementa`; que o logótipo é a única
+ * ligação do cabeçalho (R-04, ADR 0031); que o botão abre uma folha nas cinco leituras, por isso a pergunta
  * tem sempre resposta; e que **um `/info` falhado não escreve `rede: null` no
  * estado** (6.5). Esta última é a asserção que a regra 10 pede e é a única
  * das quatro que **não se vê no ecrã**: é a que a F3-06 vai herdar para o
@@ -126,7 +126,9 @@ afterEach(() => {
 });
 
 function desenhar(info: EstadoDoInfo, destinoDoSalto: string = ID_DO_DESTINO_DO_SALTO) {
-  return render(<Cabecalho info={info} destinoDoSalto={destinoDoSalto} />);
+  return render(
+    <Cabecalho info={info} destinoDoSalto={destinoDoSalto} aoIrParaOInicio={() => undefined} />,
+  );
 }
 
 function cabecalho(raiz: HTMLElement): HTMLElement {
@@ -384,15 +386,21 @@ describe("a ligação «Saltar para o conteúdo»", () => {
   });
 
   /**
-   * **Prova:** que dentro do cabeçalho não há ligação nenhuma.
+   * **Prova:** que dentro do cabeçalho há uma ligação só, a do logótipo.
    *
-   * Uma ligação para o topo de uma página que é uma só seria uma paragem de
-   * `Tab` a não fazer nada (secção 2).
+   * R-04 (ADR 0031) substitui a F3-03 e a D4 do R-02 («o logótipo não é uma
+   * ligação»): desde a P-01 o menu tem página própria, e quem lá está espera
+   * que o logótipo o leve à inicial. O comportamento do clique está em
+   * `CabecalhoLogotipo.test.tsx` e no `App.test.tsx`.
    */
-  it("o logótipo não é uma ligação", () => {
+  it("a única ligação do cabeçalho é a do logótipo, «Bar da Tomazia, página inicial»", () => {
     const { container } = desenhar(A_CARREGAR);
 
-    expect(within(cabecalho(container)).queryAllByRole("link")).toEqual([]);
+    const ligacoes = within(cabecalho(container)).queryAllByRole("link");
+    expect(ligacoes.map((ligacao) => ligacao.getAttribute("aria-label"))).toEqual([
+      TEXTOS_DO_WIFI.paginaInicial,
+    ]);
+    expect(ligacoes[0]?.querySelector("img")).not.toBeNull();
   });
 });
 
