@@ -37,7 +37,9 @@ continua a não se apagar, mas já não é por sustentar o limite de envios
 por IP — isso passou para `tentativas_de_envio` (ADR 0018) — é só por não
 haver razão nenhuma para a apagar. Se o `UPDATE` não apanhar a linha, não
 se toca em ficheiro nenhum. As versões pequenas apagam-se no mesmo sítio,
-nas duas pastas; uma que não se apague fica no registo.
+nas duas pastas. Uma que não se apague não muda a resposta: fica privada
+em `pendentes/` (nunca esteve em `MEDIA_DIR`, porque a foto nunca foi
+aprovada) e vai só para o registo.
 
 **Ao eliminar uma aprovada** (ADR 0022): o `DELETE` condicional da linha
 primeiro, com a transação aberta; depois o `unlink` em `MEDIA_DIR`; só então
@@ -48,6 +50,13 @@ nunca se apaga" só vale para as rejeitadas. As versões pequenas apagam-se
 **antes** do original, com a transação ainda aberta, e com a mesma regra:
 se uma não se apagar (a não ser por já não existir), `rollback` e a linha
 fica — senão ficava em `MEDIA_DIR`, pública, sem nada que a lembrasse.
+Apagam-se nas duas pastas, `MEDIA_DIR` e `pendentes/`: uma versão que o
+`aprovar` não conseguiu mover ficou em `pendentes/`. Isto fecha também
+quase toda a janela entre o `commit` do `aprovar` e o seu `mover_versoes`:
+um `eliminar_aprovada` concorrente que corra nesse intervalo apaga as
+versões ainda em `pendentes/`. Só uma versão que o `mover_versoes` mova
+depois desse `unlink` e antes do `commit` do `eliminar_aprovada` ainda
+pode escapar para `MEDIA_DIR` sem linha.
 """
 
 from __future__ import annotations
@@ -494,8 +503,14 @@ def eliminar_aprovada(sessao: Session, id_foto: int) -> None:
         sessao.rollback()
         registo.error("foto %s com nome de ficheiro fora do padrão", id_foto)
         raise ErroDaApi(500, "foto_nao_eliminada", MENSAGEM_FOTO_NAO_ELIMINADA)
-    media_dir = obter_definicoes().media_dir
-    erros_das_versoes = versoes.apagar_versoes(media_dir, nome)
+    definicoes = obter_definicoes()
+    media_dir = definicoes.media_dir
+    # Também em `pendentes/`: uma versão que o `mover_versoes` do `aprovar`
+    # não conseguiu mover ficou lá, e sem a linha ficava para sempre.
+    erros_das_versoes = [
+        *versoes.apagar_versoes(media_dir, nome),
+        *versoes.apagar_versoes(definicoes.pendentes_dir, nome),
+    ]
     if erros_das_versoes:
         sessao.rollback()
         registo.error(

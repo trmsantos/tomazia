@@ -148,6 +148,31 @@ def test_eliminar_aprovada_apaga_as_versoes(
     assert not (definicoes.media_dir / nome).exists()
 
 
+def test_eliminar_aprovada_apaga_tambem_versoes_que_ficaram_em_pendentes(
+    cliente: TestClient, sessao_de_admin: TestClient, sessao: Session
+) -> None:
+    """Uma versão que o `mover_versoes` não conseguiu mover fica em `pendentes/`.
+
+    Sem linha que a lembre depois de eliminar, ficava lá para sempre.
+    Simula-se deixando uma versão à mão em `pendentes/` depois de aprovar.
+    """
+    from app.config import obter_definicoes
+
+    id_foto, nome = _enviar(cliente, sessao)
+    versoes = _versoes(nome)
+    assert _aprovar(sessao_de_admin, id_foto).status_code == 200
+    definicoes = obter_definicoes()
+    (definicoes.pendentes_dir / versoes[0]).write_bytes(b"versao-que-nao-se-moveu")
+
+    resposta = sessao_de_admin.delete(
+        f"/gestao/fotos/{id_foto}", headers=CABECALHO_MUTACAO
+    )
+    assert resposta.status_code == 204, resposta.text
+
+    assert _existentes(definicoes.pendentes_dir, versoes) == []
+    assert _existentes(definicoes.media_dir, versoes) == []
+
+
 def test_eliminar_aprovada_com_versao_que_nao_se_apaga_falha_e_mantem_a_linha(
     monkeypatch: pytest.MonkeyPatch,
     cliente: TestClient,
@@ -212,11 +237,17 @@ def test_envio_com_versoes_que_falham_continua_a_aceitar(
 
     assert resposta.status_code == 202, resposta.text
     assert resposta.json() == {"estado": "pendente"}
-    assert any(registo.levelno == logging.ERROR for registo in caplog.records), (
-        "uma falha a gerar as versões tem de ficar no registo, nunca em silêncio"
-    )
 
     definicoes = obter_definicoes()
     nomes = sorted(p.name for p in definicoes.pendentes_dir.iterdir())
     assert len(nomes) == 1, f"só o original devia estar em pendentes/: {nomes}"
+    assert any(
+        registo.levelno == logging.ERROR
+        and registo.name == "app.services.versoes"
+        and nomes[0] in registo.getMessage()
+        for registo in caplog.records
+    ), (
+        "uma falha a gerar as versões tem de ficar no registo de "
+        f"`app.services.versoes`, com o nome do ficheiro: {caplog.records}"
+    )
     assert not definicoes.media_dir.exists() or not list(definicoes.media_dir.iterdir())

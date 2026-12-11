@@ -4,7 +4,8 @@ As versões (`<nome sem .webp>-<largura>.webp`, ver
 `app.services.imagens.nomes_das_versoes`) vivem ao lado do original, na
 mesma pasta. São um extra: uma versão que falta faz o frontend usar o
 original, nunca faz a imagem desaparecer. Por isso escrever e mover
-**nunca levantam** — uma falha fica no registo e o caso de uso continua.
+**não levantam por `ImagemInvalida` nem por `OSError`** — uma falha dessas
+fica no registo e o caso de uso continua.
 Apagar é diferente: uma versão que não se apagou pode ficar pública depois
 de o original sair, e quem chama tem de decidir (regra 10).
 
@@ -32,8 +33,8 @@ def escrever_versoes(pasta: Path, nome: str, webp: bytes) -> None:
     """Grava as versões de `nome` em `pasta`, cada uma de forma atómica.
 
     Como em `app.services.fotos._escrever_em_pendentes`: um temporário
-    `.tmp-<uuid>` na mesma pasta e `os.replace` para o nome final. Nunca
-    levanta: um `ImagemInvalida` ou um `OSError` vão para o registo, e as
+    `.tmp-<uuid>` na mesma pasta e `os.replace` para o nome final. Não
+    levanta por `ImagemInvalida` nem por `OSError`: vão para o registo, e as
     versões já escritas são apagadas, para não ficar um conjunto a meio.
     """
     nomes = imagens.nomes_das_versoes(nome)
