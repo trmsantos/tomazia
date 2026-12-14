@@ -18,6 +18,8 @@ export type PropriedadesDoCartao = {
    * para isso.
    */
   escondido?: boolean;
+  /** Classes a acrescentar (R-05: o contorno do cartão de cima sobre o vídeo). */
+  classeExtra?: string;
   children: ReactNode;
 };
 
@@ -42,12 +44,13 @@ export function Cartao({
   tom = "papel",
   como: Elemento = "div",
   escondido = false,
+  classeExtra = "",
   children,
 }: PropriedadesDoCartao): ReactElement {
   return (
     <Elemento
       aria-hidden={escondido ? "true" : undefined}
-      className={`${classesDeCartao(tom)} ${ESPACAMENTO[tom]}`}
+      className={`${classesDeCartao(tom)} ${ESPACAMENTO[tom]} ${classeExtra}`.trim()}
     >
       {children}
     </Elemento>

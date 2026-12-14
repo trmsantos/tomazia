@@ -30,3 +30,32 @@ afterEach(() => {
 // Ver `src/testes/dialogo-jsdom.ts` para o que ele faz e, sobretudo, para
 // o que não faz.
 instalarAdaptadorDeDialogo();
+
+/*
+ * R-05: o `App` desenha o fundo em vídeo em todos os testes que o montam, e o
+ * jsdom não tem `matchMedia` nem implementa `play()` e `pause()` (o `play()`
+ * "não implementado" devolve `undefined` e avisa na consola). Estes valores de
+ * omissão deixam o `App` desenhar sem o vídeo a tocar a sério; os testes que
+ * medem o vídeo (`FundoEmVideo.test.tsx`) espiam por cima.
+ */
+if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (consulta: string): MediaQueryList =>
+      ({
+        matches: false,
+        media: consulta,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  });
+}
+if (typeof HTMLMediaElement !== "undefined") {
+  HTMLMediaElement.prototype.play = () => Promise.resolve();
+  HTMLMediaElement.prototype.pause = () => undefined;
+}

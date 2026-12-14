@@ -36,7 +36,29 @@ const TEXTOS = {
   wifi: "WiFi",
   // R-04 (ADR 0031): o nome acessível da ligação do logótipo.
   paginaInicial: "Bar da Tomazia, página inicial",
+  // R-05: o botão que pára o vídeo de fundo, e o que o devolve.
+  pausar: "Pausar o vídeo de fundo",
+  retomar: "Retomar o vídeo de fundo",
 } as const;
+
+/** Duas barras: «pausar». Como o «Abrir pesquisa» da ementa: SVG `aria-hidden`, a cor vem do texto. */
+function IconeDePausa(): ReactElement {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="5" width="4" height="14" rx="1" />
+    </svg>
+  );
+}
+
+/** Um triângulo: «retomar». */
+function IconeDeReproducao(): ReactElement {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
+      <path d="M8 5 L19 12 L8 19 Z" />
+    </svg>
+  );
+}
 
 /**
  * As três leituras do `/info`, e são mesmo três.
@@ -65,15 +87,20 @@ export type EstadoDoInfo =
  * `aoIrParaOInicio` é o que o clique simples no logótipo faz (R-04, ADR 0031).
  * Decide o `App`, como no «Voltar» da `PaginaDaEmenta`, porque é ele quem sabe
  * em que página se está e o que há no histórico.
+ *
+ * `fundo` (R-05) é o estado da pausa do vídeo de fundo. Sem ele, não há botão:
+ * o `App` só o passa quando o vídeo pode tocar.
  */
 export function Cabecalho({
   info,
   destinoDoSalto,
   aoIrParaOInicio,
+  fundo,
 }: {
   info: EstadoDoInfo;
   destinoDoSalto: string;
   aoIrParaOInicio: () => void;
+  fundo?: { pausado: boolean; aoAlternar: () => void };
 }): ReactElement {
   const [folhaAberta, setFolhaAberta] = useState(false);
 
@@ -120,11 +147,10 @@ export function Cabecalho({
        * que havia a tapar era o nome em texto, e fica só porque mudar o
        * espaçamento não é desta tarefa.
        *
-       * **Papel e não painel (R-02, 3.2).** No painel o anel é dourado, e com o
-       * afastamento desenha-se por cima do cabeçalho, que passou a creme:
-       * dourado contra creme dá 1,72, abaixo dos 3 do foco visível. No papel o
-       * anel é o `--cor-foco` do papel (9,95 contra o creme), e a borda dos botões
-       * separa a ligação do cabeçalho.
+       * **Painel e não papel (R-05).** O cabeçalho é escuro e translúcido, e o
+       * anel do papel é o bordô escuro: 1,33 contra ele, que não se vê. No
+       * painel o anel é dourado e a borda do painel separa a ligação do
+       * cabeçalho (era papel no R-02, quando o cabeçalho era creme).
        *
        * **`:focus` e não `:focus-visible`**, ao contrário do que a 5.3 escreve.
        * A razão que a 5.3 dá para o `:focus-visible` é "não aparece a quem
@@ -140,15 +166,15 @@ export function Cabecalho({
       <a
         href={`#${destinoDoSalto}`}
         className={
-          "superficie-papel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
-          "items-center rounded-botao border-medio border-contorno px-6 font-corpo font-forte " +
+          "superficie-painel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
+          "items-center rounded-botao border-medio border-contorno px-4 font-corpo font-forte " +
           "text-corpo text-texto focus:translate-y-2"
         }
       >
         {TEXTOS.saltar}
       </a>
 
-      <header className="superficie-creme fixed inset-x-0 top-0 z-20 h-cabecalho border-b border-contorno-superficie">
+      <header className="superficie-translucida fixed inset-x-0 top-0 z-20 h-cabecalho border-b border-contorno-superficie">
         {/*
          * Superfície de ponta a ponta com conteúdo contido, como a barra de
          * chips: o fundo e o fio atravessam a janela, o nome e o botão vivem
@@ -156,8 +182,8 @@ export function Cabecalho({
          * cartões na mesma coluna — que faz as duas camadas lerem como uma
          * peça só em vez de duas barras empilhadas (11).
          *
-         * Creme desde o R-02 (3.2), como a página por baixo: o fio
-         * `border-contorno-superficie` é o que o separa dela.
+         * Translúcido desde o R-05 (o bordô mais escuro a 92 %), sobre o vídeo: o fio
+         * `border-contorno-superficie` é o que o separa do que passa por baixo.
          */}
         <div className="mx-auto flex h-full max-w-coluna items-center justify-between gap-4 px-4">
           {/*
@@ -216,21 +242,42 @@ export function Cabecalho({
             />
           </a>
 
-          {/*
-           * O "WiFi" é o principal do cabeçalho: no creme, o `--cor-acao` é
-           * o bordô mais escuro, cheio, com texto creme (13,27). Deixou de ser dourado
-           * no R-02 (3.2 e 3.10), e a página pública não tem dourado
-           * nenhum, nem nas Folhas, que são papel. Com isso caiu o argumento
-           * dos 1,35 de contraste debaixo da cortina (F3-03, 7.5).
-           */}
-          <Botao
-            variante="principal"
-            onClick={() => {
-              setFolhaAberta(true);
-            }}
-          >
-            {TEXTOS.wifi}
-          </Botao>
+          <div className="flex items-center gap-2">
+            {/*
+             * A pausa do vídeo de fundo (R-05): só ícone, 44 × 44, contornado
+             * e nunca dourado (o principal da página é o «WiFi»), à esquerda
+             * dele. O nome muda com o estado («Pausar» / «Retomar»); sem
+             * `aria-pressed`, que com um nome que muda diria duas vezes o mesmo
+             * (decisão da revisão de ui-ux).
+             */}
+            {fundo !== undefined && (
+              <button
+                type="button"
+                aria-label={fundo.pausado ? TEXTOS.retomar : TEXTOS.pausar}
+                onClick={fundo.aoAlternar}
+                className={
+                  "inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center " +
+                  "rounded-botao border-medio border-contorno text-texto"
+                }
+              >
+                {fundo.pausado ? <IconeDeReproducao /> : <IconeDePausa />}
+              </button>
+            )}
+            {/*
+             * O "WiFi" é o principal do cabeçalho. Desde o R-05 o cabeçalho é
+             * `superficie-translucida` (os papéis do escuro, sobre o vídeo), por
+             * isso o `--cor-acao` é o do escuro; era o bordô cheio no creme do
+             * R-02 (3.2 e 3.10).
+             */}
+            <Botao
+              variante="principal"
+              onClick={() => {
+                setFolhaAberta(true);
+              }}
+            >
+              {TEXTOS.wifi}
+            </Botao>
+          </div>
         </div>
       </header>
 

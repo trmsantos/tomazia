@@ -2,7 +2,6 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { contraste } from "../src/testes/contraste";
 import { semanaDeTeste } from "../src/testes/gestao";
 import { TEXTOS_DA_GALERIA } from "../src/testes/galeria";
 import { LINHAS_DO_MOMENTO, horarioPadrao } from "../src/testes/visita-nos";
@@ -34,6 +33,8 @@ import {
   esperarQueAPaginaPare,
   noFimDaPagina,
 } from "./apoio/ementa";
+import { razaoDeContraste } from "./apoio/contraste-do-anel";
+import { sobreBranco } from "./apoio/cor-computada";
 import { medirDourados, medirNaFolha, provaDoMedidor } from "./apoio/dourados";
 import { focarPorTeclado } from "./apoio/foco";
 import { botaoDeEnviarFoto, botaoEnviarUmaFoto, fingirAGaleria } from "./apoio/galeria";
@@ -281,21 +282,22 @@ test.describe("as duas camadas, a 390", () => {
    * **Prova:** que o cabeçalho se distingue do que passa por baixo — e que
    * quem faz a separação é o **fio**, não o fundo.
    *
-   * R-02: o cabeçalho e a página são os dois creme, e o fundo contra o fundo
-   * dá 1,00; o fio creme-sombra dá 1,39 contra o creme (R-02.md 4). Um
+   * R-05: o cabeçalho (bordo-noite a 92 %) e o véu (bordo-tomazia a 85 %) são
+   * dois escuros próximos, e o fundo contra o fundo dá pouco; o fio creme-sombra
+   * separa-os. Um
    * critério que se contentasse com "o cabeçalho tem fundo próprio"
    * marcava-se de boa fé com a separação invisível (14).
    */
   test("o fio separa mais do que o fundo", async ({ page }) => {
     await abrirAPaginaPublica(page);
 
-    // R-02: o fundo da página lê-se do invólucro creme do `App` (`#root > div`)
-    // e não do `<body>`, que continua bordo-noite por ser partilhado com a
-    // gestão. Sem invólucro lança, em vez de comparar com uma cor qualquer.
+    // R-05: o invólucro do `App` é transparente; o fundo da página é o véu do
+    // vídeo (`.fundo-video-veu`). Sem véu lança, em vez de comparar com uma
+    // cor qualquer.
     const cores = await cabecalho(page).evaluate((elemento) => {
       const estilo = getComputedStyle(elemento);
-      const pagina = document.querySelector("#root > div");
-      if (pagina === null) throw new Error("não encontrei o invólucro da página (#root > div)");
+      const pagina = document.querySelector(".fundo-video-veu");
+      if (pagina === null) throw new Error("não encontrei o véu do fundo (.fundo-video-veu)");
       return {
         fio: estilo.borderBottomColor,
         espessura: Number.parseFloat(estilo.borderBottomWidth),
@@ -306,8 +308,11 @@ test.describe("as duas camadas, a 390", () => {
 
     expect(cores.espessura, "sem fio não há separação nenhuma").toBeGreaterThan(0);
 
-    const doFio = contraste(cores.fio, cores.fundoDoCabecalho);
-    const doFundo = contraste(cores.fundoDoCabecalho, cores.fundoDaPagina);
+    // R-05: o cabeçalho (92 %) e o véu (85 %) são translúcidos; mede-se contra
+    // o pior caso, um fotograma branco por trás.
+    const fundoDoCabecalho = sobreBranco(cores.fundoDoCabecalho);
+    const doFio = razaoDeContraste(sobreBranco(cores.fio), fundoDoCabecalho);
+    const doFundo = razaoDeContraste(fundoDoCabecalho, sobreBranco(cores.fundoDaPagina));
 
     expect(
       doFio,
@@ -516,9 +521,9 @@ test.describe("a ligação de salto, com teclado", () => {
     expect(anel.estilo, "com foco, o anel da camada base").not.toBe("none");
     expect(anel.espessura).toBeGreaterThan(0);
     // R-02: com o afastamento, o anel desenha-se por cima do cabeçalho, que
-    // passou a creme. Era dourado (painel) e dava 1,72; no papel é
-    // bordo-tomazia e dá 9,95 (R-02.md, 3.2). Q-04 pede pelo menos 3.
-    const doAnel = contraste(anel.cor, anel.fundoDoCabecalho);
+    // passou a escuro e translúcido (R-05). Q-04 pede pelo menos 3.
+    // R-05: o cabeçalho é translúcido; contra o pior caso, um fotograma branco.
+    const doAnel = razaoDeContraste(sobreBranco(anel.cor), sobreBranco(anel.fundoDoCabecalho));
     expect(
       doAnel,
       `o anel da ligação de salto dá ${doAnel.toFixed(2)} contra o cabeçalho (Q-04 pede 3)`,

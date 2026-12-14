@@ -331,7 +331,7 @@ test.describe("larguras (7)", () => {
   test.describe("1024 × 768", () => {
     test.use({ viewport: { width: 1024, height: 768 } });
 
-    test("a mesma coluna de 640 px, centrada, com os dois cartões empilhados", async ({ page }) => {
+    test("R-05: os dois cartões lado a lado, na largura do ecrã", async ({ page }) => {
       await abrirComVisitaNos(page);
       await expect(botaoDoMaps(page)).toBeVisible();
 
@@ -341,14 +341,14 @@ test.describe("larguras (7)", () => {
       const primeiro = await caixaDe(cartoes.nth(0), "o cartão do horário");
       const segundo = await caixaDe(cartoes.nth(1), "o cartão dos contactos");
 
-      expect(segundo.y, "o segundo cartão está por baixo do primeiro").toBeGreaterThanOrEqual(
-        primeiro.y + primeiro.height - 2,
+      expect(Math.abs(segundo.y - primeiro.y), "mesma linha").toBeLessThanOrEqual(2);
+      expect(segundo.x, "o segundo está à direita do primeiro").toBeGreaterThan(
+        primeiro.x + primeiro.width - 2,
       );
-      expect(Math.abs(segundo.x - primeiro.x), "mesma coluna").toBeLessThanOrEqual(2);
-      expect(primeiro.width).toBeLessThanOrEqual(642);
-      // Centrada: as folgas dos dois lados são iguais.
-      expect(Math.abs(primeiro.x - (1024 - (primeiro.x + primeiro.width)))).toBeLessThanOrEqual(24);
-      // O botão tem largura natural, não a do cartão, e fica à esquerda.
+      // A coluna (1140) é maior do que o ecrã: os cartões acabam nas margens de 16 px.
+      expect(Math.abs(primeiro.x - 16)).toBeLessThanOrEqual(2);
+      expect(Math.abs(1024 - 16 - (segundo.x + segundo.width))).toBeLessThanOrEqual(2);
+      // O botão tem largura natural, não a do cartão.
       const botao = await caixaDe(botaoDoMaps(page), "o botão do Maps");
       expect(botao.width).toBeLessThan(segundo.width / 2);
     });

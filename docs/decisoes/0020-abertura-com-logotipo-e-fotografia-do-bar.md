@@ -1,7 +1,7 @@
 # 0020. Abertura com o logótipo e uma fotografia do bar, sem vídeo
 
 - Data: 2026-11-16
-- Estado: aceite
+- Estado: substituído pelo 0032 (na parte «sem vídeo»; a abertura com o logótipo e a fotografia continua)
 
 ## Contexto
 

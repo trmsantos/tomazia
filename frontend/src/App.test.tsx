@@ -486,6 +486,17 @@ describe("a página pública", () => {
     limpar();
   });
 
+  it("R-05: o `body` tem `fundo-publico` enquanto o `App` está montado, e perde-o ao desmontar", async () => {
+    expect(document.body).not.toHaveClass("fundo-publico");
+    const { limpar, unmount } = await desenhar();
+    expect(document.body).toHaveClass("fundo-publico");
+
+    unmount();
+    expect(document.body).not.toHaveClass("fundo-publico");
+
+    limpar();
+  });
+
   it("o `scrollRestoration` fica `manual` e repõe-se ao desmontar", async () => {
     history.scrollRestoration = "auto";
     const { limpar, unmount } = await desenhar();
@@ -542,21 +553,23 @@ describe("a página pública", () => {
   });
 
   /*
-   * R-02, secção 2 e 3.1: a página inteira vive num invólucro creme. O
-   * `<body>` continua bordo-noite, porque o `index.html` é o mesmo da
-   * gestão; o creme é do `App`. O rodapé fica dentro do invólucro e fora do
-   * `<main>`, depois dele.
+   * R-02, secção 2 e 3.1 (R-05: o invólucro é escuro e transparente, sobre o
+   * vídeo, e já não creme): a página inteira vive nele. O `<body>` é
+   * partilhado com a gestão e só ganha o fundo de recurso pela classe
+   * `fundo-publico`. O rodapé fica dentro do invólucro e fora do `<main>`,
+   * depois dele.
    *
    * **Deixa passar:** a cor pintada e o `min-h-dvh` a chegar ao fundo da
-   * janela, que em jsdom não existem (o `e2e/cabecalho.spec.ts` lê o fundo
-   * do invólucro).
+   * janela, que em jsdom não existem (o `e2e/cabecalho.spec.ts` mede o véu).
    */
-  it("R-02: a página vive num invólucro creme", async () => {
+  it("R-05: a página vive num invólucro escuro e transparente, sobre o vídeo", async () => {
     const { container, limpar } = await desenhar();
 
     const involucro = container.firstElementChild;
     expect(involucro, "o `App` desenha um invólucro").not.toBeNull();
-    expect(involucro).toHaveClass("superficie-creme", "min-h-dvh");
+    expect(involucro).toHaveClass("superficie-escura", "bg-transparent", "min-h-dvh");
+    expect(involucro).toHaveClass("sobre-o-video");
+    expect(involucro).not.toHaveClass("superficie-creme");
     expect(involucro?.querySelector("header"), "o cabeçalho vive no invólucro").not.toBeNull();
     expect(involucro?.querySelector("main"), "o `<main>` vive no invólucro").not.toBeNull();
 
@@ -576,7 +589,9 @@ describe("a página pública", () => {
       principal.compareDocumentPosition(rodape) & Node.DOCUMENT_POSITION_FOLLOWING,
       "o rodapé vem depois do `<main>`",
     ).toBeTruthy();
-    expect(container.firstElementChild?.contains(rodape), "e dentro do invólucro creme").toBe(true);
+    expect(container.firstElementChild?.contains(rodape), "e dentro do invólucro da página").toBe(
+      true,
+    );
 
     limpar();
   });
@@ -692,6 +707,48 @@ describe("o logótipo volta ao início (R-04)", () => {
     expect(empurrar).not.toHaveBeenCalled();
     expect(recuar).not.toHaveBeenCalled();
     expect(location.pathname).toBe("/menu");
+
+    limpar();
+  });
+});
+
+/**
+ * R-05: o fundo em vídeo no `App`. Um só `<video>`, que sobrevive à ida e
+ * volta entre `/` e `/menu`, e que não depende de o `localStorage` funcionar.
+ */
+describe("o fundo em vídeo (R-05)", () => {
+  it("há um só <video>, o mesmo, depois de ir a /menu e voltar (Review Focus 4)", async () => {
+    const { limpar } = await desenhar();
+    const antes = document.querySelectorAll("video");
+    expect(antes).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: NOME_DO_BAR });
+
+    const depois = document.querySelectorAll("video");
+    expect(depois).toHaveLength(1);
+    expect(depois[0]).toBe(antes[0]);
+    expect(depois[0]?.closest("main")).toBeNull();
+
+    limpar();
+  });
+
+  it("com o localStorage a lançar, desenha e o botão pausa na mesma (Review Focus 2)", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("SecurityError");
+    });
+    const { limpar } = await desenhar();
+
+    fireEvent.click(screen.getByRole("button", { name: "Pausar o vídeo de fundo" }));
+
+    expect(screen.getByRole("button", { name: "Retomar o vídeo de fundo" })).not.toHaveAttribute(
+      "aria-pressed",
+    );
 
     limpar();
   });

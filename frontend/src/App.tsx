@@ -16,11 +16,13 @@ import {
 } from "./lib/rota";
 import type { Pagina } from "./lib/rota";
 import { Cabecalho } from "./pages/publico/Cabecalho";
+import { FundoEmVideo } from "./pages/publico/FundoEmVideo";
 import { ID_DE_VER_A_EMENTA } from "./pages/publico/CartaoDeCima";
 import { ID_DO_TITULO_DA_EMENTA } from "./pages/publico/Ementa";
 import { ID_DO_CONTEUDO_DA_INICIAL, PaginaInicial } from "./pages/publico/PaginaInicial";
 import { PaginaDaEmenta } from "./pages/publico/PaginaDaEmenta";
 import { Rodape } from "./pages/publico/Rodape";
+import { useFundoEmVideo } from "./pages/publico/useFundoEmVideo";
 import type { EstadoDaSeccao } from "./pages/publico/VisitaNos";
 
 /**
@@ -132,6 +134,18 @@ function App(): ReactElement {
       }),
     [],
   );
+
+  // R-05: o fundo em vídeo e a sua pausa. Vive aqui, e não numa página, para que
+  // haja um só `<video>` ao ir de `/` para `/menu` e voltar.
+  const { podeTocar, pausado, alternarPausa } = useFundoEmVideo();
+
+  // R-05: o fundo de recurso do `body` (bordo-noite) enquanto o vídeo não
+  // chega. O `body` é partilhado com a gestão, por isso é uma classe que só
+  // a página pública põe e tira.
+  useLayoutEffect(() => {
+    document.body.classList.add("fundo-publico");
+    return () => document.body.classList.remove("fundo-publico");
+  }, []);
 
   const rota = useRota();
   const [montadas, setMontadas] = useState(() => ({
@@ -322,18 +336,20 @@ function App(): ReactElement {
 
   return (
     /*
-     * O invólucro creme (R-02, secção 2 e 3.1). É ele que pinta a página
-     * pública, seja qual for a cor do `<body>` (o `index.html` é o mesmo da
-     * gestão, e o `:root` pode mudar sem mexer aqui). O `min-h-dvh` leva o
-     * creme até ao fundo da janela quando a página é curta, e a coluna flex
-     * leva lá o rodapé.
+     * O invólucro da página pública (R-02, secção 2 e 3.1; R-05). Desde o R-05
+     * é escuro e transparente: o vídeo e o véu (z-index negativo) pintam o
+     * fundo, e é a transparência que os deixa ver. Os papéis são os do escuro;
+     * o creme vive só nos cartões. O `min-h-dvh` leva-o até ao fundo da janela
+     * quando a página é curta, e a coluna flex leva lá o rodapé.
      *
      * Tudo o que o `App` desenha fica cá dentro, as Folhas incluídas: um
      * `<dialog>` herda os papéis do antepassado no DOM, e não da camada de
-     * topo. Por isso quem tem de continuar escuro ou painel escreve o seu
-     * próprio âmbito (o Visualizador, o rodapé).
+     * topo. Por isso quem tem de ser painel ou creme escreve o seu próprio
+     * âmbito (o Visualizador, o rodapé, os cartões).
      */
-    <div className="superficie-creme flex min-h-dvh flex-col">
+    <div className="superficie-escura sobre-o-video flex min-h-dvh flex-col bg-transparent">
+      {/* O fundo em vídeo (R-05): fora dos `<main>`, decorativo, atrás de tudo. */}
+      <FundoEmVideo ativo={podeTocar && !pausado} />
       {/*
        * O mesmo cabeçalho nas duas páginas. A ligação de salto vai para o
        * `<main id="conteudo">` na inicial e, na ementa, para a lista: aí
@@ -346,6 +362,7 @@ function App(): ReactElement {
           rota.pagina === "ementa" ? ID_DA_LISTA_DA_EMENTA : ID_DO_CONTEUDO_DA_INICIAL
         }
         aoIrParaOInicio={irParaOInicio}
+        fundo={podeTocar ? { pausado, aoAlternar: alternarPausa } : undefined}
       />
       {/*
        * Cada página é o seu `<main>`, que já desconta o cabeçalho

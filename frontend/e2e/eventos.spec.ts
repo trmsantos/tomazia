@@ -274,11 +274,21 @@ async function corDoToken(
   nome: string,
   { naSeccao = false }: { naSeccao?: boolean } = {},
 ): Promise<Rgb> {
+  // R-05: o `--cor-erro` do invólucro público é um `color-mix(...)`, que não é
+  // uma cor que se leia do texto. Na secção, resolve-se pelo browser: uma sonda
+  // pintada com o próprio token e lê-se a cor computada dela (por CSSOM, que a CSP
+  // não bloqueia). A sonda sai sempre.
   const bruto = naSeccao
-    ? await seccaoDosEventos(pagina).evaluate(
-        (seccao, chave) => getComputedStyle(seccao).getPropertyValue(chave).trim(),
-        nome,
-      )
+    ? await seccaoDosEventos(pagina).evaluate((seccao, chave) => {
+        const sonda = document.createElement("span");
+        sonda.style.color = "var(" + chave + ")";
+        seccao.append(sonda);
+        try {
+          return getComputedStyle(sonda).color.trim();
+        } finally {
+          sonda.remove();
+        }
+      }, nome)
     : await pagina.evaluate(
         (chave) => getComputedStyle(document.documentElement).getPropertyValue(chave).trim(),
         nome,
@@ -735,6 +745,9 @@ test.describe("calma (13)", () => {
     // 2 px dão buffers diferentes, e nenhuma delas se apanha medindo a
     // caixa.
     await abrirComFixtura(page);
+    // R-05: os cantos redondos do cartão e a margem da captura deixam ver o vídeo, que
+    // se mexe sozinho. Para comparar só o efeito do rato, fixa-se o fundo.
+    await page.addStyleTag({ content: ".fundo-video, .fundo-video-veu { display: none; }" });
 
     const cartao = cartoesDeEvento(page).first();
     await cartao.scrollIntoViewIfNeeded();
@@ -784,59 +797,32 @@ test.describe("calma (13)", () => {
 test.describe("1024 px (10)", () => {
   test.use({ viewport: { width: 1024, height: 768 }, isMobile: false, hasTouch: false });
 
-  test("a coluna continua nos 640, centrada, e os cartões não vão a duas", async ({ page }) => {
-    // São no máximo três e a leitura é de cima para baixo, pela data. Duas
-    // colunas partiam a ordem — e com três cartões sobrava sempre um
-    // sozinho na segunda linha.
+  test("R-05: a 1024 px os três cartões vão numa linha, e a lista enche o ecrã", async ({
+    page,
+  }) => {
+    // Antes da R-05 a coluna ficava nos 640 e os cartões empilhados. Agora a
+    // coluna é 1140 (ADR 0032), maior do que o ecrã, e a lista mede-lhe 1024.
     await abrirComFixtura(page);
 
     const caixas = await cartoesDeEvento(page).evaluateAll((cartoes) =>
       cartoes
         .map((cartao) => cartao.getBoundingClientRect())
-        .map((caixa) => ({
-          x: caixa.x,
-          y: caixa.y,
-          largura: caixa.width,
-        })),
+        .map((caixa) => ({ x: caixa.x, y: caixa.y, largura: caixa.width })),
     );
 
     expect(caixas.length, "guarda: tem de haver três cartões para se olhar para eles").toBe(3);
-    expect(new Set(caixas.map((caixa) => Math.round(caixa.x))).size, "todos na mesma coluna").toBe(
+    expect(new Set(caixas.map((caixa) => Math.round(caixa.y))).size, "todos na mesma linha").toBe(
       1,
     );
-    expect(new Set(caixas.map((caixa) => Math.round(caixa.y))).size, "e um por linha").toBe(3);
-
-    // A coluna mede-se contra o **token** e não contra um 640 escrito à
-    // mão: a ementa e os eventos têm de assentar na mesma coluna, e se
-    // `--coluna-publica` mudar tem de mudar num sítio só (3).
-    const coluna = await page.evaluate(() => {
-      const bruto = getComputedStyle(document.documentElement)
-        .getPropertyValue("--coluna-publica")
-        .trim();
-      if (bruto === "") return null;
-      const regua = document.createElement("div");
-      regua.style.width = bruto;
-      regua.style.position = "absolute";
-      document.body.append(regua);
-      const largura = regua.getBoundingClientRect().width;
-      regua.remove();
-      return largura;
-    });
-    expect(coluna, "guarda: o token `--coluna-publica` não existe").not.toBeNull();
+    expect(new Set(caixas.map((caixa) => Math.round(caixa.x))).size, "em três colunas").toBe(3);
 
     const lista = await caixaDe(seccaoDosEventos(page).getByRole("list"), "a lista dos eventos");
-    expect(
-      Math.abs(lista.width - (coluna ?? 0)),
-      `a lista mediu ${String(Math.round(lista.width))} px e a coluna pública ` +
-        `${String(coluna)} px`,
-    ).toBeLessThanOrEqual(PIXEL);
+    expect(lista.width, "a lista enche o ecrã de 1024").toBeCloseTo(1024, 0);
 
-    // E a caixa do cartaz passa a 576 × 384 (10): 640 menos os dois `px-4` da
-    // lista e os dois `p-4` do cartão. R-02: o cartão papel (`Cartao`) só tem a
-    // aresta de baixo, por isso já não há o fio de 1 px de cada lado (era 574).
+    // (1024 - 2 × 16 de margem - 2 × 16 de espaço) / 3 = 320 por cartão, menos os dois `p-4`.
     const cartaz = await caixaDe(caixasDoCartaz(page).first(), "a caixa do cartaz a 1024 px");
-    expect(Math.round(cartaz.width), "a 1024 px o interior do cartão são 576 (10)").toBe(576);
-    expect(Math.round(cartaz.height), "576 a 3:2 são 384 (10)").toBe(384);
+    expect(Math.round(cartaz.width), "o interior do cartão são 288").toBe(288);
+    expect(Math.round(cartaz.height), "288 a 3:2 são 192").toBe(192);
   });
 });
 

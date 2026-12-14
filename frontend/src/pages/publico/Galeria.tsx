@@ -74,7 +74,7 @@ const PRAZO_MS = 10_000;
  * 288 px a 320, 328 a 360, 358 a 390, 380 a 412, 608 a 768 e 1023, e 472 a
  * 1024, 1280 e 1920. É 100vw − 32 px (a margem da coluna e o `p-1` do item, que
  * a `-m-1` da faixa devolve) até a coluna chegar aos 640 px (`--coluna-publica`),
- * 608 daí em diante, e no `lg:` a faixa encolhe à folha (`--largura-folha`, 480
+ * 608 daí em diante, e no `lg:` (a coluna passa a 1140 px, R-05) a faixa encolhe à folha (`--largura-folha`, 480
  * menos o `p-1`) para caberem os botões ao lado.
  */
 const SIZES_DA_FOTO = "(min-width: 1024px) 472px, (min-width: 640px) 608px, calc(100vw - 32px)";
@@ -415,7 +415,7 @@ export function Galeria(): ReactElement {
                 `order-first` põe a faixa em cima, sozinha numa linha, e por baixo
                 vêm botão, posição, botão. A 1024 px é uma só linha (botão, foto,
                 botão) e a posição sai do fluxo para baixo da foto. */}
-            <div className="relative flex flex-wrap items-center justify-between gap-y-2 lg:mb-8 lg:flex-nowrap lg:gap-y-0">
+            <div className="relative flex flex-wrap items-center justify-between gap-y-2 lg:mx-auto lg:mb-8 lg:w-fit lg:flex-nowrap lg:gap-x-4 lg:gap-y-0">
               <Botao
                 rotulo={TEXTOS.fotoAnterior}
                 desativado={indice <= 0}

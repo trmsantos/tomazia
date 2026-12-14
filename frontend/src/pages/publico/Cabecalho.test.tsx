@@ -283,36 +283,35 @@ describe("o cabeçalho não tem estados", () => {
 });
 
 /**
- * R-02, 3.2 — o cabeçalho passa a creme, como a página.
+ * R-05 — o cabeçalho é translúcido sobre o vídeo (era creme no R-02, 3.2).
  *
- * **Prova:** que o `<header>` escreve o âmbito creme e já não o painel, e
- * que a ligação de salto passa ao papel com o raio e a borda dos botões. No
- * painel o anel de foco era dourado, e com o afastamento desenhava-se por
- * cima do cabeçalho creme a 1,72 de contraste, abaixo dos 3 do foco visível
- * (Q-04). No papel o anel é bordo-tomazia (9,95 contra o creme).
+ * **Prova:** que o `<header>` escreve `superficie-translucida` e que a
+ * ligação de salto é painel, com o raio e a borda dos botões. No papel o anel
+ * de foco é o bordô escuro e dava 1,33 contra o cabeçalho escuro; no painel é
+ * dourado.
  *
  * **Deixa passar:** as cores que as classes dão. Em jsdom o Tailwind não
  * pinta nada; os rácios medem-se no `e2e/cabecalho.spec.ts`.
  */
-describe("R-02: o cabeçalho no creme", () => {
-  it("o `<header>` é creme e não painel", () => {
+describe("R-05: o cabeçalho translúcido sobre o vídeo", () => {
+  it("o `<header>` é translúcido e não creme nem painel", () => {
     const { container } = desenhar(A_CARREGAR);
 
-    expect(cabecalho(container)).toHaveClass("superficie-creme");
-    expect(cabecalho(container)).not.toHaveClass("superficie-painel");
+    expect(cabecalho(container)).toHaveClass("superficie-translucida");
+    expect(cabecalho(container)).not.toHaveClass("superficie-creme", "superficie-painel");
   });
 
-  it("a ligação de salto é papel, com o raio e a borda dos botões", () => {
+  it("a ligação de salto é painel (R-05), com o raio e a borda dos botões", () => {
     desenhar(A_CARREGAR);
     const ligacao = screen.getByRole("link", { name: TEXTOS_DO_WIFI.saltar });
 
     expect(ligacao).toHaveClass(
-      "superficie-papel",
+      "superficie-painel",
       "rounded-botao",
       "border-medio",
       "border-contorno",
     );
-    expect(ligacao).not.toHaveClass("superficie-painel");
+    expect(ligacao).not.toHaveClass("superficie-papel");
     expect(ligacao).not.toHaveClass("rounded-pequeno");
   });
 });
@@ -505,5 +504,57 @@ describe("os três estados do `/info` no `App.tsx`", () => {
         "balcão (6.4) — por isso este estado não pode nascer igual a nenhum dos outros",
     ).not.toEqual(final);
     expect(contemChave(inicial, ["rede", "password"])).toBeNull();
+  });
+});
+
+describe("R-05: o botão de pausa do vídeo de fundo", () => {
+  function desenharComFundo(fundo?: { pausado: boolean; aoAlternar: () => void }) {
+    return render(
+      <Cabecalho
+        info={A_CARREGAR}
+        destinoDoSalto={ID_DO_DESTINO_DO_SALTO}
+        aoIrParaOInicio={() => undefined}
+        fundo={fundo}
+      />,
+    );
+  }
+
+  it("sem a prop `fundo` não há botão", () => {
+    desenharComFundo();
+    expect(screen.queryByRole("button", { name: /^(Pausar|Retomar)/ })).toBeNull();
+  });
+
+  it("o botão de pausa tem o alvo de toque de 44 px (min-h-toque e min-w-toque existem no Tailwind)", () => {
+    desenharComFundo({ pausado: false, aoAlternar: vi.fn() });
+    const botao = screen.getByRole("button", { name: "Pausar o vídeo de fundo" });
+
+    expect(botao).toHaveClass("min-h-toque", "min-w-toque");
+    expect(botao).not.toHaveClass("h-toque", "w-toque");
+  });
+
+  it("a tocar: «Pausar o vídeo de fundo», sem aria-pressed, e o clique alterna", () => {
+    const aoAlternar = vi.fn();
+    desenharComFundo({ pausado: false, aoAlternar });
+
+    const botao = screen.getByRole("button", { name: "Pausar o vídeo de fundo" });
+    expect(botao).not.toHaveAttribute("aria-pressed");
+    fireEvent.click(botao);
+    expect(aoAlternar).toHaveBeenCalledTimes(1);
+  });
+
+  it("em pausa: «Retomar o vídeo de fundo», sem aria-pressed", () => {
+    desenharComFundo({ pausado: true, aoAlternar: () => undefined });
+
+    expect(screen.getByRole("button", { name: "Retomar o vídeo de fundo" })).not.toHaveAttribute(
+      "aria-pressed",
+    );
+  });
+
+  it("vem antes do «WiFi» na ordem do DOM", () => {
+    desenharComFundo({ pausado: false, aoAlternar: () => undefined });
+
+    const pausa = screen.getByRole("button", { name: "Pausar o vídeo de fundo" });
+    const wifi = screen.getByRole("button", { name: "WiFi" });
+    expect(pausa.compareDocumentPosition(wifi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

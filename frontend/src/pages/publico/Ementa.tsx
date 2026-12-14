@@ -227,7 +227,7 @@ function CartaoDeCategoria({ categoria }: { categoria: CategoriaPublica }): Reac
         <h2 id={`titulo-${ancora}`} className="break-words font-seccao text-seccao text-texto">
           {categoria.nome}
         </h2>
-        <ul className="mt-2 flex flex-col gap-2">
+        <ul className="mt-2 flex flex-col gap-2 lg:grid lg:grid-cols-3 lg:items-stretch">
           {categoria.produtos.map((produto) => (
             <LinhaDeProduto
               key={produto.id}
@@ -256,7 +256,7 @@ function EsqueletoDeCartao(): ReactElement {
   return (
     <li>
       <Esqueleto largura="1/2" altura="seccao" />
-      <ul className="mt-2 flex flex-col gap-2">
+      <ul className="mt-2 flex flex-col gap-2 lg:grid lg:grid-cols-3 lg:items-stretch">
         {["a", "b", "c"].map((cartao) => (
           <Cartao key={cartao} como="li" escondido>
             <div className="flex items-center justify-between gap-3">
@@ -629,7 +629,7 @@ export function Ementa({ visivel = true }: { visivel?: boolean }): ReactElement 
           id={ID_DA_BARRA}
           ref={barraRef}
           aria-hidden={estado.estado === "a-carregar" || undefined}
-          className="superficie-creme sticky top-cabecalho z-10 h-barra border-b border-contorno-superficie"
+          className="superficie-translucida sticky top-cabecalho z-10 h-barra border-b border-contorno-superficie"
         >
           {estado.estado === "a-carregar" && (
             <div className="mx-auto flex h-full max-w-coluna items-center gap-2 px-4">

@@ -790,13 +790,13 @@ describe("tentar outra vez", () => {
 });
 
 describe("a barra no estilo B", () => {
-  // R-02: a barra passa a creme, a lupa é uma cápsula e o campo tem raio de campo.
-  it("a barra é creme, não painel, e nenhum elemento dela tem `rounded-pequeno`", async () => {
+  // R-02 (a barra é translúcida desde o R-05): a lupa é uma cápsula e o campo tem raio de campo.
+  it("a barra é translúcida, não creme nem painel, e nenhum elemento dela tem `rounded-pequeno`", async () => {
     await desenharComEmenta();
     const barra = document.getElementById("barra-da-ementa") as HTMLElement;
 
-    expect(barra).toHaveClass("superficie-creme", "sticky", "top-cabecalho", "h-barra");
-    expect(barra).not.toHaveClass("superficie-painel");
+    expect(barra).toHaveClass("superficie-translucida", "sticky", "top-cabecalho", "h-barra");
+    expect(barra).not.toHaveClass("superficie-creme", "superficie-painel");
     expect(barra.querySelectorAll(".rounded-pequeno")).toHaveLength(0);
   });
 
@@ -825,7 +825,7 @@ describe("a barra no estilo B", () => {
     const { container } = render(<Ementa />);
     const barra = container.querySelector("#barra-da-ementa") as HTMLElement;
 
-    expect(barra).toHaveClass("superficie-creme");
+    expect(barra).toHaveClass("superficie-translucida");
     expect(barra.querySelectorAll(".rounded-pequeno")).toHaveLength(0);
     expect(barra.querySelectorAll(".rounded-cheio").length).toBe(3);
   });
