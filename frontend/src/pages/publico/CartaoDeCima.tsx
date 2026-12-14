@@ -76,7 +76,7 @@ export function CartaoDeCima({ info }: { info: EstadoDoInfo }): ReactElement {
           id={ID_DE_VER_A_EMENTA}
           href={CAMINHO_DA_EMENTA}
           data-variante="dourado"
-          className={juntar(classesDeBotao("dourado"), "mt-4 w-full")}
+          className={juntar(classesDeBotao("dourado"), "mt-4 w-full lg:w-auto lg:px-12")}
           onClick={aoClicarLigacaoInterna}
         >
           {TEXTOS.verAEmenta}

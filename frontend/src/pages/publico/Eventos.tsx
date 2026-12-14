@@ -508,7 +508,7 @@ export function Eventos(): ReactElement | null {
         <>
           {/* Uma `<ul>` só: um leitor de ecrã anuncia "lista com 3 itens",
               que é a informação que o olho recebe de graça (3). */}
-          <ul className="mx-auto flex max-w-coluna flex-col gap-4 px-4">
+          <ul className="mx-auto flex max-w-coluna flex-col gap-4 px-4 lg:grid lg:grid-cols-3 lg:items-start">
             {(cartoes ?? []).map((cartao, indice) => (
               <CartaoDoEvento
                 key={cartao.evento.id}

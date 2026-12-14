@@ -415,7 +415,7 @@ export function Galeria(): ReactElement {
                 `order-first` põe a faixa em cima, sozinha numa linha, e por baixo
                 vêm botão, posição, botão. A 1024 px é uma só linha (botão, foto,
                 botão) e a posição sai do fluxo para baixo da foto. */}
-            <div className="relative flex flex-wrap items-center justify-between gap-y-2 lg:mb-8 lg:flex-nowrap lg:gap-y-0">
+            <div className="relative flex flex-wrap items-center justify-between gap-y-2 lg:mx-auto lg:mb-8 lg:w-fit lg:flex-nowrap lg:gap-x-4 lg:gap-y-0">
               <Botao
                 rotulo={TEXTOS.fotoAnterior}
                 desativado={indice <= 0}

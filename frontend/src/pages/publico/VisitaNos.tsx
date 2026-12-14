@@ -92,7 +92,11 @@ const TITULO_DO_CARTAO = "font-seccao text-seccao text-texto";
 
 /** O corpo da secção: uma só coluna a todas as larguras (3). */
 function Coluna({ children }: { children: ReactNode }): ReactElement {
-  return <div className="mx-auto flex max-w-coluna flex-col gap-4 px-4">{children}</div>;
+  return (
+    <div className="mx-auto flex max-w-coluna flex-col gap-4 px-4 lg:grid lg:grid-cols-2 lg:items-start">
+      {children}
+    </div>
+  );
 }
 
 // ---------------------------------------------------------------------------

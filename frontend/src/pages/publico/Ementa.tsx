@@ -227,7 +227,7 @@ function CartaoDeCategoria({ categoria }: { categoria: CategoriaPublica }): Reac
         <h2 id={`titulo-${ancora}`} className="break-words font-seccao text-seccao text-texto">
           {categoria.nome}
         </h2>
-        <ul className="mt-2 flex flex-col gap-2">
+        <ul className="mt-2 flex flex-col gap-2 lg:grid lg:grid-cols-3 lg:items-start">
           {categoria.produtos.map((produto) => (
             <LinhaDeProduto
               key={produto.id}
@@ -256,7 +256,7 @@ function EsqueletoDeCartao(): ReactElement {
   return (
     <li>
       <Esqueleto largura="1/2" altura="seccao" />
-      <ul className="mt-2 flex flex-col gap-2">
+      <ul className="mt-2 flex flex-col gap-2 lg:grid lg:grid-cols-3 lg:items-start">
         {["a", "b", "c"].map((cartao) => (
           <Cartao key={cartao} como="li" escondido>
             <div className="flex items-center justify-between gap-3">

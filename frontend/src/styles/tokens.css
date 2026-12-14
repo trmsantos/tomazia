@@ -175,7 +175,7 @@
 
   /* Larguras. A coluna pública da especificação, e as duas medidas que o
      `tailwind.config.ts` teria como literais se não estivessem aqui. */
-  --coluna-publica: 640px;
+  --coluna-publica: 640px; /* a 1024 px passa a 1140 px: o @media a seguir (ADR 0032) */
   --largura-folha: 480px; /* a Folha a partir de 1024 px, centrada */
   --largura-vazio: 320px; /* a coluna estreita do Estado vazio */
   /* A largura mínima do botão do preço na linha da ementa da gestão (F4-02,
@@ -353,6 +353,13 @@
   --duracao-curta: 120ms;
   --duracao-folha: 200ms;
   --curva: cubic-bezier(0.2, 0, 0.2, 1);
+}
+
+/* A coluna pública a partir de 1024 px: 1140 px, como o site antigo (ADR 0032, R-05). */
+@media (min-width: 1024px) {
+  :root {
+    --coluna-publica: 1140px;
+  }
 }
 
 /*
