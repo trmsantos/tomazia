@@ -48,3 +48,12 @@ def extrair_valor_csp(texto: str) -> str:
         "em deploy/htaccess.exemplo."
     )
     return correspondencia.group(2)
+
+
+def diretivas_da_csp() -> dict[str, tuple[str, ...]]:
+    valor = extrair_valor_csp(ler_texto())
+    partes = [p.split() for p in valor.split(";") if p.strip()]
+    assert partes, "Não consegui ler nenhuma diretiva da CSP: não verifiquei nada."
+    nomes = [p[0].lower() for p in partes]
+    assert len(nomes) == len(set(nomes)), f"diretiva repetida na CSP: {nomes}"
+    return {p[0].lower(): tuple(p[1:]) for p in partes}
