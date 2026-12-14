@@ -895,6 +895,72 @@ describe("no computador, três fotos de cada vez (R-06)", () => {
     expect(chamadasDeScrollTo).toEqual([]);
   });
 
+  function botaoDaFoto(n: number): HTMLElement {
+    return within(faixa()).getAllByRole("button")[n] as HTMLElement;
+  }
+
+  /** A seta do teclado onde está o foco, como o browser a entrega. */
+  function teclar(tecla: "ArrowLeft" | "ArrowRight", vezes = 1): void {
+    for (let n = 0; n < vezes; n += 1) {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: tecla });
+    }
+  }
+
+  function paragensDeTabulacao(): HTMLElement[] {
+    return within(faixa())
+      .getAllByRole("button")
+      .filter((botao) => botao.getAttribute("tabindex") === "0");
+  }
+
+  it("ArrowRight leva o foco à foto 2 sem mexer na janela: «Fotos 1 a 3 de 7.»", async () => {
+    await comResposta(SETE_FOTOS);
+    botaoDaFoto(0).focus();
+
+    teclar("ArrowRight");
+
+    expect(botaoDaFoto(1)).toHaveFocus();
+    expect(paragensDeTabulacao()).toEqual([botaoDaFoto(1)]);
+    expect(posicaoLida()).toBe("Fotos 1 a 3 de 7.");
+    expect(chamadasDeScrollTo).toEqual([]);
+  });
+
+  it("ArrowRight ×6 da foto 1 chega à 7, com o foco e a paragem nela: «Fotos 5 a 7 de 7.»", async () => {
+    await comResposta(SETE_FOTOS);
+    botaoDaFoto(0).focus();
+
+    teclar("ArrowRight", 6);
+
+    expect(botaoDaFoto(6)).toHaveFocus();
+    expect(paragensDeTabulacao()).toEqual([botaoDaFoto(6)]);
+    expect(posicaoLida()).toBe("Fotos 5 a 7 de 7.");
+    // Na última foto, a seta já não tem para onde ir e não impede o browser.
+    expect(fireEvent.keyDown(botaoDaFoto(6), { key: "ArrowRight" })).toBe(true);
+  });
+
+  it("ArrowLeft da foto 5 com a janela em 5 a 7 recua a janela: «Fotos 4 a 6 de 7.»", async () => {
+    await comResposta(SETE_FOTOS);
+    avancar(4);
+    expect(posicaoLida()).toBe("Fotos 5 a 7 de 7.");
+    botaoDaFoto(4).focus();
+
+    teclar("ArrowLeft");
+
+    expect(botaoDaFoto(3)).toHaveFocus();
+    expect(paragensDeTabulacao()).toEqual([botaoDaFoto(3)]);
+    expect(posicaoLida()).toBe("Fotos 4 a 6 de 7.");
+    expect(chamadasDeScrollTo.at(-1)).toEqual({ left: 3 * PASSO });
+  });
+
+  it("as setas do ecrã que tiram a foto com foco da janela levam a paragem para a primeira à vista", async () => {
+    await comResposta(SETE_FOTOS);
+    botaoDaFoto(0).focus();
+
+    fireEvent.click(botaoSeguinte());
+
+    expect(posicaoLida()).toBe("Fotos 2 a 4 de 7.");
+    expect(paragensDeTabulacao()).toEqual([botaoDaFoto(1)]);
+  });
+
   it("com 2 fotos: «Fotos 1 a 2 de 2.» e as duas setas desativadas (Review Focus 1)", async () => {
     await comResposta({ ...SETE_FOTOS, fotos: SETE_FOTOS.fotos.slice(0, 2) });
 

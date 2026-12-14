@@ -19,7 +19,7 @@ import {
   prenderORelogio,
   seccaoDosEventos,
 } from "./apoio/eventos";
-import { fingirAGaleria, fingirOMedia, seccaoDaGaleria } from "./apoio/galeria";
+import { ROTA_DA_GALERIA, fingirAGaleria, fingirOMedia, seccaoDaGaleria } from "./apoio/galeria";
 import { abrirInicio } from "./apoio/gestao-clientes";
 import { seccaoDaVisita } from "./apoio/visita-nos";
 
@@ -182,6 +182,40 @@ test.describe("a 1440×900", () => {
         return Math.abs(ultima.x + ultima.width - (f.x + f.width));
       })
       .toBeLessThanOrEqual(PIXEL);
+  });
+
+  test("o esqueleto da galeria tem 3 quadrados da altura de uma foto (R-06)", async ({ page }) => {
+    await fingirAGaleria(page, SETE_FOTOS);
+    await fingirOMedia(page);
+    // A resposta da galeria fica presa até o teste medir o esqueleto; depois
+    // segue para a rota do `fingirAGaleria`, registada antes.
+    let soltar: () => void = () => undefined;
+    const solta = new Promise<void>((cumprir) => {
+      soltar = cumprir;
+    });
+    await page.route(ROTA_DA_GALERIA, async (rota) => {
+      await solta;
+      await rota.fallback();
+    });
+    await page.goto("/");
+    await esconderOFundo(page);
+
+    const seccao = seccaoDaGaleria(page);
+    const quadrados = seccao.locator("[aria-busy='true'] .aspect-foto");
+    await expect(quadrados).toHaveCount(3);
+    await quadrados.first().scrollIntoViewIfNeeded();
+    const [a, b, c] = await tres(quadrados);
+    expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.y - c.y)).toBeLessThanOrEqual(1);
+
+    soltar();
+    const foto = seccao.locator("ul.snap-x > li").first().getByRole("img");
+    await expect(foto).toBeVisible();
+    const medida = await caixa(foto);
+    for (const quadrado of [a, b, c]) {
+      expect(Math.abs(quadrado.height - medida.height)).toBeLessThanOrEqual(PIXEL);
+      expect(Math.abs(quadrado.width - medida.width)).toBeLessThanOrEqual(PIXEL);
+    }
   });
 
   test("com 2 fotos: «Fotos 1 a 2 de 2.» e as duas setas desativadas (R-06)", async ({ page }) => {

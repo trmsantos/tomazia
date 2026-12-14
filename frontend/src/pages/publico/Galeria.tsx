@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 
-import { Botao } from "../../components/ui/Botao";
+import { Botao, classesDeBotao } from "../../components/ui/Botao";
 import { Esqueleto, RegiaoEmCarga } from "../../components/ui/Esqueleto";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
+import { juntar } from "../../components/ui/juntar";
 import { ErroDaApi } from "../../lib/api/cliente";
 import { obterGaleria } from "../../lib/api/publico";
 import type { Galeria as RespostaDaGaleria } from "../../lib/api/publico";
@@ -85,13 +86,13 @@ const PRAZO_MS = 10_000;
  * 32 px (a margem da coluna e o `p-1` do item, que a `-m-1` da faixa devolve)
  * até a coluna chegar aos 640 px (`--coluna-publica`), 608 daí em diante.
  *
- * No `lg:` (R-06) a faixa leva três fotos entre as setas: 274,9 a 1024, 300,1
- * a 1100 e 313,4 a 1140, 1280, 1440 e 1920. É um terço de 100vw − 200 px (as
- * margens, as duas setas com o espaço delas e os dois `gap-2`) até a coluna
- * parar nos 1140 px, e 314 daí em diante.
+ * No `lg:` (R-06) a faixa leva três fotos entre as setas: 270,5 a 1024, 295,8
+ * a 1100 e 309,2 a 1140, 1440 e 1920. É um terço de 100vw − 213 px (as
+ * margens, as duas setas de 58,2 px com o espaço delas e os dois `gap-2`) até
+ * a coluna parar nos 1140 px, e 310 daí em diante.
  */
 const SIZES_DA_FOTO =
-  "(min-width: 1140px) 314px, (min-width: 1024px) calc((100vw - 200px) / 3), (min-width: 640px) 608px, calc(100vw - 32px)";
+  "(min-width: 1140px) 310px, (min-width: 1024px) calc((100vw - 213px) / 3), (min-width: 640px) 608px, calc(100vw - 32px)";
 
 /**
  * As fotos do slide cedem a rede ao cartaz do primeiro evento, que é o
@@ -148,15 +149,49 @@ export function altDaFoto(foto: FotoPublica): string {
 }
 
 /**
+ * O lugar de uma seta no esqueleto do computador: uma caixa com as classes do
+ * botão e a mesma letra, invisível, para medir o mesmo que a seta e a faixa
+ * ficar com a mesma largura (a largura da seta vem da letra, não de um token).
+ */
+function LugarDaSeta({ letra }: { letra: string }): ReactElement {
+  return (
+    <div
+      aria-hidden="true"
+      className={juntar(classesDeBotao("secundario"), "invisible hidden lg:inline-flex")}
+    >
+      <span className="text-titulo">{letra}</span>
+    </div>
+  );
+}
+
+/**
  * O esqueleto do slide (F3-10, 4.1): um quadrado e a linha dos controlos
  * reservada, sem botões. A região leva `aria-busy`; o que está dentro, não é
  * lido.
+ *
+ * No `lg:` (R-06) copia a linha do slide: o lugar das duas setas, e entre
+ * elas três quadrados com as mesmas classes de largura dos itens, para cada
+ * um ter a altura de uma foto e a página não saltar quando elas chegam.
  */
 function EsqueletoDoSlide(): ReactElement {
   return (
     <RegiaoEmCarga ocupada className="mx-auto max-w-coluna px-4">
-      <div className="lg:mx-auto lg:max-w-folha">
-        <Esqueleto largura="full" forma="foto" />
+      <div className="lg:flex lg:items-center lg:gap-x-4">
+        <LugarDaSeta letra="‹" />
+        <div className="-m-1 flex min-w-0 gap-2 lg:flex-1">
+          {[0, 1, 2].map((posicao) => (
+            <div
+              key={posicao}
+              className={juntar(
+                "w-full shrink-0 p-1 lg:basis-[calc((100%-2*var(--espaco-2))/3)]",
+                posicao > 0 && "hidden lg:block",
+              )}
+            >
+              <Esqueleto largura="full" forma="foto" />
+            </div>
+          ))}
+        </div>
+        <LugarDaSeta letra="›" />
       </div>
       <div aria-hidden="true" className="min-h-toque pt-2" />
     </RegiaoEmCarga>
@@ -264,7 +299,12 @@ export function Galeria(): ReactElement {
   const [indiceAberto, setIndiceAberto] = useState<number | null>(null);
   const [indice, setIndice] = useState(0);
   const [fotosVisiveis, setFotosVisiveis] = useState<1 | 3>(lerFotosVisiveis);
-  /** A última foto que recebeu o foco: no computador pode não ser a primeira à vista. */
+  /**
+   * A foto com o foco: a que recebeu o foco por último, ou para onde as setas
+   * do teclado o levaram. No computador é separada do `indice` (a primeira à
+   * vista): o teclado anda por todas as fotos e só empurra a janela quando sai
+   * dela. Não precisa de se limpar: só conta enquanto está à vista (`focavel`).
+   */
   const [fotoComFoco, setFotoComFoco] = useState<number | null>(null);
 
   const faixaRef = useRef<HTMLUListElement>(null);
@@ -422,19 +462,40 @@ export function Galeria(): ReactElement {
 
   /*
    * A paragem de tabulação da faixa (o `tabindex` 0 de um só botão): a foto
-   * que teve o foco, se ainda está à vista, ou a primeira à vista. No
-   * telemóvel só há uma à vista e dá sempre o `indice`, como antes; no
-   * computador, fechar o Visualizador na 7.ª deixa a faixa em 5 a 7 e o foco
-   * na 7.ª, que tem de continuar a ser a paragem (Review Focus 3).
+   * com o foco, se ainda está à vista, ou a primeira à vista. No telemóvel só
+   * há uma à vista e dá sempre o `indice`, como antes; no computador, fechar o
+   * Visualizador na 7.ª deixa a faixa em 5 a 7 e o foco na 7.ª, que tem de
+   * continuar a ser a paragem (Review Focus 3).
    */
   const focavel =
     fotoComFoco !== null && fotoComFoco >= indice && fotoComFoco < indice + fotosVisiveis
       ? fotoComFoco
       : indice;
 
+  /*
+   * As setas do teclado (F3-10, 3.5). No telemóvel andam a faixa e o foco fica
+   * onde está, como sempre. No computador (R-06) levam o foco de foto em foto,
+   * por todas, e a janela só anda quando o foco sai dela: sem isto, a 2.ª e a
+   * 3.ª foto só se alcançavam depois de empurrar a janela, e a 6.ª e a 7.ª
+   * nunca chegavam a ser paragem de tabulação.
+   */
   function aoTeclar(evento: KeyboardEvent<HTMLElement>): void {
     if (evento.key !== "ArrowLeft" && evento.key !== "ArrowRight") return;
-    if (andar(evento.key === "ArrowLeft" ? -1 : 1)) evento.preventDefault();
+    const passo = evento.key === "ArrowLeft" ? -1 : 1;
+    if (fotosVisiveis === 1) {
+      if (andar(passo)) evento.preventDefault();
+      return;
+    }
+
+    const destino = focavel + passo;
+    if (destino < 0 || destino >= fotos.length) return;
+    evento.preventDefault();
+    if (destino < indice) irPara(destino);
+    else if (destino >= indice + fotosVisiveis) irPara(destino - fotosVisiveis + 1);
+    setFotoComFoco(destino);
+    // Sem `preventScroll`, o browser puxava a foto para a vista por conta
+    // própria, por cima do deslize do `irPara`.
+    botoesRef.current[destino]?.focus({ preventScroll: true });
   }
 
   const acaoDeEnviar = (
@@ -500,7 +561,9 @@ export function Galeria(): ReactElement {
                 `order-first` põe a faixa em cima, sozinha numa linha, e por baixo
                 vêm botão, posição, botão. A 1024 px é uma só linha (botão, faixa
                 de três fotos, botão) a toda a largura da coluna, e a posição sai
-                do fluxo para baixo da faixa. */}
+                do fluxo para baixo da faixa. A faixa parte de largura 0
+                (`lg:flex-1`, sem `basis-auto`): com a largura das dez fotos
+                como base, era ela que espremia as setas abaixo do conteúdo. */}
             <div className="relative flex flex-wrap items-center justify-between gap-y-2 lg:mb-8 lg:flex-nowrap lg:gap-x-4 lg:gap-y-0">
               <Botao
                 rotulo={TEXTOS.fotoAnterior}
@@ -524,7 +587,7 @@ export function Galeria(): ReactElement {
                 onTouchStart={largarODestino}
                 onPointerDown={largarODestino}
                 onWheel={largarODestino}
-                className="sem-barra-de-deslocamento order-first -m-1 flex min-w-0 grow basis-full snap-x snap-mandatory gap-2 overflow-x-auto motion-safe:scroll-smooth lg:order-none lg:flex-1 lg:basis-auto"
+                className="sem-barra-de-deslocamento order-first -m-1 flex min-w-0 grow basis-full snap-x snap-mandatory gap-2 overflow-x-auto motion-safe:scroll-smooth lg:order-none lg:flex-1"
               >
                 {fotos.map((foto, posicaoDaFoto) => (
                   <ItemDoSlide
