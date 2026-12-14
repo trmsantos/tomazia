@@ -96,6 +96,8 @@ DirectoryIndex index.html
   # prendem isto de propósito. `frame-src` só para o mapa do Google, que
   # carrega ao tocar (ADR 0026). O `.htaccess` real muda-se à mão **antes**
   # do merge da P-05.
+  # `media-src 'self'` é do vídeo do fundo (R-05, ADR 0032): o `.htaccess` real
+  # muda-se à mão **antes** do merge da R-05.
   Header always set Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src https://www.google.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'"
 
   # max-age=86400 (um dia) SEM includeSubDomains e SEM preload, até à

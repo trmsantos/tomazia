@@ -202,3 +202,43 @@ test("com a CSP de produção, /menu abre sem violações e o «Ver o menu» tam
   await expect(page.getByRole("heading", { name: "Menu", level: 1 })).toBeVisible();
   expect(violacoes, "o «Ver o menu» não pode gerar violações da CSP").toEqual([]);
 });
+
+/**
+ * R-05 (ADR 0032): o vídeo do fundo sob a CSP **de produção**. Sem `media-src`,
+ * o `default-src 'none'` bloqueava-o. O teste prova duas coisas: que o
+ * `media-src 'self'` chega, e que o `.mp4` sai do build em `/assets/`, servido
+ * pelo mesmo servidor.
+ */
+test("com a CSP de produção, o vídeo do fundo carrega e não há violações", async ({ page }) => {
+  const csp = cspDoHtaccess();
+  const mensagens: string[] = [];
+  page.on("console", (mensagem) => {
+    mensagens.push(mensagem.text());
+  });
+  page.on("pageerror", (erro) => {
+    mensagens.push(`pageerror: ${erro.message}`);
+  });
+
+  await aplicarACsp(page, csp);
+  await fingirAGaleria(page, SETE_FOTOS);
+  const resposta = await page.goto(`${BASE}/`, { waitUntil: "load" });
+  expect(
+    resposta?.headers()["content-security-policy"],
+    "o cabeçalho da CSP tem de ter chegado com o documento",
+  ).toBe(csp);
+  expect(csp, "guarda: a CSP lida tem de ter o media-src 'self'").toContain("media-src 'self'");
+
+  const video = page.locator("video");
+  await expect(video, "guarda: o fundo tem de ter um só <video>").toHaveCount(1);
+  // O `src` só aparece depois do `load`; o ficheiro tem de estar em /assets/.
+  await expect(video).toHaveAttribute("src", /^\/assets\/.+\.mp4$/, { timeout: 15_000 });
+  await expect
+    .poll(() => video.evaluate((el: HTMLVideoElement) => el.readyState), {
+      message: "o vídeo tem de chegar a readyState >= 2 (dados do fotograma atual)",
+      timeout: 15_000,
+    })
+    .toBeGreaterThanOrEqual(2);
+
+  const bloqueios = mensagens.filter((m) => /content.security.policy|media-src/i.test(m));
+  expect(bloqueios, "nenhuma violação da CSP, nem do media-src").toEqual([]);
+});
