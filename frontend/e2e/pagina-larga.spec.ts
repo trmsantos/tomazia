@@ -20,6 +20,7 @@ import {
   seccaoDosEventos,
 } from "./apoio/eventos";
 import { fingirAGaleria, fingirOMedia, seccaoDaGaleria } from "./apoio/galeria";
+import { abrirInicio } from "./apoio/gestao-clientes";
 import { seccaoDaVisita } from "./apoio/visita-nos";
 
 /**
@@ -152,6 +153,17 @@ test.describe("a 1440×900", () => {
     const titulo = await caixa(cartoes(page).nth(2).getByRole("heading", { level: 2 }));
     expect(titulo.y).toBeGreaterThanOrEqual(fundoDaBarra - PIXEL);
     expect(titulo.y).toBeLessThanOrEqual(fundoDaBarra + 48);
+  });
+});
+
+test.describe("a gestão fica como está (design 4)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("a 1440×900 o conteúdo da gestão continua nos 640 px", async ({ page }) => {
+    await abrirInicio(page);
+    const conteudo = page.locator(".folga-da-barra-da-gestao");
+    await expect(conteudo, "guarda: o conteúdo da gestão tem de existir").toHaveCount(1);
+    expect((await caixa(conteudo)).width).toBeLessThanOrEqual(640 + PIXEL);
   });
 });
 

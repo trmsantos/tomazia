@@ -175,7 +175,7 @@
 
   /* Larguras. A coluna pública da especificação, e as duas medidas que o
      `tailwind.config.ts` teria como literais se não estivessem aqui. */
-  --coluna-publica: 640px; /* a 1024 px passa a 1140 px: o @media a seguir (ADR 0032) */
+  --coluna-publica: 640px; /* a 1024 px passa a 1140 px, mas só na página pública: `.sobre-o-video` (ADR 0032) */
   --largura-folha: 480px; /* a Folha a partir de 1024 px, centrada */
   --largura-vazio: 320px; /* a coluna estreita do Estado vazio */
   /* A largura mínima do botão do preço na linha da ementa da gestão (F4-02,
@@ -355,13 +355,6 @@
   --curva: cubic-bezier(0.2, 0, 0.2, 1);
 }
 
-/* A coluna pública a partir de 1024 px: 1140 px, como o site antigo (ADR 0032, R-05). */
-@media (min-width: 1024px) {
-  :root {
-    --coluna-publica: 1140px;
-  }
-}
-
 /*
  * Os papéis. São estes que os componentes escrevem (`bg-acao`, `text-foco`,
  * `border-contorno`), e é a classe de âmbito que troca o que cada palavra
@@ -462,6 +455,14 @@
    branco) clareado com o creme-papel: 4,82. */
 .sobre-o-video {
   --cor-erro: color-mix(in srgb, var(--cor-erro-escuro) 35%, var(--cor-creme-papel));
+}
+
+/* A coluna pública a partir de 1024 px: 1140 px, como o site antigo (ADR 0032, R-05).
+   Só no invólucro da página pública: a gestão também usa `max-w-coluna` e fica nos 640. */
+@media (min-width: 1024px) {
+  .sobre-o-video {
+    --coluna-publica: 1140px;
+  }
 }
 
 /*

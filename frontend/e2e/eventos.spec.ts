@@ -274,11 +274,21 @@ async function corDoToken(
   nome: string,
   { naSeccao = false }: { naSeccao?: boolean } = {},
 ): Promise<Rgb> {
+  // R-05: o `--cor-erro` do invólucro público é um `color-mix(...)`, que não é
+  // uma cor que se leia do texto. Na secção, resolve-se pelo browser: uma sonda
+  // pintada com o próprio token e lê-se a cor computada dela (por CSSOM, que a CSP
+  // não bloqueia). A sonda sai sempre.
   const bruto = naSeccao
-    ? await seccaoDosEventos(pagina).evaluate(
-        (seccao, chave) => getComputedStyle(seccao).getPropertyValue(chave).trim(),
-        nome,
-      )
+    ? await seccaoDosEventos(pagina).evaluate((seccao, chave) => {
+        const sonda = document.createElement("span");
+        sonda.style.color = "var(" + chave + ")";
+        seccao.append(sonda);
+        try {
+          return getComputedStyle(sonda).color.trim();
+        } finally {
+          sonda.remove();
+        }
+      }, nome)
     : await pagina.evaluate(
         (chave) => getComputedStyle(document.documentElement).getPropertyValue(chave).trim(),
         nome,

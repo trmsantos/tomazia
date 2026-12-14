@@ -81,7 +81,8 @@ const PRAZO_MS = 10_000;
  * 254 px a 320, 294 a 360, 324 a 390, 346 a 412, e 574 a 768, 1024 e 1920. É
  * 100vw − 66 px (a margem da coluna, o papel do cartão e a moldura do cartaz)
  * até a coluna chegar aos seus 640 px (`--coluna-publica`), e daí em diante fica
- * nos 574. O `lg:` não mexe neste cartão, por isso a única quebra é a da coluna.
+ * nos 574. A 1024 px (R-05) o cartão passa a um terço da coluna de 1140 px, mais
+ * estreito: o `sizes` é por excesso, e o browser escolhe uma versão maior do que a precisa.
  *
  * Com isto, a 390 px e DPR 1 o browser escolhe a de 480 (≤ 2 × 324, a TAREFAS),
  * e no telemóvel do Lighthouse (412 px, DPR 1,75 → 606 px físicos) a de 640.
