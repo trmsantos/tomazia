@@ -447,12 +447,13 @@
 
 /*
  * R-05: o invólucro da página pública (`.superficie-escura.sobre-o-video`).
- * Só reatribui o erro, que solto sobre o véu não chegava a 4,5 no pior caso.
- * Vem depois do bloco do escuro, com a mesma especificidade, para o ganhar.
- * A gestão e os cartões (que têm o seu âmbito) não são tocados.
+ * Só reatribui o erro, que solto sobre o véu não chegava a 4,5 no pior caso:
+ * sem hex novo, o erro do escuro (2,69 sobre o véu, com um fotograma branco)
+ * clareado com o creme-papel dá 4,82. Vem depois do bloco do escuro, com a
+ * mesma especificidade, para o ganhar. A gestão e os cartões (que têm o seu
+ * âmbito) não são tocados. A coluna de 1140 px, a partir de 1024 px, está na
+ * media query logo a seguir.
  */
-/* Sem hex novo: o erro do escuro (2,69 sobre o véu no pior caso, um fotograma
-   branco) clareado com o creme-papel: 4,82. */
 .sobre-o-video {
   --cor-erro: color-mix(in srgb, var(--cor-erro-escuro) 35%, var(--cor-creme-papel));
 }

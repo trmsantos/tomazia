@@ -49,6 +49,22 @@ test.describe("o fundo em vídeo", () => {
     await expect.poll(() => pedidos.total).toBeGreaterThan(0);
   });
 
+  test("«Pausar» pára mesmo o vídeo, e o botão não tem aria-pressed", async ({ page }) => {
+    await abrirAPaginaPublica(page, undefined, "/");
+    const video = page.locator("video.fundo-video");
+    // O vídeo tem de ter começado: sem isto, «paused» já seria verdade à partida.
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+
+    const botao = page.getByRole("button", { name: "Pausar o vídeo de fundo" });
+    await expect(botao).not.toHaveAttribute("aria-pressed");
+    await botao.click();
+
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+    await expect(
+      page.getByRole("button", { name: "Retomar o vídeo de fundo" }),
+    ).not.toHaveAttribute("aria-pressed");
+  });
+
   test("a pausa sobrevive a um reload e não pede o vídeo", async ({ page }) => {
     await abrirAPaginaPublica(page, undefined, "/");
     await page.getByRole("button", { name: "Pausar o vídeo de fundo" }).click();

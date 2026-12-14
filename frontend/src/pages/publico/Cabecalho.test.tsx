@@ -532,22 +532,21 @@ describe("R-05: o botão de pausa do vídeo de fundo", () => {
     expect(botao).not.toHaveClass("h-toque", "w-toque");
   });
 
-  it("a tocar: «Pausar o vídeo de fundo», não premido, e o clique alterna", () => {
+  it("a tocar: «Pausar o vídeo de fundo», sem aria-pressed, e o clique alterna", () => {
     const aoAlternar = vi.fn();
     desenharComFundo({ pausado: false, aoAlternar });
 
     const botao = screen.getByRole("button", { name: "Pausar o vídeo de fundo" });
-    expect(botao).toHaveAttribute("aria-pressed", "false");
+    expect(botao).not.toHaveAttribute("aria-pressed");
     fireEvent.click(botao);
     expect(aoAlternar).toHaveBeenCalledTimes(1);
   });
 
-  it("em pausa: «Retomar o vídeo de fundo», premido", () => {
+  it("em pausa: «Retomar o vídeo de fundo», sem aria-pressed", () => {
     desenharComFundo({ pausado: true, aoAlternar: () => undefined });
 
-    expect(screen.getByRole("button", { name: "Retomar o vídeo de fundo" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Retomar o vídeo de fundo" })).not.toHaveAttribute(
       "aria-pressed",
-      "true",
     );
   });
 

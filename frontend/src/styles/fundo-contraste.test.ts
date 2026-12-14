@@ -66,6 +66,14 @@ describe("R-05: contraste sobre o vídeo, no pior caso (fotograma branco)", () =
     }
   });
 
+  it("o botão de ação da .superficie-translucida: o texto sobre a ação passa 4,5", () => {
+    const r = contrasteDeCores(
+      papel(".superficie-translucida", "--cor-texto-sobre-acao"),
+      papel(".superficie-translucida", "--cor-acao"),
+    );
+    expect(r).toBeGreaterThanOrEqual(4.5);
+  });
+
   it(".superficie-translucida tem os papéis da .superficie-escura", () => {
     const escura = blocos.get(".superficie-escura");
     const translucida = blocos.get(".superficie-translucida");

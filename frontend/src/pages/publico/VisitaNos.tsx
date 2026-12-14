@@ -90,10 +90,10 @@ function Seccao({ ocupada, children }: { ocupada?: boolean; children: ReactNode 
 /** O `<h3>` de cada cartão (R-02, 3.8: a letra das secções, sem `font-forte`). */
 const TITULO_DO_CARTAO = "font-seccao text-seccao text-texto";
 
-/** O corpo da secção: uma só coluna a todas as larguras (3). */
+/** O corpo da secção: uma só coluna até 1024 px; a partir daí duas (R-05, ADR 0032). */
 function Coluna({ children }: { children: ReactNode }): ReactElement {
   return (
-    <div className="mx-auto flex max-w-coluna flex-col gap-4 px-4 lg:grid lg:grid-cols-2 lg:items-start">
+    <div className="mx-auto flex max-w-coluna flex-col gap-4 px-4 lg:grid lg:grid-cols-2 lg:items-start lg:[&>*:only-child]:col-span-2">
       {children}
     </div>
   );

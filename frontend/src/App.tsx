@@ -142,7 +142,7 @@ function App(): ReactElement {
   // R-05: o fundo de recurso do `body` (bordo-noite) enquanto o vídeo não
   // chega. O `body` é partilhado com a gestão, por isso é uma classe que só
   // a página pública põe e tira.
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.classList.add("fundo-publico");
     return () => document.body.classList.remove("fundo-publico");
   }, []);

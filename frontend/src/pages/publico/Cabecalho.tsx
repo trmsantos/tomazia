@@ -167,7 +167,7 @@ export function Cabecalho({
         href={`#${destinoDoSalto}`}
         className={
           "superficie-painel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
-          "items-center rounded-botao border-medio border-contorno px-6 font-corpo font-forte " +
+          "items-center rounded-botao border-medio border-contorno px-4 font-corpo font-forte " +
           "text-corpo text-texto focus:translate-y-2"
         }
       >
@@ -246,14 +246,14 @@ export function Cabecalho({
             {/*
              * A pausa do vídeo de fundo (R-05): só ícone, 44 × 44, contornado
              * e nunca dourado (o principal da página é o «WiFi»), à esquerda
-             * dele. O nome muda com o estado e o `aria-pressed` diz o mesmo
-             * a quem só ouve o estado.
+             * dele. O nome muda com o estado («Pausar» / «Retomar»); sem
+             * `aria-pressed`, que com um nome que muda diria duas vezes o mesmo
+             * (decisão da revisão de ui-ux).
              */}
             {fundo !== undefined && (
               <button
                 type="button"
                 aria-label={fundo.pausado ? TEXTOS.retomar : TEXTOS.pausar}
-                aria-pressed={fundo.pausado}
                 onClick={fundo.aoAlternar}
                 className={
                   "inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center " +

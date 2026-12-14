@@ -2,7 +2,7 @@
 
 - Data: 2026-12-14
 - Estado: aceite (Tomás, 2026-12-14)
-- Quem decidiu o quê: são do Tomás o vídeo como fundo das páginas públicas, o véu bordô, a coluna de 1140 px e o botão de pausa (pedidos e aprovados entre 2026-12-11 e 2026-12-14, depois de ver o protótipo a 390 e a 1440 px). O Q-01, a cor de erro sobre o vídeo, o ponto de carga do vídeo e o poster por caminho são do frontend, aprovados na revisão de ui-ux e de segurança.
+- Quem decidiu o quê: são do Tomás o vídeo como fundo das páginas públicas, o véu bordô, a coluna de 1140 px e o botão de pausa (pedidos e aprovados entre 2026-12-11 e 2026-12-14, depois de ver o protótipo a 390 e a 1440 px). O Q-01, a cor de erro sobre o vídeo, o ponto de carga do vídeo e o poster por caminho são do frontend. Os revisores de ui-ux, de segurança e de código aprovaram o branch (com os pontos corrigidos na última ronda); o resultado do Q-01 (+195 ms, bimodal) é uma decisão do controlador que o Tomás tem de confirmar no PR.
 - Substitui: o **0020** («Abertura com o logótipo e uma fotografia do bar, sem vídeo»), na parte «o vídeo continua fora». O resto do 0020 (a abertura com o logótipo e a fotografia) continua a valer.
 - Desenho: `docs/superpowers/specs/2026-12-14-R-05-fundo-video-e-largura-design.md`
 
@@ -67,7 +67,7 @@ print(writer.status == .completed ? "ok" : "erro \(String(describing: writer.err
 
 ### Pausar o fundo (WCAG 2.2.2)
 
-Um vídeo que mexe mais de cinco segundos e começa sozinho tem de se poder parar (2.2.2, nível A). O cabeçalho ganha um botão só com ícone, antes do «WiFi»: 44×44, contornado, sem dourado, com `aria-pressed` e o nome «Pausar o vídeo de fundo» ou «Retomar o vídeo de fundo». A escolha fica no `localStorage` (`tomazia.fundo.pausado`, valor `"1"`; toda a leitura e escrita dentro de `try/catch`: se falhar, vale só para a visita). Pausado, o vídeo nem descarrega e fica o poster. Com movimento reduzido ou poupança de dados não há nada a pausar, e o botão não aparece.
+Um vídeo que mexe mais de cinco segundos e começa sozinho tem de se poder parar (2.2.2, nível A). O cabeçalho ganha um botão só com ícone, antes do «WiFi»: 44×44, contornado, sem dourado, sem `aria-pressed` (o nome muda, decisão da revisão de ui-ux) e com o nome «Pausar o vídeo de fundo» ou «Retomar o vídeo de fundo». A escolha fica no `localStorage` (`tomazia.fundo.pausado`, valor `"1"`; toda a leitura e escrita dentro de `try/catch`: se falhar, vale só para a visita). Pausado, o vídeo nem descarrega e fica o poster. Com movimento reduzido ou poupança de dados não há nada a pausar, e o botão não aparece.
 
 ### A coluna de 1140 px
 
@@ -102,7 +102,7 @@ Mesma máquina e mesma sessão, backend semeado à parte na porta 8071, `npm run
 
 ## Origem do vídeo
 
-O ficheiro é o mesmo do site antigo, cujo nome (`3772392-hd_1920_1080_25fps.mp4`) segue o padrão do Pexels, cuja licença permite este uso. **A origem está a confirmar pelo Tomás antes do merge.** Se não se confirmar, troca-se o ficheiro com o comando acima e nada mais muda.
+O ficheiro é o mesmo do site antigo, cujo nome (`3772392-hd_1920_1080_25fps.mp4`) segue o padrão do Pexels; se for de lá, a licença do Pexels permite este uso — a confirmar pelo Tomás. **A origem está a confirmar pelo Tomás antes do merge.** Se não se confirmar, troca-se o ficheiro com o comando acima e nada mais muda.
 
 ## Consequências
 

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { SETE_FOTOS } from "../src/testes/galeria";
+import { SETE_FOTOS, TEXTOS_DA_GALERIA } from "../src/testes/galeria";
 import { AGORA, TRES_EVENTOS } from "../src/testes/eventos";
 import { INFO_COM_WIFI, fingirInfoFixo } from "./apoio/cabecalho";
 import { guardar } from "./apoio/capturas";
@@ -20,10 +20,11 @@ import { esperarAnimacoes } from "./apoio/gestao-ecras";
  * vão para o PR copiam-se à mão para `docs/ecras/capturas/R-05/<nome>.png`, sem
  * o prefixo.
  *
- * Com `reducedMotion: "reduce"` o vídeo não descarrega e fica o poster, que é
- * determinístico: um vídeo a mexer daria uma imagem diferente a cada corrida.
- * A captura «pausado» não usa movimento reduzido: pede a pausa guardada no
- * `localStorage`, que é o caminho de quem carregou no botão.
+ * Os pedidos de `.mp4` abortam-se: o vídeo não chega e fica o poster, que é
+ * determinístico (um vídeo a mexer daria uma imagem diferente a cada corrida),
+ * e sem movimento reduzido o cabeçalho mostra o botão «Pausar», que é o que o
+ * visitante vê. A captura «pausado» pede a pausa guardada no `localStorage`,
+ * que é o caminho de quem carregou no botão.
  *
  * Em português de Portugal (`locale` e `--lang`, só no Chromium inteiro): ver o
  * `capturas-r02.spec.ts`.
@@ -35,6 +36,7 @@ const tirar = (page: Page, nome: string) =>
   guardar(`R-05-${nome}`, (c) => page.screenshot({ path: c }));
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/*.mp4", (rota) => rota.abort());
   await page.clock.setFixedTime(AGORA);
   await fingirInfoFixo(page, INFO_COM_WIFI);
   await fingirEmentaFixa(page);
@@ -56,11 +58,13 @@ async function abrirMenu(page: Page): Promise<void> {
   await esperarAnimacoes(page);
 }
 
-test.describe("390 × 844, movimento reduzido (o poster)", () => {
-  test.use({ reducedMotion: "reduce" });
-
+test.describe("390 × 844, o poster (o vídeo não chega)", () => {
   test("a inicial", async ({ page }) => {
     await abrirInicial(page);
+    await expect(
+      page.getByRole("button", { name: "Pausar o vídeo de fundo" }),
+      "guarda: o botão de pausa tem de aparecer",
+    ).toBeVisible();
     await tirar(page, "390-inicial");
   });
 
@@ -79,7 +83,7 @@ test.describe("390 × 844, o fundo pausado", () => {
     await expect(
       page.getByRole("button", { name: "Retomar o vídeo de fundo" }),
       "guarda: o fundo tem de estar pausado",
-    ).toHaveAttribute("aria-pressed", "true");
+    ).toBeVisible();
     await expect(page.locator("video"), "guarda: pausado, o vídeo não tem src").not.toHaveAttribute(
       "src",
       /.+/,
@@ -88,9 +92,8 @@ test.describe("390 × 844, o fundo pausado", () => {
   });
 });
 
-test.describe("1440 × 900, movimento reduzido (o poster)", () => {
+test.describe("1440 × 900, o poster (o vídeo não chega)", () => {
   test.use({
-    reducedMotion: "reduce",
     viewport: { width: 1440, height: 900 },
     isMobile: false,
     hasTouch: false,
@@ -98,7 +101,22 @@ test.describe("1440 × 900, movimento reduzido (o poster)", () => {
 
   test("a inicial", async ({ page }) => {
     await abrirInicial(page);
+    await expect(
+      page.getByRole("button", { name: "Pausar o vídeo de fundo" }),
+      "guarda: o botão de pausa tem de aparecer",
+    ).toBeVisible();
     await tirar(page, "1440-inicial");
+  });
+
+  test("a galeria, com as setas junto à foto", async ({ page }) => {
+    await abrirInicial(page);
+    const seccao = seccaoDaGaleria(page);
+    await seccao.scrollIntoViewIfNeeded();
+    await expect(
+      seccao.getByRole("button", { name: TEXTOS_DA_GALERIA.fotoSeguinte }),
+    ).toBeVisible();
+    await esperarAnimacoes(page);
+    await tirar(page, "1440-galeria");
   });
 
   test("o menu", async ({ page }) => {

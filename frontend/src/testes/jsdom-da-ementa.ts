@@ -9,9 +9,10 @@
  *
  *  - **`window.matchMedia`** não existe no jsdom. O ecrã lê
  *    `matchMedia("(prefers-reduced-motion: reduce)")` **no momento da
- *    chamada** (3.5), por isso um teste sem este adaptador rebenta com
- *    "matchMedia is not a function" — uma falha de ambiente a passar por
- *    falha de implementação.
+ *    chamada** (3.5), por isso um teste sem este adaptador cai no stub
+ *    global, que devolve `matches: false` em silêncio: o ecrã lê então
+ *    «sem movimento reduzido» sem que o teste o tenha pedido, e um teste de
+ *    movimento reduzido passaria pelo motivo errado.
  *  - **`scrollTo`** existe no `window` do jsdom mas não faz nada e não
  *    regista nada, e em `Element` nem existe. A pesquisa salta para o topo
  *    ao primeiro caractere e devolve a posição ao fechar (4.2), e a barra

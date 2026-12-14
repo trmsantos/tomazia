@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import { TRES_EVENTOS } from "../src/testes/eventos";
 import { SETE_FOTOS, TEXTOS_DA_GALERIA } from "../src/testes/galeria";
-import { infoCompleta } from "../src/testes/visita-nos";
+import { infoCom, infoCompleta } from "../src/testes/visita-nos";
 import { cabecalho, cartaoDeCimaDaInicial, fingirInfoFixo } from "./apoio/cabecalho";
 import {
   abrirAEmenta,
@@ -51,10 +51,10 @@ async function esconderOFundo(pagina: Page): Promise<void> {
   await pagina.addStyleTag({ content: ".fundo-video, .fundo-video-veu { display: none; }" });
 }
 
-async function abrirAInicial(pagina: Page): Promise<void> {
+async function abrirAInicial(pagina: Page, info = infoCompleta()): Promise<void> {
   await prenderORelogio(pagina);
   await fingirEmentaFixa(pagina);
-  await fingirInfoFixo(pagina, infoCompleta());
+  await fingirInfoFixo(pagina, info);
   await fingirEventosFixos(pagina, TRES_EVENTOS);
   await fingirAGaleria(pagina, SETE_FOTOS);
   await fingirOMedia(pagina);
@@ -97,6 +97,14 @@ test.describe("a 1440×900", () => {
     const b = await caixa(cartoesDaVisita.nth(1));
     expect(Math.abs(a.y - b.y)).toBeLessThanOrEqual(PIXEL);
     expect(b.x).toBeGreaterThan(a.x + PIXEL);
+  });
+
+  test("um só cartão do Visita-nos ocupa a coluna inteira", async ({ page }) => {
+    await abrirAInicial(page, infoCom({ telefone: "+351 234 000 000" }));
+    const cartoesDaVisita = seccaoDaVisita(page).locator("xpath=./div/*");
+    await expect(cartoesDaVisita).toHaveCount(1);
+    const unico = await caixa(cartoesDaVisita.nth(0));
+    expect(unico.width).toBeCloseTo(1140 - 32, -1);
   });
 
   test("o «Ver o menu» é mais estreito do que metade da coluna", async ({ page }) => {

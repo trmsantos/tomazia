@@ -78,16 +78,20 @@ const PRAZO_MS = 10_000;
  * A largura em que o cartaz se mostra, para o browser escolher a versão (F3-12).
  *
  * Medida no Playwright (`getBoundingClientRect().width` do `<img>`, DPR 1):
- * 254 px a 320, 294 a 360, 324 a 390, 346 a 412, e 574 a 768, 1024 e 1920. É
+ * 254 px a 320, 294 a 360, 324 a 390, 346 a 412, e 574 a 768 (até 1023). É
  * 100vw − 66 px (a margem da coluna, o papel do cartão e a moldura do cartaz)
  * até a coluna chegar aos seus 640 px (`--coluna-publica`), e daí em diante fica
- * nos 574. A 1024 px (R-05) o cartão passa a um terço da coluna de 1140 px, mais
- * estreito: o `sizes` é por excesso, e o browser escolhe uma versão maior do que a precisa.
+ * nos 574. A 1024 px (R-05) o cartão passa a um terço da coluna de 1140 px:
+ * medidos 286 px a 1024, 311 a 1100, 324 a 1139 e 325 a 1140, 1280, 1440 e 1920.
+ * O `sizes` usa 325 a partir de 1140 e `(100vw - 160px) / 3` entre 1024 e 1139
+ * (288 a 1024, por excesso, 2 px acima do medido).
  *
  * Com isto, a 390 px e DPR 1 o browser escolhe a de 480 (≤ 2 × 324, a TAREFAS),
  * e no telemóvel do Lighthouse (412 px, DPR 1,75 → 606 px físicos) a de 640.
  */
-const SIZES_DO_CARTAZ = "(min-width: 640px) 574px, calc(100vw - 66px)";
+const SIZES_DO_CARTAZ =
+  "(min-width: 1140px) 325px, (min-width: 1024px) calc((100vw - 160px) / 3), " +
+  "(min-width: 640px) 574px, calc(100vw - 66px)";
 
 /** Um evento da resposta pública, sem repetir o caminho do tipo gerado. */
 type EventoPublico = RespostaDosEventos["eventos"][number];
@@ -300,7 +304,7 @@ function EsqueletoDosEventos(): ReactElement {
   return (
     <section id={ID_DA_SECCAO} aria-busy="true" className="pb-8 pt-8">
       <div className="mx-auto max-w-coluna px-4">
-        <Cartao escondido>
+        <Cartao escondido classeExtra="lg:w-1/3">
           <div className="flex items-start gap-3">
             <div className="w-bloco-data flex-none">
               <Esqueleto largura="full" altura="toque" forma="bloco" />

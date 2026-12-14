@@ -89,7 +89,7 @@ Na largura, a única alternativa real era alargar só alguns blocos. Foi posta d
 
 Um botão só com ícone no cabeçalho, à esquerda do WiFi:
 - 44×44, contornado, sem dourado (o dourado é um por ecrã);
-- nome «Pausar o vídeo de fundo» ou «Retomar o vídeo de fundo», com `aria-pressed`.
+- nome «Pausar o vídeo de fundo» ou «Retomar o vídeo de fundo», sem aria-pressed: o nome muda, decisão da revisão de ui-ux.
 
 A escolha fica guardada no `localStorage` (com `try/catch`; se falhar, vale só para a visita). Com o fundo pausado, o vídeo nem descarrega e fica o poster.
 
@@ -126,7 +126,7 @@ Esboço do cabeçalho a 390 px:
    - com `saveData`;
    - com a pausa guardada.
 
-   O botão alterna o nome e o `aria-pressed`, e guarda a escolha. Um `localStorage` que rebenta não parte a página. Sem botão quando o vídeo não pode tocar.
+   O botão alterna o nome (sem aria-pressed: o nome muda, decisão da revisão de ui-ux), e guarda a escolha. Um `localStorage` que rebenta não parte a página. Sem botão quando o vídeo não pode tocar.
 2. **e2e.**
    - a 1440×900: eventos e produtos do menu lado a lado, com a mesma altura do topo, em 3 colunas, e a coluna com 1140 px;
    - a 390×844: tudo numa coluna, como hoje;
@@ -154,4 +154,4 @@ Esboço do cabeçalho a 390 px:
 
 - **O poster pode passar a ser o elemento do LCP**, por ser a maior imagem. Se for leve e chegar cedo, pode até baixar o LCP; se não, sobe. O critério 6 mede isso. Se piorar, o poster sai do LCP: o `<video>` não aceita `fetchpriority`, por isso o `poster` passa a ser posto depois do primeiro desenho.
 - **O servidor tem de servir o `.mp4` como `video/mp4` e aceitar pedidos por partes (`Range`).** O Safari do iOS não toca o vídeo sem isso. O Apache faz as duas coisas por omissão com ficheiros estáticos, mas não se testa localmente. Se falhar, fica só o poster, sem erro. Por isso o ADR leva uma verificação manual a fazer depois do deploy: abrir o site num iPhone e ver o vídeo a mexer, ou um `curl -I -H "Range: bytes=0-1"` ao ficheiro, que tem de responder `206` com `Content-Type: video/mp4`. (Chamada minha.)
-- **Origem do vídeo.** O nome do ficheiro (`3772392-hd_1920_1080_25fps.mp4`) segue o padrão do Pexels, cuja licença permite este uso. O Tomás confirma a origem antes do merge.
+- **Origem do vídeo.** O nome do ficheiro (`3772392-hd_1920_1080_25fps.mp4`) segue o padrão do Pexels; se for de lá, a licença do Pexels permite este uso — a confirmar pelo Tomás. O Tomás confirma a origem antes do merge.

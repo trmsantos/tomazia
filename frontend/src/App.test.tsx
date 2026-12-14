@@ -746,9 +746,8 @@ describe("o fundo em vídeo (R-05)", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Pausar o vídeo de fundo" }));
 
-    expect(screen.getByRole("button", { name: "Retomar o vídeo de fundo" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Retomar o vídeo de fundo" })).not.toHaveAttribute(
       "aria-pressed",
-      "true",
     );
 
     limpar();
