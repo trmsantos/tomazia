@@ -191,13 +191,13 @@ test.describe("movimento", () => {
 test.describe("1024 × 768", () => {
   test.use({ viewport: { width: 1024, height: 768 }, isMobile: false, hasTouch: false });
 
-  test("os botões estão a 44 × 44 e a foto mede 472 (480 menos a folga do anel)", async ({
+  test("os botões estão a 44 × 44 e cada foto mede um terço de 1024 − 200 px (R-06)", async ({
     page,
   }) => {
     await abrir(page);
 
     const foto = await faixa(page).getByRole("img").first().boundingBox();
-    expect(foto?.width).toBeCloseTo(472, 0);
+    expect(foto?.width).toBeCloseTo((1024 - 200) / 3, 0);
     for (const botao of [botaoAnterior(page), botaoSeguinte(page)]) {
       const caixa = await botao.boundingBox();
       expect(caixa?.width).toBeGreaterThanOrEqual(44);

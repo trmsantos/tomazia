@@ -37,7 +37,7 @@
  */
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { RenderResult } from "@testing-library/react";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 
 import { ErroDaApi } from "../../lib/api/cliente";
 import type { OpcoesDePedido } from "../../lib/api/cliente";
@@ -50,13 +50,14 @@ import {
   DEZ_FOTOS,
   DOZE_FOTOS,
   SEM_FOTOS,
+  SETE_FOTOS,
   TEXTOS_DA_GALERIA,
   UMA_FOTO,
   posicao,
 } from "../../testes/galeria";
 import type { FotoPublica } from "../../testes/galeria";
 import { srcsetDe } from "../../lib/imagens/versoes";
-import { Galeria, altDaFoto } from "./Galeria";
+import { Galeria, altDaFoto, textoDaPosicao } from "./Galeria";
 
 vi.mock("../../lib/api/publico", () => ({ obterGaleria: vi.fn() }));
 
@@ -257,6 +258,43 @@ beforeEach(() => {
   });
 });
 
+/*
+ * R-06: a `Galeria` pergunta a `matchMedia("(min-width: 1024px)")` quantas
+ * fotos cabem. O `matchMedia` do jsdom responde pela janela dele, que tem
+ * 1024 px de largura, e daria «computador» a todos os testes sem que nenhum o
+ * pedisse. Aqui instala-se um que o teste comanda (telemóvel por omissão) e
+ * que avisa os ouvintes de `change` como o browser faz quando a janela
+ * atravessa os 1024 px.
+ */
+const matchMediaOriginal = window.matchMedia;
+let computador = false;
+let ouvintes: ((evento: MediaQueryListEvent) => void)[] = [];
+
+beforeEach(() => {
+  computador = false;
+  ouvintes = [];
+  window.matchMedia = ((consulta: string) => ({
+    get matches() {
+      return consulta === "(min-width: 1024px)" && computador;
+    },
+    media: consulta,
+    onchange: null,
+    addEventListener: (_tipo: string, ouvinte: (evento: MediaQueryListEvent) => void) => {
+      ouvintes.push(ouvinte);
+    },
+    removeEventListener: (_tipo: string, ouvinte: (evento: MediaQueryListEvent) => void) => {
+      ouvintes = ouvintes.filter((outro) => outro !== ouvinte);
+    },
+    addListener: () => undefined,
+    removeListener: () => undefined,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+});
+
+afterEach(() => {
+  window.matchMedia = matchMediaOriginal;
+});
+
 function faixa(): HTMLElement {
   return within(seccao()).getByRole("list");
 }
@@ -277,7 +315,7 @@ function deslizarPara(n: number): void {
 }
 
 function posicaoLida(): string {
-  return within(seccao()).getByText(/^Foto \d+ de \d+\.$/).textContent ?? "";
+  return within(seccao()).getByText(/^(Foto \d+|Fotos \d+ a \d+) de \d+\.$/).textContent ?? "";
 }
 
 describe("o slide, de uma a dez fotos", () => {
@@ -803,5 +841,107 @@ describe("o nome acessível da secção vem do <h2>, pelo id do contrato (3)", (
       "id",
       ID_DO_TITULO,
     );
+  });
+});
+
+describe("textoDaPosicao (R-06)", () => {
+  it.each([
+    [0, 3, 7, "Fotos 1 a 3 de 7."],
+    [4, 3, 7, "Fotos 5 a 7 de 7."],
+    [0, 3, 2, "Fotos 1 a 2 de 2."],
+    [0, 3, 1, "Foto 1 de 1."],
+    [2, 1, 7, "Foto 3 de 7."],
+  ])("(%i, %i, %i) dá «%s»", (indice, visiveis, total, esperado) => {
+    expect(textoDaPosicao(indice, visiveis, total)).toBe(esperado);
+  });
+});
+
+/** R-06: a partir de 1024 px a faixa mostra três fotos e as setas andam uma. */
+describe("no computador, três fotos de cada vez (R-06)", () => {
+  beforeEach(() => {
+    computador = true;
+  });
+
+  function mudarPara(eComputador: boolean): void {
+    computador = eComputador;
+    act(() => {
+      for (const ouvinte of ouvintes) {
+        ouvinte({ matches: eComputador, media: "(min-width: 1024px)" } as MediaQueryListEvent);
+      }
+    });
+  }
+
+  function avancar(vezes: number): void {
+    for (let n = 0; n < vezes; n += 1) fireEvent.click(botaoSeguinte());
+  }
+
+  it("com 7 fotos começa em «Fotos 1 a 3 de 7.» e a «Foto seguinte» desativa-se no índice 4", async () => {
+    await comResposta(SETE_FOTOS);
+
+    expect(posicaoLida()).toBe("Fotos 1 a 3 de 7.");
+    avancar(3);
+    expect(posicaoLida()).toBe("Fotos 4 a 6 de 7.");
+    expect(botaoSeguinte()).not.toHaveAttribute("aria-disabled");
+
+    avancar(1);
+    expect(posicaoLida()).toBe("Fotos 5 a 7 de 7.");
+    expect(botaoSeguinte()).toHaveAttribute("aria-disabled", "true");
+    expect(chamadasDeScrollTo.at(-1)).toEqual({ left: 4 * PASSO });
+
+    chamadasDeScrollTo = [];
+    avancar(1);
+    fireEvent.keyDown(faixa(), { key: "ArrowRight" });
+    expect(posicaoLida()).toBe("Fotos 5 a 7 de 7.");
+    expect(chamadasDeScrollTo).toEqual([]);
+  });
+
+  it("com 2 fotos: «Fotos 1 a 2 de 2.» e as duas setas desativadas (Review Focus 1)", async () => {
+    await comResposta({ ...SETE_FOTOS, fotos: SETE_FOTOS.fotos.slice(0, 2) });
+
+    expect(posicaoLida()).toBe("Fotos 1 a 2 de 2.");
+    expect(botaoAnterior()).toHaveAttribute("aria-disabled", "true");
+    expect(botaoSeguinte()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("um gesto que assente para lá da última posição possível conta como a última", async () => {
+    await comResposta(SETE_FOTOS);
+
+    deslizarPara(6);
+    expect(posicaoLida()).toBe("Fotos 5 a 7 de 7.");
+  });
+
+  it("passar a telemóvel no índice 4 fica no 4; voltar ao computador no 6 limita a 4 (Review Focus 2)", async () => {
+    await comResposta(SETE_FOTOS);
+    avancar(4);
+    expect(posicaoLida()).toBe("Fotos 5 a 7 de 7.");
+
+    mudarPara(false);
+    expect(posicaoLida()).toBe("Foto 5 de 7.");
+    expect(botaoSeguinte()).not.toHaveAttribute("aria-disabled");
+
+    avancar(2);
+    expect(posicaoLida()).toBe("Foto 7 de 7.");
+
+    mudarPara(true);
+    expect(posicaoLida()).toBe("Fotos 5 a 7 de 7.");
+    expect(botaoSeguinte()).toHaveAttribute("aria-disabled", "true");
+    expect(botaoAnterior()).not.toHaveAttribute("aria-disabled");
+    expect(chamadasDeScrollTo.at(-1)).toEqual({ left: 4 * PASSO, behavior: "instant" });
+  });
+
+  it("fechar o Visualizador na foto 7 dá «Fotos 5 a 7 de 7.», com o foco na 7 (Review Focus 3)", async () => {
+    await comResposta(SETE_FOTOS);
+
+    fireEvent.click(within(faixa()).getAllByRole("button")[0] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: /navegar para a sétima/i }));
+    chamadasDeScrollTo = [];
+    fireEvent.click(screen.getByRole("button", { name: /fechar o visualizador/i }));
+
+    expect(posicaoLida()).toBe("Fotos 5 a 7 de 7.");
+    expect(chamadasDeScrollTo).toEqual([{ left: 4 * PASSO, behavior: "instant" }]);
+    const botoes = within(faixa()).getAllByRole("button");
+    expect(botoes[6]).toHaveFocus();
+    expect(botoes[6]).toHaveAttribute("tabindex", "0");
+    expect(botoes.filter((botao) => botao.getAttribute("tabindex") === "0")).toHaveLength(1);
   });
 });
