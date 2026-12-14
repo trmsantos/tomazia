@@ -4,13 +4,12 @@ import type { Page } from "@playwright/test";
 import { abrirAPaginaPublica } from "./apoio/cabecalho";
 
 /**
- * R-05: o fundo em vídeo carrega depois da página, não toca a quem pede menos
- * movimento, e a pausa sobrevive a um reload.
+ * R-05: o fundo em vídeo (5 s) carrega depois da página, não toca a quem pede
+ * menos movimento, e pára sozinho no último fotograma (R-06).
  *
- * **Prova:** nenhum pedido de `.mp4` antes do `load`, e um depois; com
- * `prefers-reduced-motion: reduce` nenhum pedido e nenhum botão de pausa; e
- * depois de «Pausar o vídeo de fundo» e de recarregar, o botão diz «Retomar» e
- * continua sem pedido de `.mp4`.
+ * **Prova:** nenhum pedido de `.mp4` antes do `load`, e um depois, do
+ * `fundo-5s`; sem botão de pausa; o vídeo acaba (`ended`) e fica parado; com
+ * `prefers-reduced-motion: reduce` nenhum pedido.
  *
  * **Deixa passar:** o aspeto (véu, contraste), que é das capturas da R-05.
  *
@@ -49,35 +48,32 @@ test.describe("o fundo em vídeo", () => {
     await expect.poll(() => pedidos.total).toBeGreaterThan(0);
   });
 
-  test("«Pausar» pára mesmo o vídeo, e o botão não tem aria-pressed", async ({ page }) => {
+  test("pede o `fundo-5s`, toca uma vez e pára no último fotograma, sem botão de pausa", async ({
+    page,
+  }) => {
+    const pedidos: string[] = [];
+    page.on("request", (pedido) => {
+      const url = new URL(pedido.url());
+      if (url.pathname.endsWith(".mp4") && !url.searchParams.has("import")) {
+        pedidos.push(url.pathname);
+      }
+    });
     await abrirAPaginaPublica(page, undefined, "/");
     const video = page.locator("video.fundo-video");
     // O vídeo tem de ter começado: sem isto, «paused» já seria verdade à partida.
     await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+    expect(pedidos.length, "guarda: o pedido do .mp4 tem de ter sido visto").toBeGreaterThan(0);
+    expect(pedidos.every((caminho) => caminho.includes("fundo-5s"))).toBe(true);
 
-    const botao = page.getByRole("button", { name: "Pausar o vídeo de fundo" });
-    await expect(botao).not.toHaveAttribute("aria-pressed");
-    await botao.click();
+    await expect(page.getByRole("button", { name: /^(Pausar|Retomar)/ })).toHaveCount(0);
 
-    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
-    await expect(
-      page.getByRole("button", { name: "Retomar o vídeo de fundo" }),
-    ).not.toHaveAttribute("aria-pressed");
-  });
-
-  test("a pausa sobrevive a um reload e não pede o vídeo", async ({ page }) => {
-    await abrirAPaginaPublica(page, undefined, "/");
-    await page.getByRole("button", { name: "Pausar o vídeo de fundo" }).click();
-    await expect(page.getByRole("button", { name: "Retomar o vídeo de fundo" })).toBeVisible();
-
-    const pedidos = contarMp4(page);
-    await page.reload();
-    await page.waitForLoadState("load");
-
-    await expect(page.getByRole("button", { name: "Retomar o vídeo de fundo" })).toBeVisible();
-    // Dá tempo ao que fosse pedido depois do `load`.
-    await page.waitForTimeout(500);
-    expect(pedidos.total).toBe(0);
+    // Encurta os 5 s: salta para perto do fim.
+    await video.evaluate((v: HTMLVideoElement) => {
+      v.currentTime = v.duration - 0.2;
+    });
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.ended && v.paused), { timeout: 3000 })
+      .toBe(true);
   });
 
   test.describe("com movimento reduzido", () => {

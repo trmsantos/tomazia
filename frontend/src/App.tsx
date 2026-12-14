@@ -137,7 +137,7 @@ function App(): ReactElement {
 
   // R-05: o fundo em vídeo e a sua pausa. Vive aqui, e não numa página, para que
   // haja um só `<video>` ao ir de `/` para `/menu` e voltar.
-  const { podeTocar, pausado, alternarPausa } = useFundoEmVideo();
+  const { podeTocar } = useFundoEmVideo();
 
   // R-05: o fundo de recurso do `body` (bordo-noite) enquanto o vídeo não
   // chega. O `body` é partilhado com a gestão, por isso é uma classe que só
@@ -349,7 +349,7 @@ function App(): ReactElement {
      */
     <div className="superficie-escura sobre-o-video flex min-h-dvh flex-col bg-transparent">
       {/* O fundo em vídeo (R-05): fora dos `<main>`, decorativo, atrás de tudo. */}
-      <FundoEmVideo ativo={podeTocar && !pausado} />
+      <FundoEmVideo ativo={podeTocar} />
       {/*
        * O mesmo cabeçalho nas duas páginas. A ligação de salto vai para o
        * `<main id="conteudo">` na inicial e, na ementa, para a lista: aí
@@ -362,7 +362,6 @@ function App(): ReactElement {
           rota.pagina === "ementa" ? ID_DA_LISTA_DA_EMENTA : ID_DO_CONTEUDO_DA_INICIAL
         }
         aoIrParaOInicio={irParaOInicio}
-        fundo={podeTocar ? { pausado, aoAlternar: alternarPausa } : undefined}
       />
       {/*
        * Cada página é o seu `<main>`, que já desconta o cabeçalho

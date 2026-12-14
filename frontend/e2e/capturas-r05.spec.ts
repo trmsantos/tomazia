@@ -21,10 +21,7 @@ import { esperarAnimacoes } from "./apoio/gestao-ecras";
  * o prefixo.
  *
  * Os pedidos de `.mp4` abortam-se: o vídeo não chega e fica o poster, que é
- * determinístico (um vídeo a mexer daria uma imagem diferente a cada corrida),
- * e sem movimento reduzido o cabeçalho mostra o botão «Pausar», que é o que o
- * visitante vê. A captura «pausado» pede a pausa guardada no `localStorage`,
- * que é o caminho de quem carregou no botão.
+ * determinístico (um vídeo a mexer daria uma imagem diferente a cada corrida).
  *
  * Em português de Portugal (`locale` e `--lang`, só no Chromium inteiro): ver o
  * `capturas-r02.spec.ts`.
@@ -61,34 +58,12 @@ async function abrirMenu(page: Page): Promise<void> {
 test.describe("390 × 844, o poster (o vídeo não chega)", () => {
   test("a inicial", async ({ page }) => {
     await abrirInicial(page);
-    await expect(
-      page.getByRole("button", { name: "Pausar o vídeo de fundo" }),
-      "guarda: o botão de pausa tem de aparecer",
-    ).toBeVisible();
     await tirar(page, "390-inicial");
   });
 
   test("o menu", async ({ page }) => {
     await abrirMenu(page);
     await tirar(page, "390-menu");
-  });
-});
-
-test.describe("390 × 844, o fundo pausado", () => {
-  test("a inicial, com o botão de pausa carregado", async ({ page }) => {
-    await page.addInitScript(() => {
-      window.localStorage.setItem("tomazia.fundo.pausado", "1");
-    });
-    await abrirInicial(page);
-    await expect(
-      page.getByRole("button", { name: "Retomar o vídeo de fundo" }),
-      "guarda: o fundo tem de estar pausado",
-    ).toBeVisible();
-    await expect(page.locator("video"), "guarda: pausado, o vídeo não tem src").not.toHaveAttribute(
-      "src",
-      /.+/,
-    );
-    await tirar(page, "390-inicial-pausado");
   });
 });
 
@@ -101,10 +76,6 @@ test.describe("1440 × 900, o poster (o vídeo não chega)", () => {
 
   test("a inicial", async ({ page }) => {
     await abrirInicial(page);
-    await expect(
-      page.getByRole("button", { name: "Pausar o vídeo de fundo" }),
-      "guarda: o botão de pausa tem de aparecer",
-    ).toBeVisible();
     await tirar(page, "1440-inicial");
   });
 

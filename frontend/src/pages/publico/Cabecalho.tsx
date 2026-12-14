@@ -36,29 +36,7 @@ const TEXTOS = {
   wifi: "WiFi",
   // R-04 (ADR 0031): o nome acessível da ligação do logótipo.
   paginaInicial: "Bar da Tomazia, página inicial",
-  // R-05: o botão que pára o vídeo de fundo, e o que o devolve.
-  pausar: "Pausar o vídeo de fundo",
-  retomar: "Retomar o vídeo de fundo",
 } as const;
-
-/** Duas barras: «pausar». Como o «Abrir pesquisa» da ementa: SVG `aria-hidden`, a cor vem do texto. */
-function IconeDePausa(): ReactElement {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
-      <rect x="6" y="5" width="4" height="14" rx="1" />
-      <rect x="14" y="5" width="4" height="14" rx="1" />
-    </svg>
-  );
-}
-
-/** Um triângulo: «retomar». */
-function IconeDeReproducao(): ReactElement {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="currentColor">
-      <path d="M8 5 L19 12 L8 19 Z" />
-    </svg>
-  );
-}
 
 /**
  * As três leituras do `/info`, e são mesmo três.
@@ -95,12 +73,10 @@ export function Cabecalho({
   info,
   destinoDoSalto,
   aoIrParaOInicio,
-  fundo,
 }: {
   info: EstadoDoInfo;
   destinoDoSalto: string;
   aoIrParaOInicio: () => void;
-  fundo?: { pausado: boolean; aoAlternar: () => void };
 }): ReactElement {
   const [folhaAberta, setFolhaAberta] = useState(false);
 
@@ -243,26 +219,6 @@ export function Cabecalho({
           </a>
 
           <div className="flex items-center gap-2">
-            {/*
-             * A pausa do vídeo de fundo (R-05): só ícone, 44 × 44, contornado
-             * e nunca dourado (o principal da página é o «WiFi»), à esquerda
-             * dele. O nome muda com o estado («Pausar» / «Retomar»); sem
-             * `aria-pressed`, que com um nome que muda diria duas vezes o mesmo
-             * (decisão da revisão de ui-ux).
-             */}
-            {fundo !== undefined && (
-              <button
-                type="button"
-                aria-label={fundo.pausado ? TEXTOS.retomar : TEXTOS.pausar}
-                onClick={fundo.aoAlternar}
-                className={
-                  "inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center " +
-                  "rounded-botao border-medio border-contorno text-texto"
-                }
-              >
-                {fundo.pausado ? <IconeDeReproducao /> : <IconeDePausa />}
-              </button>
-            )}
             {/*
              * O "WiFi" é o principal do cabeçalho. Desde o R-05 o cabeçalho é
              * `superficie-translucida` (os papéis do escuro, sobre o vídeo), por
