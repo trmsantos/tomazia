@@ -152,6 +152,6 @@ Esboço do cabeçalho a 390 px:
 
 ## Riscos
 
-- **O poster pode passar a ser o elemento do LCP**, por ser a maior imagem. Se for leve e chegar cedo, pode até baixar o LCP; se não, sobe. O critério 6 mede isso. Se piorar, o poster sai do LCP: fica com `fetchpriority="low"`, e com `display` só depois do primeiro desenho.
+- **O poster pode passar a ser o elemento do LCP**, por ser a maior imagem. Se for leve e chegar cedo, pode até baixar o LCP; se não, sobe. O critério 6 mede isso. Se piorar, o poster sai do LCP: o `<video>` não aceita `fetchpriority`, por isso o `poster` passa a ser posto depois do primeiro desenho.
 - **O servidor tem de servir o `.mp4` como `video/mp4` e aceitar pedidos por partes (`Range`).** O Safari do iOS não toca o vídeo sem isso. O Apache faz as duas coisas por omissão com ficheiros estáticos, mas não se testa localmente. Se falhar, fica só o poster, sem erro. Por isso o ADR leva uma verificação manual a fazer depois do deploy: abrir o site num iPhone e ver o vídeo a mexer, ou um `curl -I -H "Range: bytes=0-1"` ao ficheiro, que tem de responder `206` com `Content-Type: video/mp4`. (Chamada minha.)
 - **Origem do vídeo.** O nome do ficheiro (`3772392-hd_1920_1080_25fps.mp4`) segue o padrão do Pexels, cuja licença permite este uso. O Tomás confirma a origem antes do merge.
