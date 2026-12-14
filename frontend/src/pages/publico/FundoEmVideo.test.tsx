@@ -96,6 +96,34 @@ describe("quando o vídeo começa", () => {
   });
 });
 
+describe("retomar depois do `load`", () => {
+  it("pausado desde o início: o `load` passa e retomar começa o vídeo", () => {
+    estadoDoDocumento("loading");
+    const { container, rerender } = render(<FundoEmVideo ativo={false} />);
+    act(() => {
+      window.dispatchEvent(new Event("load"));
+    });
+    expect(lerVideo(container).hasAttribute("src")).toBe(false);
+
+    rerender(<FundoEmVideo ativo />);
+    expect(lerVideo(container).getAttribute("src")).toBe(urlDoVideo);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+
+  it("pausado antes do `load` e retomado depois dele começa o vídeo", () => {
+    estadoDoDocumento("loading");
+    const { container, rerender } = render(<FundoEmVideo ativo />);
+    rerender(<FundoEmVideo ativo={false} />);
+    act(() => {
+      window.dispatchEvent(new Event("load"));
+    });
+
+    rerender(<FundoEmVideo ativo />);
+    expect(lerVideo(container).getAttribute("src")).toBe(urlDoVideo);
+    expect(play).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("pausar e retomar", () => {
   it("pára ao perder `ativo`, mantém o src, e toca outra vez ao voltar", () => {
     estadoDoDocumento("complete");

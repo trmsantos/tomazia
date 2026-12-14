@@ -33,8 +33,9 @@ export function FundoEmVideo({ ativo }: { ativo: boolean }): ReactElement {
   // Latch: uma vez com `src`, fica com `src`, mesmo pausado.
   const [comSrc, setComSrc] = useState(false);
 
+  // Escuta o `load` mesmo em pausa: quem retoma depois dele não o veria outra vez.
   useEffect(() => {
-    if (carregou || !ativo) return;
+    if (carregou) return;
     function aoCarregar(): void {
       setCarregou(true);
     }
@@ -42,7 +43,7 @@ export function FundoEmVideo({ ativo }: { ativo: boolean }): ReactElement {
     return () => {
       window.removeEventListener("load", aoCarregar);
     };
-  }, [carregou, ativo]);
+  }, [carregou]);
 
   // O padrão do React para ajustar estado a uma mudança de entrada: durante o render.
   if (ativo && carregou && !comSrc) setComSrc(true);
