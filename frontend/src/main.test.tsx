@@ -69,6 +69,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   document.body.innerHTML = "";
+  // O `App` não desmonta entre testes; a classe do `body` não pode passar ao seguinte.
+  document.body.className = "";
 });
 
 describe("o público abre o App público e nunca carrega a gestão", () => {
@@ -127,6 +129,14 @@ describe("os endereços antigos com #ementa passam a /menu, antes do primeiro re
     expect(await screen.findByText("MARCA DO APP DA GESTAO")).toBeInTheDocument();
     expect(location.pathname + location.hash).toBe("/gestao#ementa");
     expect(substituir).not.toHaveBeenCalledWith({ tomazia: 1 }, "", expect.anything());
+  });
+});
+
+describe("o fundo de recurso do público (R-05)", () => {
+  it("a gestão não fica com a classe `fundo-publico` no `body`", async () => {
+    await arrancar("/gestao");
+    expect(await screen.findByText("MARCA DO APP DA GESTAO")).toBeInTheDocument();
+    expect(document.body).not.toHaveClass("fundo-publico");
   });
 });
 

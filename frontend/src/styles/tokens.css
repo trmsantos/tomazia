@@ -446,6 +446,18 @@
 }
 
 /*
+ * R-05: o invólucro da página pública (`.superficie-escura.sobre-o-video`).
+ * Só reatribui o erro, que solto sobre o véu não chegava a 4,5 no pior caso.
+ * Vem depois do bloco do escuro, com a mesma especificidade, para o ganhar.
+ * A gestão e os cartões (que têm o seu âmbito) não são tocados.
+ */
+/* Sem hex novo: o erro do escuro (2,69 sobre o véu no pior caso, um fotograma
+   branco) clareado com o creme-papel: 4,82. */
+.sobre-o-video {
+  --cor-erro: color-mix(in srgb, var(--cor-erro-escuro) 35%, var(--cor-creme-papel));
+}
+
+/*
  * O painel é o escuro com fundo vinho: o Aviso (e a Folha até ao R-03, que
  * a passou ao papel, D1). Até ao R-01 declarava só o fundo e o fio, e o
  * resto herdava-se da página, que era sempre escura. No R-02 a página passa

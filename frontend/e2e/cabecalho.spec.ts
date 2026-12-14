@@ -291,9 +291,9 @@ test.describe("as duas camadas, a 390", () => {
   test("o fio separa mais do que o fundo", async ({ page }) => {
     await abrirAPaginaPublica(page);
 
-    // R-02: o fundo da página lê-se do invólucro creme do `App` (`#root > div`)
-    // e não do `<body>`, que continua bordo-noite por ser partilhado com a
-    // gestão. Sem invólucro lança, em vez de comparar com uma cor qualquer.
+    // R-05: o invólucro do `App` é transparente; o fundo da página é o véu do
+    // vídeo (`.fundo-video-veu`). Sem véu lança, em vez de comparar com uma
+    // cor qualquer.
     const cores = await cabecalho(page).evaluate((elemento) => {
       const estilo = getComputedStyle(elemento);
       const pagina = document.querySelector(".fundo-video-veu");

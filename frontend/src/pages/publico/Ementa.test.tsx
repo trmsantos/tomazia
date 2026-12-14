@@ -790,7 +790,7 @@ describe("tentar outra vez", () => {
 });
 
 describe("a barra no estilo B", () => {
-  // R-02: a barra passa a creme, a lupa é uma cápsula e o campo tem raio de campo.
+  // R-02 (a barra é translúcida desde o R-05): a lupa é uma cápsula e o campo tem raio de campo.
   it("a barra é translúcida, não creme nem painel, e nenhum elemento dela tem `rounded-pequeno`", async () => {
     await desenharComEmenta();
     const barra = document.getElementById("barra-da-ementa") as HTMLElement;

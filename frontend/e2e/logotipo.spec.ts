@@ -158,7 +158,7 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
     expect(daLigacao.height).toBeCloseTo(daImagem.height, 0);
   });
 
-  test("a ordem de tabulação: Saltar para o conteúdo, logótipo, WiFi, Voltar, chips (Q-04)", async ({
+  test("a ordem de tabulação: Saltar para o conteúdo, logótipo, Pausar o vídeo, WiFi, Voltar, chips (Q-04)", async ({
     page,
   }) => {
     // P-01 (ADR 0025): em `/menu` são 4 paragens: o salto, o «WiFi», o
@@ -172,7 +172,7 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
 
     const nomes: string[] = [];
     await page.locator("body").press("Tab");
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < 6; i += 1) {
       nomes.push(
         await page.evaluate(() => {
           const ativo = document.activeElement;
@@ -183,13 +183,15 @@ test.describe("o <h1> e o logótipo (R-02, D4)", () => {
         }),
       );
       // Só avança entre leituras: o `Tab` depois da última deixava o foco na 6.ª paragem.
-      if (i < 4) await page.keyboard.press("Tab");
+      if (i < 5) await page.keyboard.press("Tab");
     }
     expect(nomes[0]).toBe(`a|${TEXTOS_DO_WIFI.saltar}|false`);
     expect(nomes[1]).toBe(`a|${TEXTOS_DO_WIFI.paginaInicial}|false`);
-    expect(nomes[2]).toBe(`button|${TEXTOS_DO_WIFI.wifi}|false`);
-    expect(nomes[3]).toBe("a|Voltar|false");
-    expect(nomes[4], "a quinta paragem é um chip, não a imagem").not.toMatch(/^img\|/);
+    // R-05: o botão de pausar o vídeo está à esquerda do «WiFi» e é uma paragem.
+    expect(nomes[2]).toBe("button|Pausar o vídeo de fundo|false");
+    expect(nomes[3]).toBe(`button|${TEXTOS_DO_WIFI.wifi}|false`);
+    expect(nomes[4]).toBe("a|Voltar|false");
+    expect(nomes[5], "a sexta paragem é um chip, não a imagem").not.toMatch(/^img\|/);
     await expect(chips(page).first()).toBeFocused();
   });
 

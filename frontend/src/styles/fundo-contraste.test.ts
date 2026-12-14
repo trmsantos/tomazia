@@ -76,3 +76,26 @@ describe("R-05: contraste sobre o vídeo, no pior caso (fotograma branco)", () =
     }
   });
 });
+
+describe("R-05: o texto solto no invólucro, sobre o véu, no pior caso", () => {
+  // O invólucro do `App` é `.superficie-escura.sobre-o-video`: os papéis são os do
+  // escuro, e `.sobre-o-video` reatribui só o que não chega ao mínimo sobre o véu.
+  const papeisDoInvolucro = (nome: string): string => {
+    const nosso = blocos.get(".sobre-o-video");
+    if (nosso === undefined) throw new Error("tokens.css não tem o âmbito .sobre-o-video");
+    return nosso.has(nome) ? ".sobre-o-video" : ".superficie-escura";
+  };
+
+  it.each([
+    ["--cor-texto", 4.5],
+    ["--cor-texto-suave", 4.5],
+    ["--cor-texto-marca", 4.5],
+    ["--cor-erro", 4.5],
+    ["--cor-sucesso", 3],
+  ] as const)("%s sobre o véu sobre branco: mínimo %s", (nome, minimo) => {
+    const veu = misturaComTransparente("--cor-veu");
+    const fundo = sobrepor(veu.cor, BRANCO, veu.alfa);
+    const r = contrasteDeCores(papel(papeisDoInvolucro(nome), nome), fundo);
+    expect(r, `${nome}: ${r.toFixed(2)}`).toBeGreaterThanOrEqual(minimo);
+  });
+});

@@ -283,13 +283,12 @@ describe("o cabeçalho não tem estados", () => {
 });
 
 /**
- * R-02, 3.2 — o cabeçalho passa a creme, como a página.
+ * R-05 — o cabeçalho é translúcido sobre o vídeo (era creme no R-02, 3.2).
  *
- * **Prova:** que o `<header>` escreve o âmbito creme e já não o painel, e
- * que a ligação de salto passa ao papel com o raio e a borda dos botões. No
- * painel o anel de foco era dourado, e com o afastamento desenhava-se por
- * cima do cabeçalho creme a 1,72 de contraste, abaixo dos 3 do foco visível
- * (Q-04). No papel o anel é bordo-tomazia (9,95 contra o creme).
+ * **Prova:** que o `<header>` escreve `superficie-translucida` e que a
+ * ligação de salto é painel, com o raio e a borda dos botões. No papel o anel
+ * de foco é o bordô escuro e dava 1,33 contra o cabeçalho escuro; no painel é
+ * dourado.
  *
  * **Deixa passar:** as cores que as classes dão. Em jsdom o Tailwind não
  * pinta nada; os rácios medem-se no `e2e/cabecalho.spec.ts`.
@@ -523,6 +522,14 @@ describe("R-05: o botão de pausa do vídeo de fundo", () => {
   it("sem a prop `fundo` não há botão", () => {
     desenharComFundo();
     expect(screen.queryByRole("button", { name: /^(Pausar|Retomar)/ })).toBeNull();
+  });
+
+  it("o botão de pausa tem o alvo de toque de 44 px (min-h-toque e min-w-toque existem no Tailwind)", () => {
+    desenharComFundo({ pausado: false, aoAlternar: vi.fn() });
+    const botao = screen.getByRole("button", { name: "Pausar o vídeo de fundo" });
+
+    expect(botao).toHaveClass("min-h-toque", "min-w-toque");
+    expect(botao).not.toHaveClass("h-toque", "w-toque");
   });
 
   it("a tocar: «Pausar o vídeo de fundo», não premido, e o clique alterna", () => {

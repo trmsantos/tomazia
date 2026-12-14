@@ -347,7 +347,7 @@ function App(): ReactElement {
      * topo. Por isso quem tem de ser painel ou creme escreve o seu próprio
      * âmbito (o Visualizador, o rodapé, os cartões).
      */
-    <div className="superficie-escura flex min-h-dvh flex-col bg-transparent">
+    <div className="superficie-escura sobre-o-video flex min-h-dvh flex-col bg-transparent">
       {/* O fundo em vídeo (R-05): fora dos `<main>`, decorativo, atrás de tudo. */}
       <FundoEmVideo ativo={podeTocar && !pausado} />
       {/*

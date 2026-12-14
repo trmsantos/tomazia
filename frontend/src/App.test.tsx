@@ -553,14 +553,14 @@ describe("a página pública", () => {
   });
 
   /*
-   * R-02, secção 2 e 3.1: a página inteira vive num invólucro creme. O
-   * `<body>` continua bordo-noite, porque o `index.html` é o mesmo da
-   * gestão; o creme é do `App`. O rodapé fica dentro do invólucro e fora do
-   * `<main>`, depois dele.
+   * R-02, secção 2 e 3.1 (R-05: o invólucro é escuro e transparente, sobre o
+   * vídeo, e já não creme): a página inteira vive nele. O `<body>` é
+   * partilhado com a gestão e só ganha o fundo de recurso pela classe
+   * `fundo-publico`. O rodapé fica dentro do invólucro e fora do `<main>`,
+   * depois dele.
    *
    * **Deixa passar:** a cor pintada e o `min-h-dvh` a chegar ao fundo da
-   * janela, que em jsdom não existem (o `e2e/cabecalho.spec.ts` lê o fundo
-   * do invólucro).
+   * janela, que em jsdom não existem (o `e2e/cabecalho.spec.ts` mede o véu).
    */
   it("R-05: a página vive num invólucro escuro e transparente, sobre o vídeo", async () => {
     const { container, limpar } = await desenhar();
@@ -568,6 +568,7 @@ describe("a página pública", () => {
     const involucro = container.firstElementChild;
     expect(involucro, "o `App` desenha um invólucro").not.toBeNull();
     expect(involucro).toHaveClass("superficie-escura", "bg-transparent", "min-h-dvh");
+    expect(involucro).toHaveClass("sobre-o-video");
     expect(involucro).not.toHaveClass("superficie-creme");
     expect(involucro?.querySelector("header"), "o cabeçalho vive no invólucro").not.toBeNull();
     expect(involucro?.querySelector("main"), "o `<main>` vive no invólucro").not.toBeNull();
@@ -588,7 +589,9 @@ describe("a página pública", () => {
       principal.compareDocumentPosition(rodape) & Node.DOCUMENT_POSITION_FOLLOWING,
       "o rodapé vem depois do `<main>`",
     ).toBeTruthy();
-    expect(container.firstElementChild?.contains(rodape), "e dentro do invólucro creme").toBe(true);
+    expect(container.firstElementChild?.contains(rodape), "e dentro do invólucro da página").toBe(
+      true,
+    );
 
     limpar();
   });

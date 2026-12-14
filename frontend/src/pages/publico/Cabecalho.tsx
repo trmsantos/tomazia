@@ -182,8 +182,8 @@ export function Cabecalho({
          * cartões na mesma coluna — que faz as duas camadas lerem como uma
          * peça só em vez de duas barras empilhadas (11).
          *
-         * Creme desde o R-02 (3.2), como a página por baixo: o fio
-         * `border-contorno-superficie` é o que o separa dela.
+         * Translúcido desde o R-05 (o bordô mais escuro a 92 %), sobre o vídeo: o fio
+         * `border-contorno-superficie` é o que o separa do que passa por baixo.
          */}
         <div className="mx-auto flex h-full max-w-coluna items-center justify-between gap-4 px-4">
           {/*
@@ -256,7 +256,7 @@ export function Cabecalho({
                 aria-pressed={fundo.pausado}
                 onClick={fundo.aoAlternar}
                 className={
-                  "inline-flex h-toque w-toque shrink-0 items-center justify-center " +
+                  "inline-flex min-h-toque min-w-toque shrink-0 items-center justify-center " +
                   "rounded-botao border-medio border-contorno text-texto"
                 }
               >
