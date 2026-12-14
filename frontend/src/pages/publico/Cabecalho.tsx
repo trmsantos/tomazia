@@ -147,11 +147,10 @@ export function Cabecalho({
        * que havia a tapar era o nome em texto, e fica só porque mudar o
        * espaçamento não é desta tarefa.
        *
-       * **Papel e não painel (R-02, 3.2).** No painel o anel é dourado, e com o
-       * afastamento desenha-se por cima do cabeçalho, que passou a creme:
-       * dourado contra creme dá 1,72, abaixo dos 3 do foco visível. No papel o
-       * anel é o `--cor-foco` do papel (9,95 contra o creme), e a borda dos botões
-       * separa a ligação do cabeçalho.
+       * **Painel e não papel (R-05).** O cabeçalho é escuro e translúcido, e o
+       * anel do papel é o bordô escuro: 1,33 contra ele, que não se vê. No
+       * painel o anel é dourado e a borda do painel separa a ligação do
+       * cabeçalho (era papel no R-02, quando o cabeçalho era creme).
        *
        * **`:focus` e não `:focus-visible`**, ao contrário do que a 5.3 escreve.
        * A razão que a 5.3 dá para o `:focus-visible` é "não aparece a quem
@@ -167,7 +166,7 @@ export function Cabecalho({
       <a
         href={`#${destinoDoSalto}`}
         className={
-          "superficie-papel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
+          "superficie-painel fixed left-4 top-0 z-30 -translate-y-full inline-flex min-h-toque " +
           "items-center rounded-botao border-medio border-contorno px-6 font-corpo font-forte " +
           "text-corpo text-texto focus:translate-y-2"
         }
@@ -175,7 +174,7 @@ export function Cabecalho({
         {TEXTOS.saltar}
       </a>
 
-      <header className="superficie-creme fixed inset-x-0 top-0 z-20 h-cabecalho border-b border-contorno-superficie">
+      <header className="superficie-translucida fixed inset-x-0 top-0 z-20 h-cabecalho border-b border-contorno-superficie">
         {/*
          * Superfície de ponta a ponta com conteúdo contido, como a barra de
          * chips: o fundo e o fio atravessam a janela, o nome e o botão vivem
@@ -265,11 +264,10 @@ export function Cabecalho({
               </button>
             )}
             {/*
-             * O "WiFi" é o principal do cabeçalho: no creme, o `--cor-acao` é
-             * o bordô mais escuro, cheio, com texto creme (13,27). Deixou de ser dourado
-             * no R-02 (3.2 e 3.10), e a página pública não tem dourado
-             * nenhum, nem nas Folhas, que são papel. Com isso caiu o argumento
-             * dos 1,35 de contraste debaixo da cortina (F3-03, 7.5).
+             * O "WiFi" é o principal do cabeçalho. Desde o R-05 o cabeçalho é
+             * `superficie-translucida` (os papéis do escuro, sobre o vídeo), por
+             * isso o `--cor-acao` é o do escuro; era o bordô cheio no creme do
+             * R-02 (3.2 e 3.10).
              */}
             <Botao
               variante="principal"

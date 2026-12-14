@@ -294,25 +294,25 @@ describe("o cabeçalho não tem estados", () => {
  * **Deixa passar:** as cores que as classes dão. Em jsdom o Tailwind não
  * pinta nada; os rácios medem-se no `e2e/cabecalho.spec.ts`.
  */
-describe("R-02: o cabeçalho no creme", () => {
-  it("o `<header>` é creme e não painel", () => {
+describe("R-05: o cabeçalho translúcido sobre o vídeo", () => {
+  it("o `<header>` é translúcido e não creme nem painel", () => {
     const { container } = desenhar(A_CARREGAR);
 
-    expect(cabecalho(container)).toHaveClass("superficie-creme");
-    expect(cabecalho(container)).not.toHaveClass("superficie-painel");
+    expect(cabecalho(container)).toHaveClass("superficie-translucida");
+    expect(cabecalho(container)).not.toHaveClass("superficie-creme", "superficie-painel");
   });
 
-  it("a ligação de salto é papel, com o raio e a borda dos botões", () => {
+  it("a ligação de salto é painel (R-05), com o raio e a borda dos botões", () => {
     desenhar(A_CARREGAR);
     const ligacao = screen.getByRole("link", { name: TEXTOS_DO_WIFI.saltar });
 
     expect(ligacao).toHaveClass(
-      "superficie-papel",
+      "superficie-painel",
       "rounded-botao",
       "border-medio",
       "border-contorno",
     );
-    expect(ligacao).not.toHaveClass("superficie-painel");
+    expect(ligacao).not.toHaveClass("superficie-papel");
     expect(ligacao).not.toHaveClass("rounded-pequeno");
   });
 });

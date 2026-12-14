@@ -629,7 +629,7 @@ export function Ementa({ visivel = true }: { visivel?: boolean }): ReactElement 
           id={ID_DA_BARRA}
           ref={barraRef}
           aria-hidden={estado.estado === "a-carregar" || undefined}
-          className="superficie-creme sticky top-cabecalho z-10 h-barra border-b border-contorno-superficie"
+          className="superficie-translucida sticky top-cabecalho z-10 h-barra border-b border-contorno-superficie"
         >
           {estado.estado === "a-carregar" && (
             <div className="mx-auto flex h-full max-w-coluna items-center gap-2 px-4">

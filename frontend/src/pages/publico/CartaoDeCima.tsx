@@ -42,7 +42,7 @@ export function CartaoDeCima({ info }: { info: EstadoDoInfo }): ReactElement {
 
   return (
     <div className="mx-auto max-w-coluna px-4 pt-4">
-      <Cartao tom="destaque">
+      <Cartao tom="destaque" classeExtra="border border-contorno-superficie">
         <h1 className="font-titulo text-destaque text-texto">{TEXTOS.nome}</h1>
         <p className="mt-1 text-nota text-texto-suave">{TEXTOS.frase}</p>
         {/*

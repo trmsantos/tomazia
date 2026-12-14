@@ -43,6 +43,8 @@
   /* O véu do fundo em vídeo (R-05): bordô a 85%, por cima do vídeo e por baixo
      de tudo o resto. É ele que mantém o contraste do texto sobre qualquer frame. */
   --cor-veu: color-mix(in srgb, var(--cor-bordo-tomazia) 85%, transparent);
+  /* R-05: o cabeçalho e a barra dos chips sobre o vídeo, sem backdrop-filter. */
+  --cor-cabecalho-translucido: color-mix(in srgb, var(--cor-bordo-noite) 92%, transparent);
 
   /* Derivadas do redesign B (R-01 / ADR 0023, secção 4 de docs/ecras/R-01.md).
 
@@ -364,7 +366,9 @@
  * `:root` passou a creme (o bloco de `.superficie-creme`, mais abaixo), por
  * isso o escuro declara aqui **todos** os papéis, como o painel.
  */
-.superficie-escura {
+/* R-05: a translúcida tem os papéis do escuro; só o fundo (global.css) muda. */
+.superficie-escura,
+.superficie-translucida {
   --cor-fundo-local: var(--cor-bordo-noite);
   --cor-texto: var(--cor-creme-papel);
   --cor-texto-suave: var(--cor-creme-sombra);
@@ -429,6 +433,16 @@
   --cor-sucesso: var(--cor-sucesso-escuro);
   --cor-erro: var(--cor-erro-escuro);
   --cor-pontilhado: var(--cor-creme-sombra);
+}
+
+/*
+ * R-05: a ação da translúcida é creme-papel e não o dourado do escuro, como no
+ * painel (R-03, D1.2). O cabeçalho tem o «WiFi» e a barra tem o chip ativo, e a
+ * página pública fica com um só dourado (o «Ver o menu», P-01).
+ */
+.superficie-translucida {
+  --cor-acao: var(--cor-creme-papel);
+  --cor-texto-sobre-acao: var(--cor-bordo-noite);
 }
 
 /*

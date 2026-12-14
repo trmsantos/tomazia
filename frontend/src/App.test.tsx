@@ -486,6 +486,17 @@ describe("a página pública", () => {
     limpar();
   });
 
+  it("R-05: o `body` tem `fundo-publico` enquanto o `App` está montado, e perde-o ao desmontar", async () => {
+    expect(document.body).not.toHaveClass("fundo-publico");
+    const { limpar, unmount } = await desenhar();
+    expect(document.body).toHaveClass("fundo-publico");
+
+    unmount();
+    expect(document.body).not.toHaveClass("fundo-publico");
+
+    limpar();
+  });
+
   it("o `scrollRestoration` fica `manual` e repõe-se ao desmontar", async () => {
     history.scrollRestoration = "auto";
     const { limpar, unmount } = await desenhar();
@@ -551,12 +562,13 @@ describe("a página pública", () => {
    * janela, que em jsdom não existem (o `e2e/cabecalho.spec.ts` lê o fundo
    * do invólucro).
    */
-  it("R-02: a página vive num invólucro creme", async () => {
+  it("R-05: a página vive num invólucro escuro e transparente, sobre o vídeo", async () => {
     const { container, limpar } = await desenhar();
 
     const involucro = container.firstElementChild;
     expect(involucro, "o `App` desenha um invólucro").not.toBeNull();
-    expect(involucro).toHaveClass("superficie-creme", "min-h-dvh");
+    expect(involucro).toHaveClass("superficie-escura", "bg-transparent", "min-h-dvh");
+    expect(involucro).not.toHaveClass("superficie-creme");
     expect(involucro?.querySelector("header"), "o cabeçalho vive no invólucro").not.toBeNull();
     expect(involucro?.querySelector("main"), "o `<main>` vive no invólucro").not.toBeNull();
 

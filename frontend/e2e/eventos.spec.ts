@@ -735,6 +735,9 @@ test.describe("calma (13)", () => {
     // 2 px dão buffers diferentes, e nenhuma delas se apanha medindo a
     // caixa.
     await abrirComFixtura(page);
+    // R-05: os cantos redondos do cartão e a margem da captura deixam ver o vídeo, que
+    // se mexe sozinho. Para comparar só o efeito do rato, fixa-se o fundo.
+    await page.addStyleTag({ content: ".fundo-video, .fundo-video-veu { display: none; }" });
 
     const cartao = cartoesDeEvento(page).first();
     await cartao.scrollIntoViewIfNeeded();

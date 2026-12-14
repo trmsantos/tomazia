@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+import { comporPorCima } from "./apoio/contraste-do-anel";
+import type { Rgb } from "./apoio/contraste-do-anel";
+import { lerCorComputada } from "./apoio/cor-computada";
 import { lerCor } from "../src/testes/contraste";
 import { blocosDosTokens, resolver } from "../src/testes/tokens";
 import {
@@ -423,7 +426,23 @@ test.describe("4.1: um «×» na barra, e não dois", () => {
       "o nosso «×» é um só, e é ele que fica: `×` é o glifo de fechar deste projeto",
     ).toHaveCount(1);
 
-    const fundo = await campo.evaluate((no) => getComputedStyle(no).backgroundColor);
+    // R-05: o campo é transparente e a barra é translúcida sobre o vídeo. Esconde-se o
+    // vídeo e o véu para o fundo ser o `body` (bordo-noite), e o fundo esperado é o da
+    // barra composto sobre ele.
+    await page.addStyleTag({ content: ".fundo-video, .fundo-video-veu { display: none; }" });
+    const cores = await campo.evaluate((no) => {
+      const barra = no.closest("#barra-da-ementa");
+      if (barra === null) throw new Error("não encontrei a barra da ementa");
+      return {
+        barra: getComputedStyle(barra).backgroundColor,
+        corpo: getComputedStyle(document.body).backgroundColor,
+      };
+    });
+    const [vermelho, verde, azul] = comporPorCima(
+      lerCorComputada(cores.barra),
+      lerCorComputada(cores.corpo).slice(0, 3) as unknown as Rgb,
+    );
+    const fundo = `rgb(${Math.round(vermelho)}, ${Math.round(verde)}, ${Math.round(azul)})`;
     const comARegra = await contarDesvios(page, await campo.screenshot(), fundo);
 
     expect(

@@ -218,9 +218,25 @@
   }
 
   .superficie-escura,
+  .superficie-translucida,
   .superficie-painel,
   .superficie-destaque {
     color-scheme: dark;
+  }
+
+  /*
+   * R-05: o cabeçalho e a barra dos chips, sobre o vídeo. Os papéis são os do
+   * escuro (tokens.css); o fundo é bordo-noite a 92 %. Vem depois da regra
+   * das superfícies, que pinta o fundo opaco, para o ganhar.
+   */
+  .superficie-translucida {
+    background-color: var(--cor-cabecalho-translucido);
+  }
+
+  /* O `body` da página pública enquanto o vídeo não chega (R-05). A classe
+     é posta e tirada pelo `App`; a gestão não a tem. */
+  body.fundo-publico {
+    background-color: var(--cor-bordo-noite);
   }
 
   /*
