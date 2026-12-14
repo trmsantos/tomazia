@@ -16,11 +16,13 @@ import {
 } from "./lib/rota";
 import type { Pagina } from "./lib/rota";
 import { Cabecalho } from "./pages/publico/Cabecalho";
+import { FundoEmVideo } from "./pages/publico/FundoEmVideo";
 import { ID_DE_VER_A_EMENTA } from "./pages/publico/CartaoDeCima";
 import { ID_DO_TITULO_DA_EMENTA } from "./pages/publico/Ementa";
 import { ID_DO_CONTEUDO_DA_INICIAL, PaginaInicial } from "./pages/publico/PaginaInicial";
 import { PaginaDaEmenta } from "./pages/publico/PaginaDaEmenta";
 import { Rodape } from "./pages/publico/Rodape";
+import { useFundoEmVideo } from "./pages/publico/useFundoEmVideo";
 import type { EstadoDaSeccao } from "./pages/publico/VisitaNos";
 
 /**
@@ -132,6 +134,10 @@ function App(): ReactElement {
       }),
     [],
   );
+
+  // R-05: o fundo em vídeo e a sua pausa. Vive aqui, e não numa página, para que
+  // haja um só `<video>` ao ir de `/` para `/menu` e voltar.
+  const { podeTocar, pausado, alternarPausa } = useFundoEmVideo();
 
   const rota = useRota();
   const [montadas, setMontadas] = useState(() => ({
@@ -334,6 +340,8 @@ function App(): ReactElement {
      * próprio âmbito (o Visualizador, o rodapé).
      */
     <div className="superficie-creme flex min-h-dvh flex-col">
+      {/* O fundo em vídeo (R-05): fora dos `<main>`, decorativo, atrás de tudo. */}
+      <FundoEmVideo ativo={podeTocar && !pausado} />
       {/*
        * O mesmo cabeçalho nas duas páginas. A ligação de salto vai para o
        * `<main id="conteudo">` na inicial e, na ementa, para a lista: aí
@@ -346,6 +354,7 @@ function App(): ReactElement {
           rota.pagina === "ementa" ? ID_DA_LISTA_DA_EMENTA : ID_DO_CONTEUDO_DA_INICIAL
         }
         aoIrParaOInicio={irParaOInicio}
+        fundo={podeTocar ? { pausado, aoAlternar: alternarPausa } : undefined}
       />
       {/*
        * Cada página é o seu `<main>`, que já desconta o cabeçalho

@@ -507,3 +507,48 @@ describe("os três estados do `/info` no `App.tsx`", () => {
     expect(contemChave(inicial, ["rede", "password"])).toBeNull();
   });
 });
+
+describe("R-05: o botão de pausa do vídeo de fundo", () => {
+  function desenharComFundo(fundo?: { pausado: boolean; aoAlternar: () => void }) {
+    return render(
+      <Cabecalho
+        info={A_CARREGAR}
+        destinoDoSalto={ID_DO_DESTINO_DO_SALTO}
+        aoIrParaOInicio={() => undefined}
+        fundo={fundo}
+      />,
+    );
+  }
+
+  it("sem a prop `fundo` não há botão", () => {
+    desenharComFundo();
+    expect(screen.queryByRole("button", { name: /^(Pausar|Retomar)/ })).toBeNull();
+  });
+
+  it("a tocar: «Pausar o vídeo de fundo», não premido, e o clique alterna", () => {
+    const aoAlternar = vi.fn();
+    desenharComFundo({ pausado: false, aoAlternar });
+
+    const botao = screen.getByRole("button", { name: "Pausar o vídeo de fundo" });
+    expect(botao).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(botao);
+    expect(aoAlternar).toHaveBeenCalledTimes(1);
+  });
+
+  it("em pausa: «Retomar o vídeo de fundo», premido", () => {
+    desenharComFundo({ pausado: true, aoAlternar: () => undefined });
+
+    expect(screen.getByRole("button", { name: "Retomar o vídeo de fundo" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("vem antes do «WiFi» na ordem do DOM", () => {
+    desenharComFundo({ pausado: false, aoAlternar: () => undefined });
+
+    const pausa = screen.getByRole("button", { name: "Pausar o vídeo de fundo" });
+    const wifi = screen.getByRole("button", { name: "WiFi" });
+    expect(pausa.compareDocumentPosition(wifi) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

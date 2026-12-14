@@ -159,8 +159,16 @@ const TEMPO_DO_BUILD = 240_000;
  * a regra do Tomás de 2026-11-30 (o tecto sobe quando um PR o ultrapassa), que
  * ele pode corrigir; 91 000 deixa cerca de 790 bytes de folga. O critério Q-02
  * continua a ser 100 kB.
+ *
+ * **92 000 bytes (R-05).** Entram o `FundoEmVideo`, o `useFundoEmVideo`, o
+ * `lib/fundo/fundo.ts` (a pausa e a decisão de tocar) e o botão de pausa do
+ * cabeçalho. Medido com a mesma conta deste ficheiro: **91 035 bytes** depois
+ * da alteração, 35 acima do tecto de 91 000 (abaixo dele antes). Segue a regra
+ * do Tomás de 2026-11-30 (o tecto sobe quando um PR o ultrapassa), que ele pode
+ * corrigir; 92 000 deixa cerca de 960 bytes de folga. O critério Q-02 continua
+ * a ser 100 kB.
  */
-const TECTO_DO_PACOTE_PUBLICO = 91_000;
+const TECTO_DO_PACOTE_PUBLICO = 92_000;
 
 /**
  * Uma frase que só existe no ecrã da ementa.

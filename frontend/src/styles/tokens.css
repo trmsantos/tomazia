@@ -40,6 +40,10 @@
      não leitura. */
   --cor-cortina: color-mix(in srgb, var(--cor-bordo-noite) 88%, transparent);
 
+  /* O véu do fundo em vídeo (R-05): bordô a 85%, por cima do vídeo e por baixo
+     de tudo o resto. É ele que mantém o contraste do texto sobre qualquer frame. */
+  --cor-veu: color-mix(in srgb, var(--cor-bordo-tomazia) 85%, transparent);
+
   /* Derivadas do redesign B (R-01 / ADR 0023, secção 4 de docs/ecras/R-01.md).
 
      O papel é o creme a 25 % com branco: o cartão claro das maquetas, que

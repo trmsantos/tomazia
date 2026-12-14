@@ -696,3 +696,46 @@ describe("o logótipo volta ao início (R-04)", () => {
     limpar();
   });
 });
+
+/**
+ * R-05: o fundo em vídeo no `App`. Um só `<video>`, que sobrevive à ida e
+ * volta entre `/` e `/menu`, e que não depende de o `localStorage` funcionar.
+ */
+describe("o fundo em vídeo (R-05)", () => {
+  it("há um só <video>, o mesmo, depois de ir a /menu e voltar (Review Focus 4)", async () => {
+    const { limpar } = await desenhar();
+    const antes = document.querySelectorAll("video");
+    expect(antes).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.verAEmenta }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: "Menu" });
+    fireEvent.click(screen.getByRole("link", { name: TEXTOS_DA_ROTA.voltar }), { button: 0 });
+    await screen.findByRole("heading", { level: 1, name: NOME_DO_BAR });
+
+    const depois = document.querySelectorAll("video");
+    expect(depois).toHaveLength(1);
+    expect(depois[0]).toBe(antes[0]);
+    expect(depois[0]?.closest("main")).toBeNull();
+
+    limpar();
+  });
+
+  it("com o localStorage a lançar, desenha e o botão pausa na mesma (Review Focus 2)", async () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("SecurityError");
+    });
+    const { limpar } = await desenhar();
+
+    fireEvent.click(screen.getByRole("button", { name: "Pausar o vídeo de fundo" }));
+
+    expect(screen.getByRole("button", { name: "Retomar o vídeo de fundo" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    limpar();
+  });
+});
