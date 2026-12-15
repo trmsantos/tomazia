@@ -1,5 +1,7 @@
 # 0021. Galeria em slide que se passa com o dedo, sem avanço automático
 
+> **Nota (R-06, 2026-12-14):** o **ADR 0033** altera «uma foto de cada vez» a partir de 1024 px: no computador mostram-se três fotos, e as setas andam uma foto. No telemóvel continua uma foto de cada vez, como aqui.
+
 - Data: 2026-11-16
 - Estado: aceite
 
