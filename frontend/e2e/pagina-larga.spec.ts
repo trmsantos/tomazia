@@ -104,6 +104,15 @@ test.describe("a 1440×900", () => {
     expect(b.x).toBeGreaterThan(a.x + PIXEL);
   });
 
+  test("os dois cartões do Visita-nos têm a mesma altura (R-06)", async ({ page }) => {
+    await abrirAInicial(page);
+    const cartoesDaVisita = seccaoDaVisita(page).locator("xpath=./div/*");
+    await expect(cartoesDaVisita).toHaveCount(2);
+    const a = await caixa(cartoesDaVisita.nth(0));
+    const b = await caixa(cartoesDaVisita.nth(1));
+    expect(Math.abs(a.height - b.height)).toBeLessThanOrEqual(PIXEL);
+  });
+
   test("um só cartão do Visita-nos ocupa a coluna inteira", async ({ page }) => {
     await abrirAInicial(page, infoCom({ telefone: "+351 234 000 000" }));
     const cartoesDaVisita = seccaoDaVisita(page).locator("xpath=./div/*");
