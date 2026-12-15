@@ -67,7 +67,11 @@ test.describe("o fundo em vídeo", () => {
 
     await expect(page.getByRole("button", { name: /^(Pausar|Retomar)/ })).toHaveCount(0);
 
-    // Encurta os 5 s: salta para perto do fim.
+    // Encurta os 5 s: salta para perto do fim, mas só com a duração conhecida
+    // (sem metadados, `duration` é NaN e a atribuição lançava).
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => Number.isFinite(v.duration)))
+      .toBe(true);
     await video.evaluate((v: HTMLVideoElement) => {
       v.currentTime = v.duration - 0.2;
     });

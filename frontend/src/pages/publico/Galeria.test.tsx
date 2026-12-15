@@ -969,6 +969,46 @@ describe("no computador, três fotos de cada vez (R-06)", () => {
     expect(botaoSeguinte()).toHaveAttribute("aria-disabled", "true");
   });
 
+  it("com 1 foto: «Foto 1 de 1.» e as duas setas desativadas", async () => {
+    await comResposta({ ...SETE_FOTOS, fotos: SETE_FOTOS.fotos.slice(0, 1) });
+
+    expect(posicaoLida()).toBe("Foto 1 de 1.");
+    expect(botaoAnterior()).toHaveAttribute("aria-disabled", "true");
+    expect(botaoSeguinte()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("ao passar a computador no índice 5, nenhum desenho mostra o texto sem o limite («Fotos 6 a 7»)", async () => {
+    await comResposta(SETE_FOTOS);
+    mudarPara(false);
+    avancar(5);
+    expect(posicaoLida()).toBe("Foto 6 de 7.");
+
+    // Regista tudo o que o texto da posição foi, incluindo desenhos intermédios.
+    const vistos: string[] = [];
+    const observador = new MutationObserver((registos) => {
+      for (const r of registos) {
+        if (r.oldValue !== null) vistos.push(r.oldValue);
+        r.removedNodes.forEach((no) => vistos.push(no.textContent ?? ""));
+      }
+    });
+    observador.observe(seccao(), {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      characterDataOldValue: true,
+    });
+    mudarPara(true);
+    const restantes = observador.takeRecords();
+    for (const r of restantes) {
+      if (r.oldValue !== null) vistos.push(r.oldValue);
+      r.removedNodes.forEach((no) => vistos.push(no.textContent ?? ""));
+    }
+    observador.disconnect();
+
+    expect(posicaoLida()).toBe("Fotos 5 a 7 de 7.");
+    expect(vistos).not.toContain("Fotos 6 a 7 de 7.");
+  });
+
   it("um gesto que assente para lá da última posição possível conta como a última", async () => {
     await comResposta(SETE_FOTOS);
 

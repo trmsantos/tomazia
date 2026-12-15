@@ -205,3 +205,27 @@ test.describe("1024 × 768", () => {
     }
   });
 });
+
+test.describe("1440 × 900, poucas fotos", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+
+  test("com 2 fotos ficam centradas: a folga até «anterior» e até «seguinte» é igual (R-06)", async ({
+    page,
+  }) => {
+    await abrir(page, { ...DEZ_FOTOS, fotos: DEZ_FOTOS.fotos.slice(0, 2) });
+
+    const fotos = faixa(page).getByRole("img");
+    await expect(fotos).toHaveCount(2);
+    const primeira = await fotos.first().boundingBox();
+    const ultima = await fotos.last().boundingBox();
+    const anterior = await botaoAnterior(page).boundingBox();
+    const seguinte = await botaoSeguinte(page).boundingBox();
+    if (primeira === null || ultima === null || anterior === null || seguinte === null) {
+      throw new Error("caixa em falta");
+    }
+    const folgaEsquerda = primeira.x - (anterior.x + anterior.width);
+    const folgaDireita = seguinte.x - (ultima.x + ultima.width);
+    expect(folgaEsquerda).toBeGreaterThan(0);
+    expect(Math.abs(folgaEsquerda - folgaDireita)).toBeLessThanOrEqual(2);
+  });
+});

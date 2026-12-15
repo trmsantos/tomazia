@@ -135,7 +135,7 @@ function App(): ReactElement {
     [],
   );
 
-  // R-05: o fundo em vídeo e a sua pausa. Vive aqui, e não numa página, para que
+  // R-05: o fundo em vídeo. Vive aqui, e não numa página, para que
   // haja um só `<video>` ao ir de `/` para `/menu` e voltar.
   const { podeTocar } = useFundoEmVideo();
 

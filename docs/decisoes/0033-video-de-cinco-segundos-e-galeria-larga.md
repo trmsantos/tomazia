@@ -36,7 +36,7 @@ A WCAG 2.2.2 (nível A) pede uma forma de parar o movimento que começa sozinho,
 
 - **Três fotos à vista**, cada uma com um terço da faixa menos os espaços (`lg:basis-[calc((100%-2*var(--espaco-2))/3)]`, `lg:snap-start`), entre as duas setas. O telemóvel não muda: uma foto, `snap-center`, «Foto N de M.».
 - **As setas** andam uma foto. O `indice` é a primeira foto visível e fica sempre entre 0 e `fotos.length - fotosVisiveis` (nunca maior, mesmo se a janela mudar de 1440 para 390 e voltar). A «seguinte» desativa-se quando a última foto já está à vista.
-- **Texto** (o mesmo `aria-live="polite"`): «Fotos A a B de N.» com duas ou mais à vista e «Foto I de N.» com uma. Com 1 ou 2 fotos no computador: sem espaços estranhos e as duas setas desativadas.
+- **Texto** (o mesmo `aria-live="polite"`): «Fotos A a B de N.» com duas ou mais à vista e «Foto I de N.» com uma. Com 1 ou 2 fotos no computador: sem espaços estranhos e as duas setas desativadas. As fotos ficam centradas entre as setas (`lg:justify-center` só quando há menos fotos do que as três à vista; com mais, centrar tornaria as primeiras inalcançáveis).
 - **Quantas cabem:** um só `matchMedia("(min-width: 1024px)")` com um ouvinte de mudança.
 - **Teclado:** as setas do teclado passam o foco por todas as fotos e só empurram a janela quando o foco sai dela.
 - **Esqueleto:** três quadrados a partir de 1024 px, para a página não saltar quando as fotos chegam.
@@ -63,6 +63,7 @@ Não se voltou a medir. O LCP é o cartaz do primeiro evento, e o vídeo (agora 
 - A página descarrega menos vídeo (443 KB em vez de 752 KB) e deixa de guardar nada no `localStorage`.
 - O fundo perde o movimento contínuo do site antigo: mexe 5 s e fica no último fotograma. É o preço de não ter botão.
 - Se o `autoplay` for recusado (poupança de energia do iOS), fica o poster, como na R-05.
+- O poster, `public/fundo/fundo-720.webp`, é um fotograma do início do vídeo e mantém-se inalterado: o vídeo parte dele sem salto.
 - Uma foto ao alto num terço de 1140 px fica com cerca de 310 px de largura, menos do que os 480 de antes, mas são três ao mesmo tempo.
 - As capturas da R-05 em `docs/ecras/capturas/R-05/` ainda mostram o botão de pausa: ficam como registo histórico da R-05. As desta tarefa estão em `docs/ecras/capturas/R-06/`.
 - Depois do deploy, no servidor, nada de novo: o `.htaccess` e a CSP não mudam.

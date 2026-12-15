@@ -65,9 +65,6 @@ export type EstadoDoInfo =
  * `aoIrParaOInicio` é o que o clique simples no logótipo faz (R-04, ADR 0031).
  * Decide o `App`, como no «Voltar» da `PaginaDaEmenta`, porque é ele quem sabe
  * em que página se está e o que há no histórico.
- *
- * `fundo` (R-05) é o estado da pausa do vídeo de fundo. Sem ele, não há botão:
- * o `App` só o passa quando o vídeo pode tocar.
  */
 export function Cabecalho({
   info,

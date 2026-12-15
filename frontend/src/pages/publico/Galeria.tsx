@@ -390,6 +390,12 @@ export function Galeria(): ReactElement {
   const fotos = estado.estado === "pronto" ? estado.fotos.slice(0, MAXIMO_NO_SLIDE) : [];
   /** A última posição possível: a que já mostra a última foto (R-06). */
   const ultimoInicio = Math.max(0, fotos.length - fotosVisiveis);
+  /**
+   * O `indice` já limitado. Ao atravessar os 1024 px o `indice` só é corrigido
+   * no efeito, depois do desenho: lido assim, o texto, as setas e a paragem de
+   * tabulação nunca mostram, nem por um desenho, uma posição impossível.
+   */
+  const indiceEfetivo = Math.min(indice, ultimoInicio);
 
   /**
    * Leva a faixa à foto `destino`, ou à última posição possível se ele passar
@@ -423,7 +429,7 @@ export function Galeria(): ReactElement {
   }, [fotosVisiveis]);
 
   function andar(passo: -1 | 1): boolean {
-    const destino = indice + passo;
+    const destino = indiceEfetivo + passo;
     if (destino < 0 || destino > ultimoInicio) return false;
     irPara(destino);
     return true;
@@ -468,9 +474,11 @@ export function Galeria(): ReactElement {
    * continuar a ser a paragem (Review Focus 3).
    */
   const focavel =
-    fotoComFoco !== null && fotoComFoco >= indice && fotoComFoco < indice + fotosVisiveis
+    fotoComFoco !== null &&
+    fotoComFoco >= indiceEfetivo &&
+    fotoComFoco < indiceEfetivo + fotosVisiveis
       ? fotoComFoco
-      : indice;
+      : indiceEfetivo;
 
   /*
    * As setas do teclado (F3-10, 3.5). No telemóvel andam a faixa e o foco fica
@@ -487,11 +495,13 @@ export function Galeria(): ReactElement {
       return;
     }
 
+    // Parte da foto `focavel`, não do foco do DOM: depois de um scroll com a roda
+    // o foco pode estar numa foto que já saiu da janela.
     const destino = focavel + passo;
     if (destino < 0 || destino >= fotos.length) return;
     evento.preventDefault();
-    if (destino < indice) irPara(destino);
-    else if (destino >= indice + fotosVisiveis) irPara(destino - fotosVisiveis + 1);
+    if (destino < indiceEfetivo) irPara(destino);
+    else if (destino >= indiceEfetivo + fotosVisiveis) irPara(destino - fotosVisiveis + 1);
     setFotoComFoco(destino);
     // Sem `preventScroll`, o browser puxava a foto para a vista por conta
     // própria, por cima do deslize do `irPara`.
@@ -567,7 +577,7 @@ export function Galeria(): ReactElement {
             <div className="relative flex flex-wrap items-center justify-between gap-y-2 lg:mb-8 lg:flex-nowrap lg:gap-x-4 lg:gap-y-0">
               <Botao
                 rotulo={TEXTOS.fotoAnterior}
-                desativado={indice <= 0}
+                desativado={indiceEfetivo <= 0}
                 onClick={() => {
                   andar(-1);
                 }}
@@ -587,7 +597,7 @@ export function Galeria(): ReactElement {
                 onTouchStart={largarODestino}
                 onPointerDown={largarODestino}
                 onWheel={largarODestino}
-                className="sem-barra-de-deslocamento order-first -m-1 flex min-w-0 grow basis-full snap-x snap-mandatory gap-2 overflow-x-auto motion-safe:scroll-smooth lg:order-none lg:flex-1"
+                className={`sem-barra-de-deslocamento order-first -m-1 flex min-w-0 grow basis-full snap-x snap-mandatory gap-2 overflow-x-auto motion-safe:scroll-smooth lg:order-none lg:flex-1${fotos.length < fotosVisiveis ? " lg:justify-center" : ""}`}
               >
                 {fotos.map((foto, posicaoDaFoto) => (
                   <ItemDoSlide
@@ -613,12 +623,12 @@ export function Galeria(): ReactElement {
                 aria-atomic="true"
                 className="flex-1 text-center text-nota text-texto-suave lg:absolute lg:inset-x-0 lg:top-full lg:pt-2"
               >
-                {textoDaPosicao(indice, fotosVisiveis, fotos.length)}
+                {textoDaPosicao(indiceEfetivo, fotosVisiveis, fotos.length)}
               </p>
 
               <Botao
                 rotulo={TEXTOS.fotoSeguinte}
-                desativado={indice >= ultimoInicio}
+                desativado={indiceEfetivo >= ultimoInicio}
                 onClick={() => {
                   andar(1);
                 }}
