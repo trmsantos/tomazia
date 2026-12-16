@@ -33,10 +33,16 @@ instalarAdaptadorDeDialogo();
 
 /*
  * R-05: o `App` desenha o fundo em vídeo em todos os testes que o montam, e o
- * jsdom não tem `matchMedia` nem implementa `play()` e `pause()` (o `play()`
- * "não implementado" devolve `undefined` e avisa na consola). Estes valores de
- * omissão deixam o `App` desenhar sem o vídeo a tocar a sério; os testes que
- * medem o vídeo (`FundoEmVideo.test.tsx`) espiam por cima.
+ * jsdom não implementa `play()` e `pause()` (o `play()` "não implementado"
+ * devolve `undefined` e avisa na consola). Estes valores de omissão deixam o
+ * `App` desenhar sem o vídeo a tocar a sério; os testes que medem o vídeo
+ * (`FundoEmVideo.test.tsx`) espiam por cima.
+ *
+ * O `matchMedia` abaixo só se instala num jsdom que não o tenha. O jsdom 30
+ * deste projeto **tem** um, que avalia a consulta contra a janela dele, de
+ * 1024 × 768: `(min-width: 1024px)` responde `true`, e a `Galeria` monta em
+ * modo de computador (R-06). Um teste que precise de uma largura certa instala
+ * o seu (`Galeria.test.tsx`).
  */
 if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
   Object.defineProperty(window, "matchMedia", {

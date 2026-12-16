@@ -191,17 +191,41 @@ test.describe("movimento", () => {
 test.describe("1024 × 768", () => {
   test.use({ viewport: { width: 1024, height: 768 }, isMobile: false, hasTouch: false });
 
-  test("os botões estão a 44 × 44 e a foto mede 472 (480 menos a folga do anel)", async ({
+  test("os botões estão a 44 × 44 e cada foto mede um terço de 1024 − 213 px (R-06)", async ({
     page,
   }) => {
     await abrir(page);
 
     const foto = await faixa(page).getByRole("img").first().boundingBox();
-    expect(foto?.width).toBeCloseTo(472, 0);
+    expect(foto?.width).toBeCloseTo((1024 - 213) / 3, 0);
     for (const botao of [botaoAnterior(page), botaoSeguinte(page)]) {
       const caixa = await botao.boundingBox();
       expect(caixa?.width).toBeGreaterThanOrEqual(44);
       expect(caixa?.height).toBeGreaterThanOrEqual(44);
     }
+  });
+});
+
+test.describe("1440 × 900, poucas fotos", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+
+  test("com 2 fotos ficam centradas: a folga até «anterior» e até «seguinte» é igual (R-06)", async ({
+    page,
+  }) => {
+    await abrir(page, { ...DEZ_FOTOS, fotos: DEZ_FOTOS.fotos.slice(0, 2) });
+
+    const fotos = faixa(page).getByRole("img");
+    await expect(fotos).toHaveCount(2);
+    const primeira = await fotos.first().boundingBox();
+    const ultima = await fotos.last().boundingBox();
+    const anterior = await botaoAnterior(page).boundingBox();
+    const seguinte = await botaoSeguinte(page).boundingBox();
+    if (primeira === null || ultima === null || anterior === null || seguinte === null) {
+      throw new Error("caixa em falta");
+    }
+    const folgaEsquerda = primeira.x - (anterior.x + anterior.width);
+    const folgaDireita = seguinte.x - (ultima.x + ultima.width);
+    expect(folgaEsquerda).toBeGreaterThan(0);
+    expect(Math.abs(folgaEsquerda - folgaDireita)).toBeLessThanOrEqual(2);
   });
 });

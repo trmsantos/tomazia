@@ -1,5 +1,7 @@
 # 0032. Fundo em vídeo e página larga no computador
 
+> **Nota (R-06, 2026-12-14):** o **ADR 0033** altera isto. O vídeo passou a ter 5 s e a tocar uma vez (`fundo-5s.mp4`, 443 015 bytes, sem `loop`), e o botão de pausa e a secção «Pausar o fundo» deixaram de existir (WCAG 2.2.2 pela exceção dos 5 s). O Visita-nos alinhou a altura dos cartões. O resto continua a valer.
+
 - Data: 2026-12-14
 - Estado: aceite (Tomás, 2026-12-14)
 - Quem decidiu o quê: são do Tomás o vídeo como fundo das páginas públicas, o véu bordô, a coluna de 1140 px e o botão de pausa (pedidos e aprovados entre 2026-12-11 e 2026-12-14, depois de ver o protótipo a 390 e a 1440 px). O Q-01, a cor de erro sobre o vídeo, o ponto de carga do vídeo e o poster por caminho são do frontend. Os revisores de ui-ux, de segurança e de código aprovaram o branch (com os pontos corrigidos na última ronda); o resultado do Q-01 (+195 ms, bimodal) é uma decisão do controlador que o Tomás tem de confirmar no PR.

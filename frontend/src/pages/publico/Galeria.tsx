@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactElement } from "react";
 
-import { Botao } from "../../components/ui/Botao";
+import { Botao, classesDeBotao } from "../../components/ui/Botao";
 import { Esqueleto, RegiaoEmCarga } from "../../components/ui/Esqueleto";
 import { EstadoVazio } from "../../components/ui/EstadoVazio";
+import { juntar } from "../../components/ui/juntar";
 import { ErroDaApi } from "../../lib/api/cliente";
 import { obterGaleria } from "../../lib/api/publico";
 import type { Galeria as RespostaDaGaleria } from "../../lib/api/publico";
@@ -32,6 +33,13 @@ import { VisualizadorDeFotos } from "./VisualizadorDeFotos";
  * `scrollLeft` dividido pelo passo entre itens, no evento `scroll`, e só conta
  * quando a faixa assenta numa foto. Durante um deslize pedido por botão o
  * `destinoRef` ignora os scrolls intermédios, para a posição não piscar.
+ *
+ * **Três de cada vez no computador (R-06, ADR 0033).** A partir de 1024 px a
+ * faixa ocupa a coluna entre as setas e mostra três fotos, alinhadas pelo
+ * início (`snap-start`); as setas continuam a andar uma. O `indice` passa a ser
+ * a primeira foto à vista, e nunca passa de `total − fotosVisiveis`: a última
+ * posição é a que já mostra a última foto. Quantas cabem vem de um só
+ * `matchMedia`, sem medir o DOM.
  *
  * O Visualizador e a Folha de envio vivem aqui, fora da `<ul>` (3): dois
  * `<dialog>` que a `Galeria` mantém montados o tempo todo, abertos ou não,
@@ -63,6 +71,9 @@ const MAXIMO_NO_SLIDE = 10;
 /** Quanto o scroll pode faltar para a foto, em px, e ainda contar como "assentou". */
 const TOLERANCIA_PX = 2;
 
+/** A largura a partir da qual cabem três fotos: o `lg` do Tailwind (R-05, R-06). */
+const CONSULTA_DO_COMPUTADOR = "(min-width: 1024px)";
+
 /** O mesmo prazo da ementa e dos eventos: mais e a pessoa já saiu, menos e uma rede fraca falha. */
 const PRAZO_MS = 10_000;
 
@@ -71,13 +82,17 @@ const PRAZO_MS = 10_000;
  * (F3-12).
  *
  * Medida no Playwright (`getBoundingClientRect().width` do `<img>`, DPR 1):
- * 288 px a 320, 328 a 360, 358 a 390, 380 a 412, 608 a 768 e 1023, e 472 a
- * 1024, 1280 e 1920. É 100vw − 32 px (a margem da coluna e o `p-1` do item, que
- * a `-m-1` da faixa devolve) até a coluna chegar aos 640 px (`--coluna-publica`),
- * 608 daí em diante, e no `lg:` (a coluna passa a 1140 px, R-05) a faixa encolhe à folha (`--largura-folha`, 480
- * menos o `p-1`) para caberem os botões ao lado.
+ * 288 px a 320, 328 a 360, 358 a 390, 380 a 412 e 608 a 768 e 1023. É 100vw −
+ * 32 px (a margem da coluna e o `p-1` do item, que a `-m-1` da faixa devolve)
+ * até a coluna chegar aos 640 px (`--coluna-publica`), 608 daí em diante.
+ *
+ * No `lg:` (R-06) a faixa leva três fotos entre as setas: 270,5 a 1024, 295,8
+ * a 1100 e 309,2 a 1140, 1440 e 1920. É um terço de 100vw − 213 px (as
+ * margens, as duas setas de 58,2 px com o espaço delas e os dois `gap-2`) até
+ * a coluna parar nos 1140 px, e 310 daí em diante.
  */
-const SIZES_DA_FOTO = "(min-width: 1024px) 472px, (min-width: 640px) 608px, calc(100vw - 32px)";
+const SIZES_DA_FOTO =
+  "(min-width: 1140px) 310px, (min-width: 1024px) calc((100vw - 213px) / 3), (min-width: 640px) 608px, calc(100vw - 32px)";
 
 /**
  * As fotos do slide cedem a rede ao cartaz do primeiro evento, que é o
@@ -112,21 +127,71 @@ function nomeDoErro(erro: unknown): string | null {
   return String((erro as { name: unknown }).name);
 }
 
+/**
+ * A linha de posição (R-06): «Foto N de M.» com uma foto à vista, «Fotos A a B
+ * de M.» com duas ou mais. Com menos fotos do que as que cabem, conta as que há.
+ */
+export function textoDaPosicao(indice: number, visiveis: number, total: number): string {
+  const ultimaAVista = Math.min(indice + visiveis, total);
+  if (ultimaAVista - indice < 2) return `Foto ${String(indice + 1)} de ${String(total)}.`;
+  return `Fotos ${String(indice + 1)} a ${String(ultimaAVista)} de ${String(total)}.`;
+}
+
+/** Quantas fotos cabem na faixa agora. Sem `matchMedia` (um browser muito antigo), uma. */
+function lerFotosVisiveis(): 1 | 3 {
+  if (typeof window.matchMedia !== "function") return 1;
+  return window.matchMedia(CONSULTA_DO_COMPUTADOR).matches ? 3 : 1;
+}
+
 /** O `alt` de cada foto (5.4): a descrição, ou a frase genérica — nunca vazio. */
 export function altDaFoto(foto: FotoPublica): string {
   return foto.descricao ?? TEXTOS.altSemLegenda;
 }
 
 /**
+ * O lugar de uma seta no esqueleto do computador: uma caixa com as classes do
+ * botão e a mesma letra, invisível, para medir o mesmo que a seta e a faixa
+ * ficar com a mesma largura (a largura da seta vem da letra, não de um token).
+ */
+function LugarDaSeta({ letra }: { letra: string }): ReactElement {
+  return (
+    <div
+      aria-hidden="true"
+      className={juntar(classesDeBotao("secundario"), "invisible hidden lg:inline-flex")}
+    >
+      <span className="text-titulo">{letra}</span>
+    </div>
+  );
+}
+
+/**
  * O esqueleto do slide (F3-10, 4.1): um quadrado e a linha dos controlos
  * reservada, sem botões. A região leva `aria-busy`; o que está dentro, não é
  * lido.
+ *
+ * No `lg:` (R-06) copia a linha do slide: o lugar das duas setas, e entre
+ * elas três quadrados com as mesmas classes de largura dos itens, para cada
+ * um ter a altura de uma foto e a página não saltar quando elas chegam.
  */
 function EsqueletoDoSlide(): ReactElement {
   return (
     <RegiaoEmCarga ocupada className="mx-auto max-w-coluna px-4">
-      <div className="lg:mx-auto lg:max-w-folha">
-        <Esqueleto largura="full" forma="foto" />
+      <div className="lg:flex lg:items-center lg:gap-x-4">
+        <LugarDaSeta letra="‹" />
+        <div className="-m-1 flex min-w-0 gap-2 lg:flex-1">
+          {[0, 1, 2].map((posicao) => (
+            <div
+              key={posicao}
+              className={juntar(
+                "w-full shrink-0 p-1 lg:basis-[calc((100%-2*var(--espaco-2))/3)]",
+                posicao > 0 && "hidden lg:block",
+              )}
+            >
+              <Esqueleto largura="full" forma="foto" />
+            </div>
+          ))}
+        </div>
+        <LugarDaSeta letra="›" />
       </div>
       <div aria-hidden="true" className="min-h-toque pt-2" />
     </RegiaoEmCarga>
@@ -152,12 +217,14 @@ function ItemDoSlide({
   focavel,
   referenciaDoBotao,
   onAbrir,
+  onFocar,
 }: {
   foto: FotoPublica;
   primeira: boolean;
   focavel: boolean;
   referenciaDoBotao: (botao: HTMLButtonElement | null) => void;
   onAbrir: () => void;
+  onFocar: () => void;
 }): ReactElement {
   const [falhou, setFalhou] = useState(false);
   /*
@@ -169,9 +236,10 @@ function ItemDoSlide({
   const srcset = versaoFalhou ? undefined : srcsetDe(foto.ficheiro);
 
   // `p-1` (4 px) = `--espessura-foco` + `--afastamento-foco`: a folga onde
-  // o anel de foco cabe sem o `overflow-x-auto` da faixa o cortar.
+  // o anel de foco cabe sem o `overflow-x-auto` da faixa o cortar. No `lg:`
+  // cada item é um terço da faixa menos os dois `gap-2` entre os três (R-06).
   return (
-    <li className="w-full shrink-0 snap-center snap-always p-1">
+    <li className="w-full shrink-0 snap-center snap-always p-1 lg:basis-[calc((100%-2*var(--espaco-2))/3)] lg:snap-start">
       {/* O botão herda o `alt` da `<img>` como nome acessível, sem
           `aria-label` próprio (3, 5.4) — exceto quando a imagem falha: aí
           não há `alt` nenhum para herdar (a caixa neutra é decorativa), e
@@ -183,6 +251,7 @@ function ItemDoSlide({
         aria-label={falhou ? altDaFoto(foto) : undefined}
         className="block w-full rounded-pequeno bg-esqueleto"
         onClick={onAbrir}
+        onFocus={onFocar}
       >
         {falhou ? (
           <div
@@ -229,6 +298,14 @@ export function Galeria(): ReactElement {
   const [folhaAberta, setFolhaAberta] = useState(false);
   const [indiceAberto, setIndiceAberto] = useState<number | null>(null);
   const [indice, setIndice] = useState(0);
+  const [fotosVisiveis, setFotosVisiveis] = useState<1 | 3>(lerFotosVisiveis);
+  /**
+   * A foto com o foco: a que recebeu o foco por último, ou para onde as setas
+   * do teclado o levaram. No computador é separada do `indice` (a primeira à
+   * vista): o teclado anda por todas as fotos e só empurra a janela quando sai
+   * dela. Não precisa de se limpar: só conta enquanto está à vista (`focavel`).
+   */
+  const [fotoComFoco, setFotoComFoco] = useState<number | null>(null);
 
   const faixaRef = useRef<HTMLUListElement>(null);
   const botoesRef = useRef<(HTMLButtonElement | null)[]>([]);
@@ -236,6 +313,20 @@ export function Galeria(): ReactElement {
   const destinoRef = useRef<number | null>(null);
   /** A foto que recebe o foco quando o Visualizador fecha. */
   const focarAoFecharRef = useRef<number | null>(null);
+  /** O `fotosVisiveis` do desenho anterior, para o efeito abaixo só agir quando ele muda. */
+  const visiveisAntesRef = useRef(fotosVisiveis);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const consulta = window.matchMedia(CONSULTA_DO_COMPUTADOR);
+    const mudar = (evento: MediaQueryListEvent): void => {
+      setFotosVisiveis(evento.matches ? 3 : 1);
+    };
+    consulta.addEventListener("change", mudar);
+    return () => {
+      consulta.removeEventListener("change", mudar);
+    };
+  }, []);
 
   useEffect(() => {
     const controlo = new AbortController();
@@ -297,12 +388,23 @@ export function Galeria(): ReactElement {
 
   // As mais recentes primeiro: a resposta já vem ordenada assim.
   const fotos = estado.estado === "pronto" ? estado.fotos.slice(0, MAXIMO_NO_SLIDE) : [];
-  const ultima = fotos.length - 1;
+  /** A última posição possível: a que já mostra a última foto (R-06). */
+  const ultimoInicio = Math.max(0, fotos.length - fotosVisiveis);
+  /**
+   * O `indice` já limitado. Ao atravessar os 1024 px o `indice` só é corrigido
+   * no efeito, depois do desenho: lido assim, o texto, as setas e a paragem de
+   * tabulação nunca mostram, nem por um desenho, uma posição impossível.
+   */
+  const indiceEfetivo = Math.min(indice, ultimoInicio);
 
-  /** Leva a faixa à foto `destino`. Sem `behavior`, o `motion-safe:scroll-smooth` da faixa decide. */
-  function irPara(destino: number, instantaneo = false): void {
+  /**
+   * Leva a faixa à foto `destino`, ou à última posição possível se ele passar
+   * dela. Sem `behavior`, o `motion-safe:scroll-smooth` da faixa decide.
+   */
+  function irPara(pedido: number, instantaneo = false): void {
     const faixa = faixaRef.current;
     if (faixa === null) return;
+    const destino = Math.min(Math.max(pedido, 0), ultimoInicio);
     const primeiro = faixa.children[0] as HTMLElement | undefined;
     const alvo = faixa.children[destino] as HTMLElement | undefined;
     if (primeiro === undefined || alvo === undefined) return;
@@ -315,9 +417,20 @@ export function Galeria(): ReactElement {
     faixa.scrollTo(instantaneo ? { left, behavior: "instant" } : { left });
   }
 
+  // Ao atravessar os 1024 px (Review Focus 2) o `indice` é limitado como no
+  // `irPara`, e a faixa leva-se, sem animação, à foto onde estava. Não corre
+  // ao montar: aí a faixa já está no início.
+  useEffect(() => {
+    if (visiveisAntesRef.current === fotosVisiveis) return;
+    visiveisAntesRef.current = fotosVisiveis;
+    irPara(indice, true);
+    // Só a mudança do número de fotos à vista conta; o `indice` lê-se como está.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fotosVisiveis]);
+
   function andar(passo: -1 | 1): boolean {
-    const destino = indice + passo;
-    if (destino < 0 || destino > ultima) return false;
+    const destino = indiceEfetivo + passo;
+    if (destino < 0 || destino > ultimoInicio) return false;
     irPara(destino);
     return true;
   }
@@ -333,7 +446,13 @@ export function Galeria(): ReactElement {
       const atual = posicoes[chegou] ?? 0;
       if (Math.abs(faixa.scrollLeft - candidata) < Math.abs(faixa.scrollLeft - atual)) chegou = i;
     }
-    if (Math.abs(faixa.scrollLeft - (posicoes[chegou] ?? 0)) > TOLERANCIA_PX) return;
+    // No fim da faixa, com três à vista, a última posição de scroll pode não
+    // pôr a foto `total − 3` exatamente na borda (larguras arredondadas): o fim
+    // conta como a última posição possível, e nada passa dela (R-06).
+    const fim = faixa.scrollWidth - faixa.clientWidth;
+    if (fim > 0 && faixa.scrollLeft >= fim - TOLERANCIA_PX) chegou = ultimoInicio;
+    else if (Math.abs(faixa.scrollLeft - (posicoes[chegou] ?? 0)) > TOLERANCIA_PX) return;
+    chegou = Math.min(chegou, ultimoInicio);
 
     if (destinoRef.current !== null) {
       if (chegou === destinoRef.current) destinoRef.current = null;
@@ -347,9 +466,46 @@ export function Galeria(): ReactElement {
     destinoRef.current = null;
   }
 
+  /*
+   * A paragem de tabulação da faixa (o `tabindex` 0 de um só botão): a foto
+   * com o foco, se ainda está à vista, ou a primeira à vista. No telemóvel só
+   * há uma à vista e dá sempre o `indice`, como antes; no computador, fechar o
+   * Visualizador na 7.ª deixa a faixa em 5 a 7 e o foco na 7.ª, que tem de
+   * continuar a ser a paragem (Review Focus 3).
+   */
+  const focavel =
+    fotoComFoco !== null &&
+    fotoComFoco >= indiceEfetivo &&
+    fotoComFoco < indiceEfetivo + fotosVisiveis
+      ? fotoComFoco
+      : indiceEfetivo;
+
+  /*
+   * As setas do teclado (F3-10, 3.5). No telemóvel andam a faixa e o foco fica
+   * onde está, como sempre. No computador (R-06) levam o foco de foto em foto,
+   * por todas, e a janela só anda quando o foco sai dela: sem isto, a 2.ª e a
+   * 3.ª foto só se alcançavam depois de empurrar a janela, e a 6.ª e a 7.ª
+   * nunca chegavam a ser paragem de tabulação.
+   */
   function aoTeclar(evento: KeyboardEvent<HTMLElement>): void {
     if (evento.key !== "ArrowLeft" && evento.key !== "ArrowRight") return;
-    if (andar(evento.key === "ArrowLeft" ? -1 : 1)) evento.preventDefault();
+    const passo = evento.key === "ArrowLeft" ? -1 : 1;
+    if (fotosVisiveis === 1) {
+      if (andar(passo)) evento.preventDefault();
+      return;
+    }
+
+    // Parte da foto `focavel`, não do foco do DOM: depois de um scroll com a roda
+    // o foco pode estar numa foto que já saiu da janela.
+    const destino = focavel + passo;
+    if (destino < 0 || destino >= fotos.length) return;
+    evento.preventDefault();
+    if (destino < indiceEfetivo) irPara(destino);
+    else if (destino >= indiceEfetivo + fotosVisiveis) irPara(destino - fotosVisiveis + 1);
+    setFotoComFoco(destino);
+    // Sem `preventScroll`, o browser puxava a foto para a vista por conta
+    // própria, por cima do deslize do `irPara`.
+    botoesRef.current[destino]?.focus({ preventScroll: true });
   }
 
   const acaoDeEnviar = (
@@ -413,12 +569,15 @@ export function Galeria(): ReactElement {
           >
             {/* A ordem no DOM é a de tabulação: anterior, foto, seguinte. A 390 px
                 `order-first` põe a faixa em cima, sozinha numa linha, e por baixo
-                vêm botão, posição, botão. A 1024 px é uma só linha (botão, foto,
-                botão) e a posição sai do fluxo para baixo da foto. */}
-            <div className="relative flex flex-wrap items-center justify-between gap-y-2 lg:mx-auto lg:mb-8 lg:w-fit lg:flex-nowrap lg:gap-x-4 lg:gap-y-0">
+                vêm botão, posição, botão. A 1024 px é uma só linha (botão, faixa
+                de três fotos, botão) a toda a largura da coluna, e a posição sai
+                do fluxo para baixo da faixa. A faixa parte de largura 0
+                (`lg:flex-1`, sem `basis-auto`): com a largura das dez fotos
+                como base, era ela que espremia as setas abaixo do conteúdo. */}
+            <div className="relative flex flex-wrap items-center justify-between gap-y-2 lg:mb-8 lg:flex-nowrap lg:gap-x-4 lg:gap-y-0">
               <Botao
                 rotulo={TEXTOS.fotoAnterior}
-                desativado={indice <= 0}
+                desativado={indiceEfetivo <= 0}
                 onClick={() => {
                   andar(-1);
                 }}
@@ -438,19 +597,22 @@ export function Galeria(): ReactElement {
                 onTouchStart={largarODestino}
                 onPointerDown={largarODestino}
                 onWheel={largarODestino}
-                className="sem-barra-de-deslocamento order-first -m-1 flex min-w-0 grow basis-full snap-x snap-mandatory gap-2 overflow-x-auto motion-safe:scroll-smooth lg:order-none lg:max-w-folha lg:flex-1 lg:basis-auto"
+                className={`sem-barra-de-deslocamento order-first -m-1 flex min-w-0 grow basis-full snap-x snap-mandatory gap-2 overflow-x-auto motion-safe:scroll-smooth lg:order-none lg:flex-1${fotos.length < fotosVisiveis ? " lg:justify-center" : ""}`}
               >
                 {fotos.map((foto, posicaoDaFoto) => (
                   <ItemDoSlide
                     key={foto.id}
                     foto={foto}
                     primeira={posicaoDaFoto === 0}
-                    focavel={posicaoDaFoto === indice}
+                    focavel={posicaoDaFoto === focavel}
                     referenciaDoBotao={(botao) => {
                       botoesRef.current[posicaoDaFoto] = botao;
                     }}
                     onAbrir={() => {
                       setIndiceAberto(posicaoDaFoto);
+                    }}
+                    onFocar={() => {
+                      setFotoComFoco(posicaoDaFoto);
                     }}
                   />
                 ))}
@@ -461,12 +623,12 @@ export function Galeria(): ReactElement {
                 aria-atomic="true"
                 className="flex-1 text-center text-nota text-texto-suave lg:absolute lg:inset-x-0 lg:top-full lg:pt-2"
               >
-                {`Foto ${String(indice + 1)} de ${String(fotos.length)}.`}
+                {textoDaPosicao(indiceEfetivo, fotosVisiveis, fotos.length)}
               </p>
 
               <Botao
                 rotulo={TEXTOS.fotoSeguinte}
-                desativado={indice >= ultima}
+                desativado={indiceEfetivo >= ultimoInicio}
                 onClick={() => {
                   andar(1);
                 }}

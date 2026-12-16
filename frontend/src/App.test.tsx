@@ -714,7 +714,7 @@ describe("o logótipo volta ao início (R-04)", () => {
 
 /**
  * R-05: o fundo em vídeo no `App`. Um só `<video>`, que sobrevive à ida e
- * volta entre `/` e `/menu`, e que não depende de o `localStorage` funcionar.
+ * volta entre `/` e `/menu`, e que não tem pausa.
  */
 describe("o fundo em vídeo (R-05)", () => {
   it("há um só <video>, o mesmo, depois de ir a /menu e voltar (Review Focus 4)", async () => {
@@ -735,21 +735,23 @@ describe("o fundo em vídeo (R-05)", () => {
     limpar();
   });
 
-  it("com o localStorage a lançar, desenha e o botão pausa na mesma (Review Focus 2)", async () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new DOMException("SecurityError");
-    });
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new DOMException("SecurityError");
-    });
+  it("não há botão de pausa (R-06: o vídeo dura 5 s e pára sozinho)", async () => {
     const { limpar } = await desenhar();
 
-    fireEvent.click(screen.getByRole("button", { name: "Pausar o vídeo de fundo" }));
+    expect(screen.queryByRole("button", { name: /^(Pausar|Retomar)/ })).toBeNull();
 
-    expect(screen.getByRole("button", { name: "Retomar o vídeo de fundo" })).not.toHaveAttribute(
-      "aria-pressed",
-    );
+    limpar();
+  });
 
+  it("uma chave `tomazia.fundo.pausado` antiga é ignorada e o vídeo toca (Review Focus 5)", async () => {
+    localStorage.setItem("tomazia.fundo.pausado", "1");
+    vi.spyOn(document, "readyState", "get").mockReturnValue("complete");
+    const { limpar } = await desenhar();
+
+    const video = document.querySelector("video");
+    expect(video?.getAttribute("src")).toContain("fundo-5s");
+
+    localStorage.removeItem("tomazia.fundo.pausado");
     limpar();
   });
 });
